@@ -7,11 +7,11 @@
   <data name="Clients" xml:space="preserve"><value>Clients</value></data>
   <data name="Home" xml:space="preserve"><value>Accueil</value></data>
   <data name="HomeIntro" xml:space="preserve"><value>Reprenez un dossier ou ouvrez un espace client.</value></data>
-  <data name="OpenClients" xml:space="preserve"><value>Ouvrir l’annuaire des clients</value></data>
-  <data name="RecentlyViewed" xml:space="preserve"><value>Dossiers consultés récemment</value></data>
-  <data name="NoRecentProjects" xml:space="preserve"><value>Les dossiers que vous ouvrez depuis un espace client apparaîtront ici.</value></data>
-  <data name="MyClients" xml:space="preserve"><value>Mes espaces clients</value></data>
-  <data name="NoMemberClients" xml:space="preserve"><value>Vous n’êtes membre d’aucun espace client. Un administrateur peut vous attribuer un accès.</value></data>
+  <data name="OpenClients" xml:space="preserve">  <value>Voir les clients</value></data>
+  <data name="RecentlyViewed" xml:space="preserve">  <value>Dossiers récents</value></data>
+  <data name="NoRecentProjects" xml:space="preserve">  <value>Aucun dossier consulté récemment.</value></data>
+  <data name="MyClients" xml:space="preserve">  <value>Mes clients</value></data>
+  <data name="NoMemberClients" xml:space="preserve">  <value>Aucun accès client. Demandez un accès à un administrateur.</value></data>
   <data name="CreateProjectFor" xml:space="preserve"><value>Créer un dossier pour {0}</value></data>
   <data name="Navigation" xml:space="preserve"><value>Navigation principale</value></data>
   <data name="WorkspaceNavigation" xml:space="preserve"><value>Espace de travail</value></data>
@@ -87,9 +87,30 @@
   <data name="Archived" xml:space="preserve"><value>Archivé</value></data>
   <data name="Archive" xml:space="preserve"><value>Archiver</value></data>
   <data name="ArchiveConfirm" xml:space="preserve"><value>Confirmez l'archivage. Le dossier reste consultable.</value></data>
-  <data name="NewClient" xml:space="preserve"><value>Créer un espace client</value></data>
+  <data name="NewClient" xml:space="preserve">  <value>Créer un client</value></data>
+  <data name="OnboardingIntro" xml:space="preserve"><value>Trois étapes pour préparer votre espace. Rien n’est enregistré avant la confirmation finale.</value></data>
+  <data name="OnboardingIdentity" xml:space="preserve"><value>Client</value></data>
+  <data name="OnboardingAccess" xml:space="preserve"><value>Accès</value></data>
+  <data name="OnboardingReview" xml:space="preserve"><value>Confirmation</value></data>
+  <data name="OnboardingProgress" xml:space="preserve"><value>Étape {0} sur 3 : {1}</value></data>
+  <data name="ClientName" xml:space="preserve"><value>Nom du client</value></data>
+  <data name="ClientNameHint" xml:space="preserve"><value>Utilisez un nom reconnaissable, par exemple Contoso. Aucun tenant, connecteur ou dossier n’est nécessaire à ce stade.</value></data>
+  <data name="ClientNameRequired" xml:space="preserve"><value>Saisissez un nom de client de 1 à 200 caractères.</value></data>
+  <data name="GrantCreatorAccess" xml:space="preserve">  <value>M’attribuer le rôle Responsable</value></data>
+  <data name="CreatorAccessGranted" xml:space="preserve">  <value>Responsable de ce client</value></data>
+  <data name="CreatorAccessNotGranted" xml:space="preserve">  <value>Aucun accès aux dossiers</value></data>
+  <data name="PlatformAccessBoundary" xml:space="preserve">    <value>L’administration ne donne pas accès aux inventaires. Un accès explicite au client est requis.</value></data>
+  <data name="OnboardingAccessHint" xml:space="preserve"><value>Après la création, vous pourrez attribuer un accès à d’autres membres depuis l’annuaire des clients, même sans accéder vous-même aux dossiers.</value></data>
+  <data name="OnboardingReviewHint" xml:space="preserve"><value>Seuls l’espace client et l’accès coché seront créés. Vous pourrez préparer le premier dossier et ses connexions plus tard.</value></data>
+  <data name="CreateClientFinish" xml:space="preserve">  <value>Créer le client</value></data>
+  <data name="ClientCreating" xml:space="preserve"><value>Création en cours…</value></data>
+  <data name="ClientCreated" xml:space="preserve">  <value>Client « {0} » créé</value></data>
+  <data name="OnboardingNextHint" xml:space="preserve"><value>Attribuez les accès de votre équipe. Un responsable ou un consultant pourra ensuite créer un dossier et déclarer sa source, à son rythme.</value></data>
+  <data name="LocalMember" xml:space="preserve"><value>Personne de démonstration</value></data>
+  <data name="LocalMemberHint" xml:space="preserve">  <value>Identités fictives de développement. L’accès attribué concerne uniquement ce client.</value></data>
+  <data name="ManualMemberHint" xml:space="preserve">  <value>Utilisez les identifiants vérifiés du compte Microsoft Entra.</value></data>
   <data name="NewProject" xml:space="preserve"><value>Créer un dossier</value></data>
-  <data name="NoClients" xml:space="preserve"><value>Aucun espace client</value></data>
+  <data name="NoClients" xml:space="preserve">  <value>Aucun client</value></data>
   <data name="NoClientsHint" xml:space="preserve"><value>Un administrateur peut créer un espace puis vous attribuer un accès explicite.</value></data>
   <data name="NoProjects" xml:space="preserve"><value>Aucun dossier</value></data>
   <data name="NoProjectsHint" xml:space="preserve"><value>Créez un dossier pour déclarer la source de votre mission.</value></data>
@@ -114,8 +135,8 @@
   <data name="AddSource" xml:space="preserve"><value>Ajouter une source</value></data>
   <data name="AddTarget" xml:space="preserve"><value>Ajouter une cible</value></data>
   <data name="AddEnvironment" xml:space="preserve"><value>Déclarer un environnement</value></data>
-  <data name="NoSource" xml:space="preserve"><value>Commencez par votre source</value></data>
-  <data name="NoSourceHint" xml:space="preserve"><value>Déclarez un tenant Microsoft 365, une forêt AD ou un autre périmètre. La cible peut être ajoutée plus tard.</value></data>
+  <data name="NoSource" xml:space="preserve">  <value>Aucune source déclarée</value></data>
+  <data name="NoSourceHint" xml:space="preserve">  <value>Ajoutez un environnement source pour commencer.</value></data>
   <data name="NoInventory" xml:space="preserve"><value>Aucun inventaire publié</value></data>
   <data name="LastInventory" xml:space="preserve"><value>Dernier inventaire</value></data>
   <data name="SectionsToVerify" xml:space="preserve"><value>Sections à vérifier</value></data>
@@ -130,7 +151,7 @@
   <data name="Other" xml:space="preserve"><value>Autre</value></data>
   <data name="ExternalId" xml:space="preserve"><value>Identifiant externe du tenant ou domaine</value></data>
   <data name="DeclaredScope" xml:space="preserve"><value>Périmètre déclaré</value></data>
-  <data name="Hypotheses" xml:space="preserve"><value>Hypothèses, par exemple le domaine cible prévu</value></data>
+  <data name="Hypotheses" xml:space="preserve">  <value>Hypothèses de la cible</value></data>
   <data name="Planned" xml:space="preserve"><value>Prévue</value></data>
   <data name="Existing" xml:space="preserve"><value>Existante</value></data>
   <data name="TargetState" xml:space="preserve"><value>État de la cible</value></data>
@@ -142,26 +163,29 @@
   <data name="Next" xml:space="preserve"><value>Suivant</value></data>
   <data name="Page" xml:space="preserve"><value>Page</value></data>
   <data name="Items" xml:space="preserve"><value>éléments</value></data>
-  <data name="Error" xml:space="preserve"><value>Impossible de terminer l'opération. Vérifiez la configuration et réessayez.</value></data>
+  <data name="Error" xml:space="preserve">  <value>L’opération a échoué. Réessayez ; si le problème persiste, contactez un administrateur.</value></data>
   <data name="Denied" xml:space="preserve"><value>Vous n'avez pas accès à cette ressource ou à cette action.</value></data>
   <data name="Invalid" xml:space="preserve"><value>Vérifiez les champs obligatoires et les valeurs saisies.</value></data>
   <data name="Conflict" xml:space="preserve"><value>Une opération utilise déjà cet identifiant. Réessayez la demande originale.</value></data>
   <data name="SignIn" xml:space="preserve"><value>Se connecter</value></data>
   <data name="SkipNavigation" xml:space="preserve"><value>Aller au contenu</value></data>
   <data name="LocalPersona" xml:space="preserve"><value>Identité locale de développement</value></data>
-  <data name="Persona_manager" xml:space="preserve"><value>Gestionnaire — espace Alpha</value></data>
-  <data name="Persona_consultant" xml:space="preserve"><value>Consultant — espace Alpha</value></data>
-  <data name="Persona_reader" xml:space="preserve"><value>Lecteur — espace Alpha</value></data>
+  <data name="Persona_manager" xml:space="preserve"><value>Responsable · profil Alpha</value></data>
+  <data name="Persona_consultant" xml:space="preserve"><value>Consultant · profil Alpha</value></data>
+  <data name="Persona_reader" xml:space="preserve"><value>Lecture seule · profil Alpha</value></data>
   <data name="Persona_platform-admin" xml:space="preserve"><value>Administrateur de plateforme</value></data>
-  <data name="Persona_beta-manager" xml:space="preserve"><value>Gestionnaire — espace Beta</value></data>
+  <data name="Persona_beta-manager" xml:space="preserve"><value>Responsable · profil Beta</value></data>
   <data name="SwitchPersona" xml:space="preserve"><value>Changer d'identité</value></data>
   <data name="ManageMembers" xml:space="preserve"><value>Attribuer un accès</value></data>
-  <data name="TenantId" xml:space="preserve"><value>Tenant d'authentification (tid)</value></data>
-  <data name="ObjectId" xml:space="preserve"><value>Identifiant Entra du membre (oid)</value></data>
+  <data name="TenantId" xml:space="preserve">  <value>Identifiant du tenant Entra</value></data>
+  <data name="ObjectId" xml:space="preserve">  <value>Identifiant Entra du membre</value></data>
   <data name="Role" xml:space="preserve"><value>Rôle</value></data>
-  <data name="WorkspaceManager" xml:space="preserve"><value>Gestionnaire d'espace</value></data>
+  <data name="WorkspaceManager" xml:space="preserve"><value>Responsable</value></data>
   <data name="Consultant" xml:space="preserve"><value>Consultant</value></data>
-  <data name="Reader" xml:space="preserve"><value>Lecteur</value></data>
+  <data name="Reader" xml:space="preserve"><value>Lecture seule</value></data>
+  <data name="RoleHelp_WorkspaceManager" xml:space="preserve">  <value>Gère les accès, connexions et dossiers ; collecte, qualifie et exporte.</value></data>
+  <data name="RoleHelp_Consultant" xml:space="preserve">  <value>Crée des dossiers, collecte, importe, qualifie et exporte. Sans gestion des accès, des connexions ni suppression.</value></data>
+  <data name="RoleHelp_Reader" xml:space="preserve">  <value>Consulte et télécharge. Ne modifie rien et ne lance ni collecte ni export.</value></data>
   <data name="Reload" xml:space="preserve"><value>Recharger</value></data>
   <data name="NotFound" xml:space="preserve"><value>Page introuvable</value></data>
   <data name="Rejoining" xml:space="preserve"><value>Reconnexion au serveur…</value></data>
@@ -174,22 +198,22 @@
   <data name="Connections" xml:space="preserve"><value>Connexions</value></data>
   <data name="Collections" xml:space="preserve"><value>Collectes</value></data>
   <data name="Coverage" xml:space="preserve"><value>Couverture</value></data>
-  <data name="ViewCollections" xml:space="preserve"><value>Consulter et actualiser les collectes</value></data>
+  <data name="ViewCollections" xml:space="preserve">  <value>Voir les collectes</value></data>
   <data name="CollectionEnvironment" xml:space="preserve"><value>Environnement de collecte</value></data>
   <data name="NoCollectionEnvironment" xml:space="preserve"><value>Aucun environnement existant de ce côté</value></data>
   <data name="ConnectionConsentHint" xml:space="preserve"><value>Cette connexion est réutilisable dans les dossiers autorisés du même client et tenant. Le consentement administrateur de chaque tenant doit viser l'application de collecte distincte de la connexion interactive. Organization.Read.All est nécessaire pour vérifier le tenant observé, en plus des droits de chaque section.</value></data>
-  <data name="DeclareConnection" xml:space="preserve"><value>Déclarer ou réutiliser la connexion</value></data>
+  <data name="DeclareConnection" xml:space="preserve">  <value>Configurer la connexion</value></data>
   <data name="LastAccessTest" xml:space="preserve"><value>Dernier test d'accès</value></data>
-  <data name="TestSections" xml:space="preserve"><value>Tester les accès par section</value></data>
+  <data name="TestSections" xml:space="preserve">  <value>Tester les accès</value></data>
   <data name="AccessAvailable" xml:space="preserve"><value>Lecture testée</value></data>
   <data name="AccessUnavailable" xml:space="preserve"><value>Accès à corriger</value></data>
-  <data name="Permissions" xml:space="preserve"><value>Autorisations d'application attendues</value></data>
-  <data name="GraphConfigurationRequired" xml:space="preserve"><value>Configurez SQL, le stockage privé et GraphCollector : application multi-tenant, certificat Key Vault et identité managée autorisée. Aucun identifiant secret n'est demandé ici. Un pilote réel reste nécessaire.</value></data>
+  <data name="Permissions" xml:space="preserve">  <value>Autorisations requises</value></data>
+  <data name="GraphConfigurationRequired" xml:space="preserve">  <value>Collecte Graph indisponible. Configurez SQL, le stockage privé et l’application de collecte avec son certificat Key Vault et son identité managée.</value></data>
   <data name="GraphAlternativeHint" xml:space="preserve"><value>En cas de droit manquant, faites accorder les autorisations indiquées puis retestez. Le script AD peut documenter une source AD, mais ne remplace pas les données Entra et n'hérite pas du consentement Graph.</value></data>
   <data name="LocalScriptConnectionHint" xml:space="preserve"><value>Le script AD utilise les droits de lecture de l'opérateur sur sa machine. Créez une demande dans Collectes, puis téléchargez séparément le script et ses paramètres. Aucun mot de passe local n'est conservé par Clarity.</value></data>
   <data name="SelectSections" xml:space="preserve"><value>Sections à collecter</value></data>
   <data name="PrepareGraphHint" xml:space="preserve"><value>Préparez la connexion et vérifiez la configuration dans Connexions avant de lancer Graph.</value></data>
-  <data name="ScopeKind" xml:space="preserve"><value>Unité de périmètre comparable</value></data>
+  <data name="ScopeKind" xml:space="preserve">  <value>Type de périmètre</value></data>
   <data name="ScopeKind_domain" xml:space="preserve"><value>Domaine AD</value></data>
   <data name="ScopeKind_tenant" xml:space="preserve"><value>Tenant Microsoft 365</value></data>
   <data name="ScopeKind_forest" xml:space="preserve"><value>Forêt AD</value></data>
@@ -200,9 +224,9 @@
   <data name="CreateScriptRequest" xml:space="preserve"><value>Créer une demande de script AD</value></data>
   <data name="ProducerUnavailable" xml:space="preserve"><value>Aucune section de collecte n’est disponible pour cet environnement avec le producteur sélectionné.</value></data>
   <data name="UploadResult" xml:space="preserve"><value>Déposer le ZIP de résultats</value></data>
-  <data name="UploadResultHint" xml:space="preserve"><value>Vous pouvez déposer ici un résultat produit sur une autre machine. Le ZIP de résultats est distinct du téléchargement du script. Limite : 16 Mio compressés ; seules les quatre données ZIP v1 sont acceptées.</value></data>
+  <data name="UploadResultHint" xml:space="preserve">  <value>Déposez result.zip, pas l’archive du script. Format ZIP v1, 16 Mio maximum.</value></data>
   <data name="ResultFile" xml:space="preserve"><value>Fichier de résultats ZIP</value></data>
-  <data name="StorageRequired" xml:space="preserve"><value>Configurez SQL et Storage:BlobServiceUri avec le conteneur privé raw-artifacts. Aucun stockage local de remplacement n'est utilisé.</value></data>
+  <data name="StorageRequired" xml:space="preserve">  <value>Stockage indisponible. Faites configurer SQL et le stockage Blob privé avant de déposer ou générer un fichier.</value></data>
   <data name="ReadOnlyDiscovery" xml:space="preserve"><value>Votre accès permet la consultation et les téléchargements, mais pas les collectes ni les imports.</value></data>
   <data name="RequestHistory" xml:space="preserve"><value>Demandes de scripts</value></data>
   <data name="RunHistory" xml:space="preserve"><value>Historique des résultats</value></data>
@@ -211,12 +235,12 @@
   <data name="Actions" xml:space="preserve"><value>Actions</value></data>
   <data name="ClientActionsNamed" xml:space="preserve"><value>Actions pour {0}</value></data>
   <data name="ClientProjectsNamed" xml:space="preserve"><value>Dossiers de {0}</value></data>
-  <data name="ScriptDownloads" xml:space="preserve"><value>Script, paramètres et commande</value></data>
+  <data name="ScriptDownloads" xml:space="preserve">  <value>Téléchargements</value></data>
   <data name="NoRequests" xml:space="preserve"><value>Aucune demande pour cet environnement.</value></data>
   <data name="NoRuns" xml:space="preserve"><value>Aucun résultat reçu pour cet environnement.</value></data>
   <data name="NoJobs" xml:space="preserve"><value>Aucun traitement lancé dans ce dossier.</value></data>
-  <data name="Producer" xml:space="preserve"><value>Producteur et version</value></data>
-  <data name="Preview" xml:space="preserve"><value>Prévisualiser les résultats</value></data>
+  <data name="Producer" xml:space="preserve">  <value>Collecteur</value></data>
+  <data name="Preview" xml:space="preserve">  <value>Voir les résultats</value></data>
   <data name="Progress" xml:space="preserve"><value>Progression</value></data>
   <data name="PublishedSections" xml:space="preserve"><value>sections publiées</value></data>
   <data name="Attempt" xml:space="preserve"><value>Essai</value></data>
@@ -234,9 +258,9 @@
   <data name="AwaitingFile" xml:space="preserve"><value>En attente du fichier</value></data>
   <data name="FileToConfirm" xml:space="preserve"><value>Fichier à confirmer</value></data>
   <data name="Integrated" xml:space="preserve"><value>Intégré</value></data>
-  <data name="NotPublished" xml:space="preserve"><value>Résultat non publié</value></data>
+  <data name="NotPublished" xml:space="preserve">  <value>Non publié</value></data>
   <data name="KnownZero" xml:space="preserve"><value>0 confirmé</value></data>
-  <data name="NotCollected" xml:space="preserve"><value>Inconnu — à collecter</value></data>
+  <data name="NotCollected" xml:space="preserve"><value>Inconnu · à collecter</value></data>
   <data name="CoverageLegend" xml:space="preserve"><value>0 confirmé signifie une lecture complète sans résultat. Inconnu ne signifie pas zéro. Une section partielle ne couvre que les champs et relations indiqués. Hors périmètre reste distinct de non applicable. Les observations valides précédentes restent consultables pendant un traitement ou après un échec ; les unités de périmètre différentes ne sont pas fusionnées.</value></data>
   <data name="Section" xml:space="preserve"><value>Section</value></data>
   <data name="ObjectsRelations" xml:space="preserve"><value>Objets / relations</value></data>
@@ -270,19 +294,19 @@
   <data name="Issue_MembershipNotTestedEmptyScope" xml:space="preserve"><value>Aucun groupe échantillon : les accès aux membres et propriétaires n'ont pas pu être testés.</value></data>
   <data name="Issue_RetryAfterLimit" xml:space="preserve"><value>Graph impose une attente supérieure à une minute. Attendez avant de relancer la section.</value></data>
   <data name="Issue_Throttled" xml:space="preserve"><value>La limite de tentatives Graph est atteinte. Attendez puis relancez les sections concernées.</value></data>
-  <data name="Section_ad.users" xml:space="preserve"><value>AD — utilisateurs</value></data>
-  <data name="Section_ad.computers" xml:space="preserve"><value>AD — ordinateurs</value></data>
-  <data name="Section_ad.groups" xml:space="preserve"><value>AD — groupes et appartenances</value></data>
-  <data name="Section_ad.ous" xml:space="preserve"><value>AD — unités d'organisation</value></data>
+  <data name="Section_ad.users" xml:space="preserve"><value>AD · utilisateurs</value></data>
+  <data name="Section_ad.computers" xml:space="preserve"><value>AD · ordinateurs</value></data>
+  <data name="Section_ad.groups" xml:space="preserve"><value>AD · groupes et appartenances</value></data>
+  <data name="Section_ad.ous" xml:space="preserve"><value>AD · unités d'organisation</value></data>
   <data name="Producer_clarity.officegpo" xml:space="preserve"><value>Office et stratégies de groupe (GPO)</value></data>
   <data name="LocalScriptConnectionHint_clarity.officegpo" xml:space="preserve"><value>Le script Office et GPO utilise votre session Windows autorisée. Les droits de lecture du domaine, des unités d’organisation, des stratégies et de SYSVOL sont indépendants de Microsoft Graph.</value></data>
   <data name="CreateScriptRequest_clarity.officegpo" xml:space="preserve"><value>Créer une demande de script Office et GPO</value></data>
   <data name="DownloadScriptBundle_clarity.officegpo" xml:space="preserve"><value>Télécharger le script Office et GPO (ZIP)</value></data>
   <data name="ScriptCommandHint_clarity.officegpo" xml:space="preserve"><value>Décompressez le ZIP et placez parameters.json à sa racine. Dans Windows PowerShell 5.1 (powershell.exe), avec les modules RSAT GroupPolicy 1.0.0.0 et ActiveDirectory 1.0.1.0, exécutez :</value></data>
-  <data name="Section_officeGpo.policies" xml:space="preserve"><value>GPO — stratégies du périmètre</value></data>
-  <data name="Section_officeGpo.links" xml:space="preserve"><value>GPO — liens directs aux unités d’organisation</value></data>
-  <data name="Section_officeGpo.securityFiltering" xml:space="preserve"><value>GPO — filtrage de sécurité et autorisations observées</value></data>
-  <data name="Section_officeGpo.officeSettings" xml:space="preserve"><value>Office — paramètres de macros déclarés par les GPO</value></data>
+  <data name="Section_officeGpo.policies" xml:space="preserve"><value>GPO · stratégies du périmètre</value></data>
+  <data name="Section_officeGpo.links" xml:space="preserve"><value>GPO · liens directs aux unités d’organisation</value></data>
+  <data name="Section_officeGpo.securityFiltering" xml:space="preserve"><value>GPO · filtrage de sécurité et autorisations observées</value></data>
+  <data name="Section_officeGpo.officeSettings" xml:space="preserve"><value>Office · paramètres de macros déclarés par les GPO</value></data>
   <data name="ObjectType_groupPolicyObject" xml:space="preserve"><value>Objet de stratégie de groupe (GPO)</value></data>
   <data name="ObjectType_officePolicySetting" xml:space="preserve"><value>Paramètre de stratégie Office</value></data>
   <data name="Relation_gpoLinkedToOu" xml:space="preserve"><value>GPO directement liée à l’unité d’organisation</value></data>
@@ -300,29 +324,29 @@
   <data name="Issue_CustomSecurityDescriptorNotEvaluated" xml:space="preserve"><value>Une autorisation GPO personnalisée a été observée. Son effet sur le filtrage de sécurité n’a pas été évalué.</value></data>
   <data name="Issue_OfficeRegistryReadFailed" xml:space="preserve"><value>Une clé de stratégie Office est absente ou illisible. Vérifiez les droits sur SYSVOL ; aucune absence de configuration n’en est déduite.</value></data>
   <data name="Issue_OfficeRegistryShapeUnsupported" xml:space="preserve"><value>Un paramètre Office n’a pas le type ou l’état attendu. Seules les valeurs DWORD prises en charge sont intégrées.</value></data>
-  <data name="Section_entra.users" xml:space="preserve"><value>Entra — utilisateurs et invités</value></data>
-  <data name="Section_entra.groups" xml:space="preserve"><value>Entra — groupes, membres et propriétaires</value></data>
-  <data name="Section_entra.devices" xml:space="preserve"><value>Entra — appareils</value></data>
-  <data name="Producer_clarity.ad" xml:space="preserve"><value>Active Directory — script PowerShell</value></data>
-  <data name="Producer_clarity.graph.entra" xml:space="preserve"><value>Microsoft Graph — Entra</value></data>
-  <data name="Producer_clarity.graph.intune" xml:space="preserve"><value>Microsoft Graph — Intune et Autopilot (v1.0)</value></data>
-  <data name="Section_intune.managedDevices" xml:space="preserve"><value>Intune — gestion et conformité des appareils</value></data>
-  <data name="Section_intune.primaryUsers" xml:space="preserve"><value>Intune — utilisateurs principaux des appareils</value></data>
-  <data name="Section_intune.registeredOwners" xml:space="preserve"><value>Entra — propriétaires inscrits des appareils</value></data>
-  <data name="Section_intune.autopilotIdentities" xml:space="preserve"><value>Windows Autopilot — identités des appareils</value></data>
-  <data name="Section_intune.apps" xml:space="preserve"><value>Intune — applications</value></data>
-  <data name="Section_intune.profiles" xml:space="preserve"><value>Intune — profils de configuration classiques</value></data>
-  <data name="Section_intune.policies" xml:space="preserve"><value>Intune — stratégies de conformité</value></data>
-  <data name="Section_intune.appAssignments" xml:space="preserve"><value>Intune — affectations des applications</value></data>
-  <data name="Section_intune.profileAssignments" xml:space="preserve"><value>Intune — affectations des profils classiques</value></data>
-  <data name="Section_intune.policyAssignments" xml:space="preserve"><value>Intune — affectations des stratégies de conformité</value></data>
+  <data name="Section_entra.users" xml:space="preserve"><value>Entra · utilisateurs et invités</value></data>
+  <data name="Section_entra.groups" xml:space="preserve"><value>Entra · groupes, membres et propriétaires</value></data>
+  <data name="Section_entra.devices" xml:space="preserve"><value>Entra · appareils</value></data>
+  <data name="Producer_clarity.ad" xml:space="preserve"><value>Active Directory · script PowerShell</value></data>
+  <data name="Producer_clarity.graph.entra" xml:space="preserve"><value>Microsoft Graph · Entra</value></data>
+  <data name="Producer_clarity.graph.intune" xml:space="preserve"><value>Microsoft Graph · Intune et Autopilot (v1.0)</value></data>
+  <data name="Section_intune.managedDevices" xml:space="preserve"><value>Intune · gestion et conformité des appareils</value></data>
+  <data name="Section_intune.primaryUsers" xml:space="preserve"><value>Intune · utilisateurs principaux des appareils</value></data>
+  <data name="Section_intune.registeredOwners" xml:space="preserve"><value>Entra · propriétaires inscrits des appareils</value></data>
+  <data name="Section_intune.autopilotIdentities" xml:space="preserve"><value>Windows Autopilot · identités des appareils</value></data>
+  <data name="Section_intune.apps" xml:space="preserve"><value>Intune · applications</value></data>
+  <data name="Section_intune.profiles" xml:space="preserve"><value>Intune · profils de configuration classiques</value></data>
+  <data name="Section_intune.policies" xml:space="preserve"><value>Intune · stratégies de conformité</value></data>
+  <data name="Section_intune.appAssignments" xml:space="preserve"><value>Intune · affectations des applications</value></data>
+  <data name="Section_intune.profileAssignments" xml:space="preserve"><value>Intune · affectations des profils classiques</value></data>
+  <data name="Section_intune.policyAssignments" xml:space="preserve"><value>Intune · affectations des stratégies de conformité</value></data>
   <data name="Issue_IntuneVisibleScope" xml:space="preserve"><value>Seules les ressources visibles et les relations déclarées sont couvertes. Une omission ne prouve pas une absence.</value></data>
   <data name="Issue_IntuneChildNotTested" xml:space="preserve"><value>Aucun objet dans la page échantillonnée : l’accès aux relations n’a pas pu être vérifié.</value></data>
   <data name="Issue_IntuneTargetUnavailable" xml:space="preserve"><value>La cible d’une affectation n’a pas pu être identifiée.</value></data>
   <data name="IntunePrerequisiteHint" xml:space="preserve"><value>Une licence Intune active et les autorisations d’application de chaque section sont nécessaires. Seules les API v1.0 indiquées sont couvertes ; les profils de déploiement Autopilot et les stratégies du catalogue de paramètres en version bêta ne sont pas collectés.</value></data>
-  <data name="Section_entra.domains" xml:space="preserve"><value>Entra — domaines</value></data>
-  <data name="Section_entra.licenses" xml:space="preserve"><value>Entra — licences</value></data>
-  <data name="Section_entra.applications" xml:space="preserve"><value>Entra — applications et principaux de service</value></data>
+  <data name="Section_entra.domains" xml:space="preserve"><value>Entra · domaines</value></data>
+  <data name="Section_entra.licenses" xml:space="preserve"><value>Entra · licences</value></data>
+  <data name="Section_entra.applications" xml:space="preserve"><value>Entra · applications et principaux de service</value></data>
   <data name="Provenance" xml:space="preserve"><value>Consulter la preuve</value></data>
   <data name="ResolutionRule" xml:space="preserve"><value>Règle de résolution</value></data>
   <data name="EndpointPending" xml:space="preserve"><value>Référence à résoudre</value></data>
@@ -347,7 +371,7 @@
   <data name="CandidateObserved" xml:space="preserve"><value>Candidat observé</value></data>
   <data name="AssociationEvidenceChanged" xml:space="preserve"><value>Les preuves ou les candidats ont changé.</value></data>
   <data name="CandidateNoLongerObserved" xml:space="preserve"><value>Les données actuelles ne confirment plus ce rapprochement.</value></data>
-  <data name="InventorySearch" xml:space="preserve"><value>Nom, UPN, SMTP, URL ou identifiant (début de valeur)</value></data>
+  <data name="InventorySearch" xml:space="preserve">  <value>Rechercher par nom ou identifiant</value></data>
   <data name="ObjectType" xml:space="preserve"><value>Type d’objet</value></data>
   <data name="All" xml:space="preserve"><value>Tous</value></data>
   <data name="Domain" xml:space="preserve"><value>Domaine</value></data>
@@ -361,7 +385,7 @@
   <data name="Disabled" xml:space="preserve"><value>Désactivé</value></data>
   <data name="ExplicitEmpty" xml:space="preserve"><value>Vide observé</value></data>
   <data name="OperatingSystem" xml:space="preserve"><value>Système d’exploitation</value></data>
-  <data name="RebuildInventory" xml:space="preserve"><value>Recalculer cet inventaire à partir des observations publiées</value></data>
+  <data name="RebuildInventory" xml:space="preserve">  <value>Recalculer l’inventaire</value></data>
   <data name="ObjectType_user" xml:space="preserve"><value>Utilisateur</value></data>
   <data name="ObjectType_group" xml:space="preserve"><value>Groupe</value></data>
   <data name="ObjectType_device" xml:space="preserve"><value>Appareil</value></data>
@@ -397,7 +421,7 @@
   <data name="SelectAssociation" xml:space="preserve"><value>Sélectionner le rapprochement</value></data>
   <data name="NoMappings" xml:space="preserve"><value>Aucun rapprochement dans cette liste. Vérifiez la collecte des deux annuaires.</value></data>
   <data name="CorrectAssociation" xml:space="preserve"><value>Corriger le lien</value></data>
-  <data name="Justification" xml:space="preserve"><value>Justification de la décision</value></data>
+  <data name="Justification" xml:space="preserve">  <value>Justification</value></data>
   <data name="PreviewValidate" xml:space="preserve"><value>Prévisualiser la validation</value></data>
   <data name="PreviewReject" xml:space="preserve"><value>Prévisualiser le rejet</value></data>
   <data name="AffectedAssociations" xml:space="preserve"><value>Rapprochements qui changeront d’état</value></data>
@@ -411,8 +435,8 @@
   <data name="Unverified" xml:space="preserve"><value>Non vérifiée</value></data>
   <data name="AnchorEvidence" xml:space="preserve"><value>Justification de la configuration, sans secret</value></data>
   <data name="ConsultantQualified" xml:space="preserve"><value>Association qualifiée par le consultant</value></data>
-  <data name="ChangesSaved" xml:space="preserve"><value>Modifications enregistrées dans le dossier.</value></data>
-  <data name="OverviewEmptyHint" xml:space="preserve"><value>Déclarez un environnement existant, puis publiez une collecte dans Discovery. Une cible prévue ne constitue pas un inventaire.</value></data>
+  <data name="ChangesSaved" xml:space="preserve">  <value>Modifications enregistrées.</value></data>
+  <data name="OverviewEmptyHint" xml:space="preserve">  <value>Publiez une collecte dans Discovery. Une cible prévue n’a pas d’inventaire.</value></data>
   <data name="ObservedPopulation" xml:space="preserve"><value>Utilisateurs observés, liens validés dédupliqués</value></data>
   <data name="ConflictingObjects" xml:space="preserve"><value>Objets dont les sources divergent</value></data>
   <data name="ObjectsWithPendingLinks" xml:space="preserve"><value>Objets avec une référence à vérifier</value></data>
@@ -426,19 +450,19 @@
   <data name="PendingLinks" xml:space="preserve"><value>Relations en attente de résolution</value></data>
   <data name="Endpoints" xml:space="preserve"><value>Extrémités de la relation</value></data>
   <data name="ErrorDetails" xml:space="preserve"><value>Détails de l'erreur</value></data>
-  <data name="Section_exchange.mailboxUsage" xml:space="preserve"><value>Exchange — utilisation des boîtes aux lettres (rapport)</value></data>
-  <data name="Section_onedrive.accountUsage" xml:space="preserve"><value>OneDrive — utilisation des comptes (rapport)</value></data>
-  <data name="Section_sharepoint.siteUsage" xml:space="preserve"><value>SharePoint — utilisation des sites (rapport)</value></data>
+  <data name="Section_exchange.mailboxUsage" xml:space="preserve"><value>Exchange · utilisation des boîtes aux lettres (rapport)</value></data>
+  <data name="Section_onedrive.accountUsage" xml:space="preserve"><value>OneDrive · utilisation des comptes (rapport)</value></data>
+  <data name="Section_sharepoint.siteUsage" xml:space="preserve"><value>SharePoint · utilisation des sites (rapport)</value></data>
   <data name="ObjectType_mailbox" xml:space="preserve"><value>Boîte aux lettres</value></data>
   <data name="ObjectType_oneDrive" xml:space="preserve"><value>Espace OneDrive</value></data>
   <data name="ObjectType_site" xml:space="preserve"><value>Site SharePoint</value></data>
   <data name="ReportImport" xml:space="preserve"><value>Import de rapport administratif</value></data>
   <data name="ImportReportTitle" xml:space="preserve"><value>Importer un rapport administratif</value></data>
-  <data name="ImportReportHint" xml:space="preserve"><value>Choisissez un profil d'import pris en charge, confirmez le tenant du rapport puis déposez le fichier CSV. Rien n'est intégré avant votre confirmation de l'aperçu.</value></data>
+  <data name="ImportReportHint" xml:space="preserve">  <value>Choisissez un profil et confirmez le tenant avant le dépôt. Vous validerez l’aperçu avant l’intégration.</value></data>
   <data name="ReportProfile" xml:space="preserve"><value>Profil d'import</value></data>
-  <data name="ReportProfile_m365.mailboxUsageDetail" xml:space="preserve"><value>Microsoft 365 — détail d'utilisation des boîtes aux lettres</value></data>
-  <data name="ReportProfile_m365.oneDriveUsageAccountDetail" xml:space="preserve"><value>Microsoft 365 — détail d'utilisation des comptes OneDrive</value></data>
-  <data name="ReportProfile_m365.sharePointSiteUsageDetail" xml:space="preserve"><value>Microsoft 365 — détail d'utilisation des sites SharePoint</value></data>
+  <data name="ReportProfile_m365.mailboxUsageDetail" xml:space="preserve"><value>Microsoft 365 · détail d'utilisation des boîtes aux lettres</value></data>
+  <data name="ReportProfile_m365.oneDriveUsageAccountDetail" xml:space="preserve"><value>Microsoft 365 · détail d'utilisation des comptes OneDrive</value></data>
+  <data name="ReportProfile_m365.sharePointSiteUsageDetail" xml:space="preserve"><value>Microsoft 365 · détail d'utilisation des sites SharePoint</value></data>
   <data name="ReportProfileHint_m365.mailboxUsageDetail" xml:space="preserve"><value>CSV Microsoft Graph getMailboxUsageDetail ou Get-MgReportMailboxUsageDetail, tailles en octets. La boîte est rattachée provisoirement par son UPN : aucun identifiant Exchange n'est fourni par le rapport.</value></data>
   <data name="ReportProfileHint_m365.oneDriveUsageAccountDetail" xml:space="preserve"><value>CSV Microsoft Graph getOneDriveUsageAccountDetail ou Get-MgReportOneDriveUsageAccountDetail, tailles en octets. L'identifiant de site est utilisé lorsqu'il est présent, sinon l'URL sert de référence provisoire.</value></data>
   <data name="ReportProfileHint_m365.sharePointSiteUsageDetail" xml:space="preserve"><value>CSV Microsoft Graph getSharePointSiteUsageDetail ou Get-MgReportSharePointSiteUsageDetail, tailles en octets. L'identifiant de site est obligatoire.</value></data>
@@ -526,10 +550,10 @@
   <data name="ImportError_ReportRequiresProfileUpload" xml:space="preserve"><value>Les rapports administratifs se déposent via un profil d'import, pas dans une archive de résultat.</value></data>
   <data name="ImportError_ContentHashMismatch" xml:space="preserve"><value>Le fichier stocké ne correspond plus à l'empreinte enregistrée : déposez-le à nouveau.</value></data>
   <data name="ImportError_ReportProfileMismatch" xml:space="preserve"><value>Ce fichier correspond à un autre profil d'import plus précis : choisissez le profil indiqué ci-dessous.</value></data>
-  <data name="Producer_clarity.graph.applicationsSso" xml:space="preserve"><value>Microsoft Graph — applications et SSO (v1.0)</value></data>
-  <data name="Section_applicationsSso.applications" xml:space="preserve"><value>Applications — inscriptions</value></data>
-  <data name="Section_applicationsSso.servicePrincipals" xml:space="preserve"><value>Applications — principaux de service et mode SSO</value></data>
-  <data name="Section_applicationsSso.appRoleAssignments" xml:space="preserve"><value>Applications — attributions explicites de rôles</value></data>
+  <data name="Producer_clarity.graph.applicationsSso" xml:space="preserve"><value>Microsoft Graph · applications et SSO (v1.0)</value></data>
+  <data name="Section_applicationsSso.applications" xml:space="preserve"><value>Applications · inscriptions</value></data>
+  <data name="Section_applicationsSso.servicePrincipals" xml:space="preserve"><value>Applications · principaux de service et mode SSO</value></data>
+  <data name="Section_applicationsSso.appRoleAssignments" xml:space="preserve"><value>Applications · attributions explicites de rôles</value></data>
   <data name="SsoPrerequisiteHint" xml:space="preserve"><value>Consentement d’application Application.Read.All et Organization.Read.All requis. Les métadonnées SSO et les attributions explicites ne prouvent pas un accès effectif. La qualification du consultant est disponible dans la fiche de l’application.</value></data>
   <data name="Issue_SsoMetadataOnly" xml:space="preserve"><value>Métadonnées visibles et attributions explicites uniquement : ni accès effectif ni absence déduite d’une omission.</value></data>
   <data name="Issue_SsoAssignmentsNotTested" xml:space="preserve"><value>Aucun principal de service dans la page échantillonnée : l’accès aux attributions n’a pas été testé.</value></data>
@@ -541,18 +565,18 @@
   <data name="SsoNotQualified" xml:space="preserve"><value>Aucune qualification SSO enregistrée.</value></data>
   <data name="SsoDependencyValue" xml:space="preserve"><value>Dépendance SSO selon le consultant</value></data>
   <data name="SsoDependency_Unknown" xml:space="preserve"><value>À qualifier</value></data>
-  <data name="SsoDependency_Required" xml:space="preserve"><value>Dépendance à conserver ou à adapter</value></data>
-  <data name="SsoDependency_NotRequired" xml:space="preserve"><value>Pas de dépendance retenue par le consultant</value></data>
+  <data name="SsoDependency_Required" xml:space="preserve">  <value>À conserver ou adapter</value></data>
+  <data name="SsoDependency_NotRequired" xml:space="preserve">  <value>Non requise</value></data>
   <data name="SsoProtocolValue" xml:space="preserve"><value>Mode qualifié par le consultant</value></data>
   <data name="SsoProtocol_Unknown" xml:space="preserve"><value>Non déterminé</value></data>
   <data name="SsoProtocol_Saml" xml:space="preserve"><value>SAML</value></data>
   <data name="SsoProtocol_OpenIdConnect" xml:space="preserve"><value>OpenID Connect</value></data>
   <data name="SsoProtocol_Password" xml:space="preserve"><value>SSO par mot de passe (aucun secret à saisir)</value></data>
-  <data name="SsoProtocol_Other" xml:space="preserve"><value>Autre — préciser dans la justification</value></data>
+  <data name="SsoProtocol_Other" xml:space="preserve"><value>Autre : préciser dans la justification</value></data>
   <data name="SsoAuthor" xml:space="preserve"><value>Auteur (tenant et identifiant Entra)</value></data>
-  <data name="SsoReason" xml:space="preserve"><value>Dépendances et justification (1 à 1 000 caractères)</value></data>
-  <data name="SsoEvidenceReference" xml:space="preserve"><value>Référence de preuve disponible : ticket ou compte rendu (facultatif, sans secret)</value></data>
-  <data name="SsoObservationEvidence" xml:space="preserve"><value>Observation publiée à joindre au constat (facultatif)</value></data>
+  <data name="SsoReason" xml:space="preserve">  <value>Justification (1 à 1 000 caractères)</value></data>
+  <data name="SsoEvidenceReference" xml:space="preserve">  <value>Référence de preuve (facultative, sans secret)</value></data>
+  <data name="SsoObservationEvidence" xml:space="preserve">  <value>Observation jointe (facultative)</value></data>
   <data name="SsoNoObservation" xml:space="preserve"><value>Aucune observation jointe</value></data>
   <data name="SsoNoExternalEvidence" xml:space="preserve"><value>Aucune référence de preuve externe fournie</value></data>
   <data name="SsoHistory" xml:space="preserve"><value>Historique des qualifications du consultant</value></data>
@@ -562,19 +586,19 @@
   <data name="Relation_servicePrincipalForApplication" xml:space="preserve"><value>Principal de service de l’application</value></data>
   <data name="Relation_appRoleAssignmentPrincipal" xml:space="preserve"><value>Principal explicitement attribué au rôle</value></data>
   <data name="Relation_appRoleAssignmentResource" xml:space="preserve"><value>Ressource de l’attribution du rôle</value></data>
-  <data name="Producer_clarity.exchange" xml:space="preserve"><value>Exchange Online — script PowerShell</value></data>
+  <data name="Producer_clarity.exchange" xml:space="preserve"><value>Exchange Online · script PowerShell</value></data>
   <data name="LocalScriptConnectionHint_clarity.exchange" xml:space="preserve"><value>Le script Exchange utilise le module ExchangeOnlineManagement 3.0.0 ou plus récent et une session Connect-ExchangeOnline en lecture seule, ouverte par l'opérateur sur sa machine, vers le tenant de cet environnement. Clarity ne conserve aucun mot de passe, jeton ni consentement pour ce script ; il vérifie le tenant avant toute lecture. Les rôles de lecture requis sont décrits dans la documentation du connecteur Exchange.</value></data>
   <data name="CreateScriptRequest_clarity.exchange" xml:space="preserve"><value>Créer une demande de script Exchange</value></data>
   <data name="DownloadScriptBundle_clarity.exchange" xml:space="preserve"><value>Télécharger le ZIP du script Exchange 1.0.0</value></data>
   <data name="ScriptCommandHint_clarity.exchange" xml:space="preserve"><value>Décompressez le script, placez parameters.json à la racine, ouvrez une session Connect-ExchangeOnline en lecture seule vers ce tenant dans la même fenêtre PowerShell, puis exécutez :</value></data>
-  <data name="Section_exchange.recipients" xml:space="preserve"><value>Exchange — destinataires</value></data>
-  <data name="Section_exchange.mailboxes" xml:space="preserve"><value>Exchange — boîtes aux lettres, alias et archives</value></data>
-  <data name="Section_exchange.mailboxStatistics" xml:space="preserve"><value>Exchange — tailles des boîtes et des archives</value></data>
-  <data name="Section_exchange.mailboxPermissions" xml:space="preserve"><value>Exchange — délégations (accès total, Envoyer en tant que, Envoyer de la part de)</value></data>
-  <data name="Section_exchange.mailEnabledGroups" xml:space="preserve"><value>Exchange — groupes de messagerie et membres</value></data>
-  <data name="Section_exchange.acceptedDomains" xml:space="preserve"><value>Exchange — domaines acceptés</value></data>
-  <data name="Section_exchange.connectors" xml:space="preserve"><value>Exchange — connecteurs entrants et sortants</value></data>
-  <data name="Section_exchange.transportRules" xml:space="preserve"><value>Exchange — règles de transport</value></data>
+  <data name="Section_exchange.recipients" xml:space="preserve"><value>Exchange · destinataires</value></data>
+  <data name="Section_exchange.mailboxes" xml:space="preserve"><value>Exchange · boîtes aux lettres, alias et archives</value></data>
+  <data name="Section_exchange.mailboxStatistics" xml:space="preserve"><value>Exchange · tailles des boîtes et des archives</value></data>
+  <data name="Section_exchange.mailboxPermissions" xml:space="preserve"><value>Exchange · délégations (accès total, Envoyer en tant que, Envoyer de la part de)</value></data>
+  <data name="Section_exchange.mailEnabledGroups" xml:space="preserve"><value>Exchange · groupes de messagerie et membres</value></data>
+  <data name="Section_exchange.acceptedDomains" xml:space="preserve"><value>Exchange · domaines acceptés</value></data>
+  <data name="Section_exchange.connectors" xml:space="preserve"><value>Exchange · connecteurs entrants et sortants</value></data>
+  <data name="Section_exchange.transportRules" xml:space="preserve"><value>Exchange · règles de transport</value></data>
   <data name="ObjectType_sharedMailbox" xml:space="preserve"><value>Boîte aux lettres partagée</value></data>
   <data name="ObjectType_resourceMailbox" xml:space="preserve"><value>Boîte aux lettres de ressource</value></data>
   <data name="ObjectType_mailGroup" xml:space="preserve"><value>Groupe de messagerie</value></data>
@@ -592,19 +616,19 @@
   <data name="Issue_UnresolvedMembers" xml:space="preserve"><value>Des membres de groupe sans identifiant Exchange lisible ont été omis ; l'appartenance est partielle.</value></data>
   <data name="Issue_UnresolvedTrustees" xml:space="preserve"><value>Des bénéficiaires de délégation n'ont pas pu être rapprochés d'un destinataire observé unique et ont été omis ; la couverture des délégations est partielle.</value></data>
   <data name="Issue_UnlinkedMailbox" xml:space="preserve"><value>Des boîtes utilisateur n'ont aucun identifiant exploitable pour les rattacher à un utilisateur : le lien reste en attente.</value></data>
-  <data name="Producer_clarity.powerbi" xml:space="preserve"><value>Power BI — script PowerShell</value></data>
+  <data name="Producer_clarity.powerbi" xml:space="preserve"><value>Power BI · script PowerShell</value></data>
   <data name="CreateScriptRequest_clarity.powerbi" xml:space="preserve"><value>Créer une demande de collecte Power BI</value></data>
   <data name="DownloadScriptBundle_clarity.powerbi" xml:space="preserve"><value>Télécharger le script Power BI 1.0.0 (ZIP)</value></data>
   <data name="ScriptCommandHint_clarity.powerbi" xml:space="preserve"><value>Décompressez le script, placez parameters.json à la racine et lancez la commande dans une nouvelle fenêtre PowerShell. À la connexion Microsoft, choisissez le compte autorisé du tenant demandé.</value></data>
   <data name="LocalScriptConnectionHint_clarity.powerbi" xml:space="preserve"><value>PowerShell 7.2 ou plus et MicrosoftPowerBIMgmt.Profile 1.3.84 requis. Le script vérifie le tenant avant la première lecture. Seuls les éléments visibles par ce compte sont observés ; un élément absent du résultat n’est pas considéré comme supprimé.</value></data>
-  <data name="Section_powerbi.workspaces" xml:space="preserve"><value>Power BI — espaces de travail visibles</value></data>
-  <data name="Section_powerbi.reports" xml:space="preserve"><value>Power BI — rapports et modèles associés</value></data>
-  <data name="Section_powerbi.semanticModels" xml:space="preserve"><value>Power BI — modèles sémantiques</value></data>
-  <data name="Section_powerbi.owners" xml:space="preserve"><value>Power BI — propriétaires des modèles sémantiques</value></data>
-  <data name="Section_powerbi.workspaceRoles" xml:space="preserve"><value>Power BI — rôles directs des utilisateurs et groupes</value></data>
-  <data name="Section_powerbi.gateways" xml:space="preserve"><value>Power BI — passerelles administrées par le compte</value></data>
-  <data name="Section_powerbi.dataSources" xml:space="preserve"><value>Power BI — sources de données des passerelles</value></data>
-  <data name="Section_powerbi.modelSources" xml:space="preserve"><value>Power BI — sources de données utilisées par les modèles</value></data>
+  <data name="Section_powerbi.workspaces" xml:space="preserve"><value>Power BI · espaces de travail visibles</value></data>
+  <data name="Section_powerbi.reports" xml:space="preserve"><value>Power BI · rapports et modèles associés</value></data>
+  <data name="Section_powerbi.semanticModels" xml:space="preserve"><value>Power BI · modèles sémantiques</value></data>
+  <data name="Section_powerbi.owners" xml:space="preserve"><value>Power BI · propriétaires des modèles sémantiques</value></data>
+  <data name="Section_powerbi.workspaceRoles" xml:space="preserve"><value>Power BI · rôles directs des utilisateurs et groupes</value></data>
+  <data name="Section_powerbi.gateways" xml:space="preserve"><value>Power BI · passerelles administrées par le compte</value></data>
+  <data name="Section_powerbi.dataSources" xml:space="preserve"><value>Power BI · sources de données des passerelles</value></data>
+  <data name="Section_powerbi.modelSources" xml:space="preserve"><value>Power BI · sources de données utilisées par les modèles</value></data>
   <data name="ObjectType_powerBIWorkspace" xml:space="preserve"><value>Espace de travail Power BI</value></data>
   <data name="ObjectType_powerBIReport" xml:space="preserve"><value>Rapport Power BI</value></data>
   <data name="ObjectType_powerBISemanticModel" xml:space="preserve"><value>Modèle sémantique Power BI</value></data>
@@ -619,16 +643,16 @@
   <data name="Issue_PowerBIVisibility" xml:space="preserve"><value>La visibilité dépend du compte. Une omission ne prouve ni une suppression ni les droits effectifs.</value></data>
   <data name="Issue_PowerBIReadFailed" xml:space="preserve"><value>Lecture Power BI incomplète. Vérifiez les droits, les limites du service et la session avant de relancer la demande.</value></data>
   <data name="Issue_PowerBIUnlinked" xml:space="preserve"><value>Une valeur ou une identité est absente ou non prise en charge. Aucun lien n’a été déduit.</value></data>
-  <data name="Producer_clarity.graph.sharepoint" xml:space="preserve"><value>Microsoft Graph — sites SharePoint (v1.0)</value></data>
-  <data name="Producer_clarity.graph.onedrive" xml:space="preserve"><value>Microsoft Graph — comptes OneDrive (v1.0)</value></data>
-  <data name="Section_sharepoint.sites" xml:space="preserve"><value>SharePoint — sites et identifiants</value></data>
-  <data name="Section_sharepoint.groupSites" xml:space="preserve"><value>SharePoint — sites associés aux groupes et à Teams</value></data>
-  <data name="Section_sharepoint.siteDetails" xml:space="preserve"><value>SharePoint — détails du site (script PnP)</value></data>
-  <data name="Section_sharepoint.libraries" xml:space="preserve"><value>SharePoint — bibliothèques de documents (script PnP)</value></data>
-  <data name="Section_sharepoint.sitePermissions" xml:space="preserve"><value>SharePoint — permissions du site (script PnP)</value></data>
-  <data name="Section_sharepoint.siteSharing" xml:space="preserve"><value>SharePoint — paramètres de partage (script PnP)</value></data>
-  <data name="Section_onedrive.accounts" xml:space="preserve"><value>OneDrive — association des comptes</value></data>
-  <data name="Section_onedrive.personalSites" xml:space="preserve"><value>OneDrive — sites personnels et volumes (script SharePoint Online)</value></data>
+  <data name="Producer_clarity.graph.sharepoint" xml:space="preserve"><value>Microsoft Graph · sites SharePoint (v1.0)</value></data>
+  <data name="Producer_clarity.graph.onedrive" xml:space="preserve"><value>Microsoft Graph · comptes OneDrive (v1.0)</value></data>
+  <data name="Section_sharepoint.sites" xml:space="preserve"><value>SharePoint · sites et identifiants</value></data>
+  <data name="Section_sharepoint.groupSites" xml:space="preserve"><value>SharePoint · sites associés aux groupes et à Teams</value></data>
+  <data name="Section_sharepoint.siteDetails" xml:space="preserve"><value>SharePoint · détails du site (script PnP)</value></data>
+  <data name="Section_sharepoint.libraries" xml:space="preserve"><value>SharePoint · bibliothèques de documents (script PnP)</value></data>
+  <data name="Section_sharepoint.sitePermissions" xml:space="preserve"><value>SharePoint · permissions du site (script PnP)</value></data>
+  <data name="Section_sharepoint.siteSharing" xml:space="preserve"><value>SharePoint · paramètres de partage (script PnP)</value></data>
+  <data name="Section_onedrive.accounts" xml:space="preserve"><value>OneDrive · association des comptes</value></data>
+  <data name="Section_onedrive.personalSites" xml:space="preserve"><value>OneDrive · sites personnels et volumes (script SharePoint Online)</value></data>
   <data name="SharePointPrerequisiteHint" xml:space="preserve"><value>Consentement d’application Sites.Read.All et Group.Read.All requis. Graph fournit les sites, identifiants et sites des groupes ; les rapports d’utilisation (Reports.Read.All) se téléchargent séparément. Les bibliothèques, permissions et partages relèvent du script PnP.PowerShell.</value></data>
   <data name="OneDrivePrerequisiteHint" xml:space="preserve"><value>Consentement d’application User.Read.All et Files.Read.All ou Sites.Read.All requis. Seules les métadonnées des espaces OneDrive sont lues. Les sites personnels non provisionnés ou inaccessibles sont signalés, jamais déduits absents.</value></data>
   <data name="ObjectType_documentLibrary" xml:space="preserve"><value>Bibliothèque de documents</value></data>
@@ -652,10 +676,10 @@
   <data name="Issue_OwnerUnresolved" xml:space="preserve"><value>Un site personnel n’indique pas de propriétaire : la liaison au compte est signalée non résolue.</value></data>
   <data name="Issue_OwnerMasked" xml:space="preserve"><value>Le propriétaire d’un site personnel est masqué ou n’est pas un UPN : la liaison au compte est signalée non résolue.</value></data>
   <data name="Issue_SharingReadFailed" xml:space="preserve"><value>Les paramètres de partage n’ont pas pu être lus : un rôle administrateur SharePoint est nécessaire.</value></data>
-  <data name="Issue_PnPReadFailed" xml:space="preserve"><value>Une lecture PnP.PowerShell a échoué : la section est signalée en échec sans donnée inventée.</value></data>
-  <data name="Issue_SpoReadFailed" xml:space="preserve"><value>Une lecture SharePoint Online a échoué : la section est signalée en échec sans donnée inventée.</value></data>
-  <data name="Producer_clarity.sharepoint" xml:space="preserve"><value>SharePoint — script PnP.PowerShell (site ciblé)</value></data>
-  <data name="Producer_clarity.onedrive" xml:space="preserve"><value>OneDrive — script SharePoint Online (sites personnels)</value></data>
+  <data name="Issue_PnPReadFailed" xml:space="preserve">  <value>Lecture PnP.PowerShell impossible. Vérifiez la connexion et les droits du compte, puis relancez la section.</value></data>
+  <data name="Issue_SpoReadFailed" xml:space="preserve">  <value>Lecture SharePoint Online impossible. Vérifiez la connexion et les droits du compte, puis relancez la section.</value></data>
+  <data name="Producer_clarity.sharepoint" xml:space="preserve"><value>SharePoint · script PnP.PowerShell (site ciblé)</value></data>
+  <data name="Producer_clarity.onedrive" xml:space="preserve"><value>OneDrive · script SharePoint Online (sites personnels)</value></data>
   <data name="LocalScriptConnectionHint_clarity.sharepoint" xml:space="preserve"><value>Le script SharePoint utilise PnP.PowerShell sous PowerShell 7.4 avec une connexion interactive de l’opérateur. Il demande au lancement l’identifiant client d’une inscription d’application Entra autorisée par le client pour PnP.PowerShell ; Clarity ne conserve ni cet identifiant, ni mot de passe, ni jeton. Le tenant et le site sont vérifiés avant toute lecture ; les paramètres de partage exigent un administrateur SharePoint.</value></data>
   <data name="LocalScriptConnectionHint_clarity.onedrive" xml:space="preserve"><value>Le script OneDrive utilise Microsoft.Online.SharePoint.PowerShell sous Windows PowerShell 5.1 avec la connexion interactive d’un administrateur SharePoint, sur l’URL d’administration saisie au lancement. Clarity ne conserve ni mot de passe ni jeton ; le tenant est vérifié avant toute lecture.</value></data>
   <data name="ScopeValue_clarity.sharepoint" xml:space="preserve"><value>URL racine du site SharePoint (https://…sharepoint.com/sites/…)</value></data>
@@ -669,14 +693,14 @@
   <data name="Issue_LibraryIdentifierUnavailable" xml:space="preserve"><value>Des bibliothèques sans identifiant lisible ont été omises ; la section est partielle.</value></data>
   <data name="Issue_LibraryAttributesMissing" xml:space="preserve"><value>Des valeurs de bibliothèque n’ont pas été renvoyées et restent non observées.</value></data>
   <data name="Issue_PersonalSiteAttributesMissing" xml:space="preserve"><value>Des valeurs de sites personnels n’ont pas été renvoyées et restent non observées.</value></data>
-  <data name="Producer_clarity.azure" xml:space="preserve"><value>Azure — métadonnées des ressources (Az)</value></data>
+  <data name="Producer_clarity.azure" xml:space="preserve"><value>Azure · métadonnées des ressources (Az)</value></data>
   <data name="CreateScriptRequest_clarity.azure" xml:space="preserve"><value>Créer une demande de script Azure</value></data>
   <data name="DownloadScriptBundle_clarity.azure" xml:space="preserve"><value>Télécharger le script Azure (ZIP)</value></data>
   <data name="LocalScriptConnectionHint_clarity.azure" xml:space="preserve"><value>Déclarez un environnement Azure identifié par {tenant}/subscriptions/{abonnement} (GUID). Saisissez le chemin ARM de cet abonnement ou de l’un de ses groupes de ressources. Le script vérifie le contexte Az actif, sans changer d’abonnement.</value></data>
   <data name="ScriptCommandHint_clarity.azure" xml:space="preserve"><value>Décompressez le ZIP et placez parameters.json à sa racine. Dans PowerShell 7.4 ou ultérieur, utilisez votre contexte Az déjà autorisé pour cet abonnement :</value></data>
-  <data name="Section_azure.subscriptions" xml:space="preserve"><value>Azure — abonnement vérifié</value></data>
-  <data name="Section_azure.resourceGroups" xml:space="preserve"><value>Azure — groupes de ressources</value></data>
-  <data name="Section_azure.logAnalyticsWorkspaces" xml:space="preserve"><value>Azure — espaces de travail Log Analytics</value></data>
+  <data name="Section_azure.subscriptions" xml:space="preserve"><value>Azure · abonnement vérifié</value></data>
+  <data name="Section_azure.resourceGroups" xml:space="preserve"><value>Azure · groupes de ressources</value></data>
+  <data name="Section_azure.logAnalyticsWorkspaces" xml:space="preserve"><value>Azure · espaces de travail Log Analytics</value></data>
   <data name="ObjectType_azureSubscription" xml:space="preserve"><value>Abonnement Azure</value></data>
   <data name="ObjectType_azureResourceGroup" xml:space="preserve"><value>Groupe de ressources Azure</value></data>
   <data name="ObjectType_logAnalyticsWorkspace" xml:space="preserve"><value>Espace de travail Log Analytics</value></data>
@@ -723,11 +747,11 @@
   <data name="Issue_InfrastructureReadFailed" xml:space="preserve"><value>Le fournisseur local ou le magasin est indisponible, illisible ou interrompu. Vérifiez le rôle Windows et les droits de lecture.</value></data>
   <data name="ScopeValue_clarity.azure" xml:space="preserve"><value>Chemin ARM de l’abonnement ou du groupe de ressources</value></data>
   <data name="ScopeValue_clarity.infrastructure" xml:space="preserve"><value>Nom DNS complet du serveur Windows autorisé</value></data>
-  <data name="Producer_clarity.graph.teams" xml:space="preserve"><value>Microsoft Graph — Teams (v1.0)</value></data>
-  <data name="Section_teams.teams" xml:space="preserve"><value>Teams — équipes et groupes Microsoft 365 associés</value></data>
-  <data name="Section_teams.members" xml:space="preserve"><value>Teams — propriétaires et membres directs</value></data>
-  <data name="Section_teams.channels" xml:space="preserve"><value>Teams — canaux standard, privés et partagés</value></data>
-  <data name="Section_teams.sites" xml:space="preserve"><value>Teams — sites des équipes et des canaux</value></data>
+  <data name="Producer_clarity.graph.teams" xml:space="preserve"><value>Microsoft Graph · Teams (v1.0)</value></data>
+  <data name="Section_teams.teams" xml:space="preserve"><value>Teams · équipes et groupes Microsoft 365 associés</value></data>
+  <data name="Section_teams.members" xml:space="preserve"><value>Teams · propriétaires et membres directs</value></data>
+  <data name="Section_teams.channels" xml:space="preserve"><value>Teams · canaux standard, privés et partagés</value></data>
+  <data name="Section_teams.sites" xml:space="preserve"><value>Teams · sites des équipes et des canaux</value></data>
   <data name="TeamsPrerequisiteHint" xml:space="preserve"><value>Connexion propre au producteur Teams : Organization.Read.All et Team.ReadBasic.All, puis TeamMember.Read.All, Channel.ReadBasic.All et Sites.Read.All selon les sections. Métadonnées uniquement, sans contenu de chat, configuration téléphonique ni accès effectif. Les sites privés et partagés sont résolus séparément ; les liens inconnus restent à vérifier.</value></data>
   <data name="ObjectType_team" xml:space="preserve"><value>Équipe Teams</value></data>
   <data name="ObjectType_teamChannel" xml:space="preserve"><value>Canal Teams</value></data>
@@ -759,12 +783,12 @@
   <data name="QualificationScope_Included" xml:space="preserve"><value>Inclus dans le périmètre</value></data>
   <data name="QualificationScope_Excluded" xml:space="preserve"><value>Hors périmètre</value></data>
   <data name="Populations" xml:space="preserve"><value>Populations</value></data>
-  <data name="ImportAssistant" xml:space="preserve"><value>Assistant d’import de liste</value></data>
-  <data name="ImportAssistantHint" xml:space="preserve"><value>Collez une valeur par ligne, choisissez l’identifiant de rapprochement, puis résolvez les correspondances. Les valeurs ambiguës ou introuvables restent visibles et ne sont jamais rattachées automatiquement.</value></data>
+  <data name="ImportAssistant" xml:space="preserve">  <value>Importer une liste</value></data>
+  <data name="ImportAssistantHint" xml:space="preserve">  <value>Les correspondances ambiguës ou introuvables doivent être résolues manuellement.</value></data>
   <data name="ScopeDecisions" xml:space="preserve"><value>Décisions de périmètre</value></data>
   <data name="ScopeSummary" xml:space="preserve"><value>Synthèse des décisions de périmètre</value></data>
-  <data name="ScopeDecision_Include" xml:space="preserve"><value>Inclure</value></data>
-  <data name="ScopeDecision_Exclude" xml:space="preserve"><value>Exclure</value></data>
+  <data name="ScopeDecision_Include" xml:space="preserve">  <value>Inclus</value></data>
+  <data name="ScopeDecision_Exclude" xml:space="preserve">  <value>Exclus</value></data>
   <data name="ScopeDecision_ToArbitrate" xml:space="preserve"><value>À arbitrer</value></data>
   <data name="ScopeDecisionValue" xml:space="preserve"><value>Décision de périmètre</value></data>
   <data name="ScopeDecisionFilter" xml:space="preserve"><value>Filtrer par décision</value></data>
@@ -780,7 +804,7 @@
   <data name="ImportValues" xml:space="preserve"><value>Valeurs importées</value></data>
   <data name="ImportValuesHint" xml:space="preserve"><value>Une valeur par ligne, 5 000 lignes au maximum. Les doublons sont ignorés sans tenir compte de la casse.</value></data>
   <data name="ResolveList" xml:space="preserve"><value>Résoudre la liste</value></data>
-  <data name="ScopeReadOnly" xml:space="preserve"><value>Consultation seule : vous ne pouvez pas modifier le périmètre de ce projet.</value></data>
+  <data name="ScopeReadOnly" xml:space="preserve"><value>Votre accès ne permet pas de modifier le périmètre de ce dossier.</value></data>
   <data name="CreatePopulation" xml:space="preserve"><value>Créer une population</value></data>
   <data name="PopulationKind_Group" xml:space="preserve"><value>Groupe</value></data>
   <data name="PopulationKind_OrganizationalUnit" xml:space="preserve"><value>Unité d’organisation</value></data>
@@ -800,7 +824,7 @@
   <data name="UnresolvedEntries" xml:space="preserve"><value>À résoudre</value></data>
   <data name="EvaluatedAt" xml:space="preserve"><value>Évaluée le</value></data>
   <data name="RefreshPopulation" xml:space="preserve"><value>Réévaluer</value></data>
-  <data name="NoPopulations" xml:space="preserve"><value>Aucune population. Créez-en une par groupe, unité d’organisation, domaine, site, filtre ou liste importée.</value></data>
+  <data name="NoPopulations" xml:space="preserve">  <value>Aucune population. Créez-en une ou importez une liste.</value></data>
   <data name="ImportEntries" xml:space="preserve"><value>Lignes importées</value></data>
   <data name="ImportResolutionFilter" xml:space="preserve"><value>Filtrer par résolution</value></data>
   <data name="ImportResolution_Matched" xml:space="preserve"><value>Rapprochée</value></data>
@@ -820,7 +844,7 @@
   <data name="UnchangedObjects" xml:space="preserve"><value>Objets inchangés</value></data>
   <data name="ScopeHistory" xml:space="preserve"><value>Historique de la décision</value></data>
   <data name="ScopeNeedsReview" xml:space="preserve"><value>Les attributs clés ont changé depuis la décision : à revoir. La décision est conservée.</value></data>
-  <data name="Dependencies" xml:space="preserve"><value>Dépendances et ressources partagées</value></data>
+  <data name="Dependencies" xml:space="preserve">  <value>Dépendances</value></data>
   <data name="DependenciesHint" xml:space="preserve"><value>Ressources collectives (groupes, équipes, sites, boîtes, applications, appareils) dont dépend la population qui migre, calculées à partir des décisions de périmètre courantes. Une ressource est partagée quand ses dépendances connues touchent aussi des comptes qui restent. Le calcul ne modifie aucune décision.</value></data>
   <data name="AnalyzeDependencies" xml:space="preserve"><value>Calculer les dépendances</value></data>
   <data name="DependencyWaveHint" xml:space="preserve"><value>Sans vague, tous les comptes inclus migrent. Avec une vague, seuls les comptes inclus dans cette vague migrent ; les autres inclus sont comptés dans d’autres vagues.</value></data>
@@ -910,7 +934,7 @@
   <data name="ComparedRelations" xml:space="preserve"><value>Relations (+ ajoutées · − retirées · ? non comparables)</value></data>
   <data name="ComparisonChanges" xml:space="preserve"><value>Évolutions</value></data>
   <data name="ComparisonChange" xml:space="preserve"><value>Évolution</value></data>
-  <data name="ReviewOnly" xml:space="preserve"><value>Seulement les objets dont une décision est à revoir</value></data>
+  <data name="ReviewOnly" xml:space="preserve">  <value>Décisions à revoir uniquement</value></data>
   <data name="ChangedFields" xml:space="preserve"><value>Champs modifiés</value></data>
   <data name="SourceTombstone" xml:space="preserve"><value>Suppression signalée par la source</value></data>
   <data name="ReviewDecision" xml:space="preserve"><value>Décision à revoir</value></data>
@@ -948,7 +972,7 @@
   <data name="DecisionKind_TeamsChatScope" xml:space="preserve"><value>Conversations Teams</value></data>
   <data name="DecisionKind_TeamsTelephonyScope" xml:space="preserve"><value>Téléphonie Teams</value></data>
   <data name="SourceTargetComparison" xml:space="preserve"><value>Comparaison source-cible</value></data>
-  <data name="SourceTargetHint" xml:space="preserve"><value>Documente les règles de correspondance du projet et compare un environnement source à une cible prévue ou existante. Les comparaisons de données ne s’activent que lorsque la cible existe et dispose de données publiées.</value></data>
+  <data name="SourceTargetHint" xml:space="preserve"><value>Les règles rapprochent la source d’une cible prévue ou existante. La comparaison des données nécessite une cible existante avec un inventaire publié.</value></data>
   <data name="TargetMappingRules" xml:space="preserve"><value>Règles de correspondance</value></data>
   <data name="TargetMappingRulesHint" xml:space="preserve"><value>Chaque règle documente comment retrouver l’objet cible : attribut partagé, par exemple un identifiant employé unique, ou UPN cible calculé. Une règle n’est jamais modifiée : retirez-la avec une justification puis ajoutez-en une autre.</value></data>
   <data name="ShowRetiredRules" xml:space="preserve"><value>Afficher les règles retirées</value></data>
@@ -1022,7 +1046,7 @@
   <data name="TargetReason_SharedDomain" xml:space="preserve"><value>Domaine présent dans la source et dans la cible</value></data>
   <data name="TargetReason_TargetDomainNotVerified" xml:space="preserve"><value>Domaine cible de la règle absent ou non vérifié dans la cible</value></data>
   <data name="DecisionRegister" xml:space="preserve"><value>Registre des décisions</value></data>
-  <data name="DecisionRegisterHint" xml:space="preserve"><value>Registre des décisions du consultant (périmètre, dépendances SSO, Teams, rapprochements), conservées indépendamment des collectes. Une actualisation ne modifie jamais une décision : elle signale seulement celles dont les attributs clés ont changé.</value></data>
+  <data name="DecisionRegisterHint" xml:space="preserve">  <value>Les collectes ne modifient pas les décisions. Les changements d’attributs signalent celles à réexaminer.</value></data>
   <data name="DecisionRegisterSummary" xml:space="preserve"><value>Synthèse des décisions</value></data>
   <data name="ToReviewOnly" xml:space="preserve"><value>À revoir uniquement</value></data>
   <data name="DecisionUpToDate" xml:space="preserve"><value>À jour</value></data>
@@ -1032,12 +1056,12 @@
   <data name="RecomputeReview" xml:space="preserve"><value>Recalculer les conditions de revue</value></data>
   <data name="ReviewRecomputed" xml:space="preserve"><value>Conditions de revue recalculées : {0} décision(s) à revoir.</value></data>
   <data name="Reconfirm" xml:space="preserve"><value>Reconfirmer</value></data>
-  <data name="ReconfirmHint" xml:space="preserve"><value>Reconfirmer enregistre une nouvelle révision avec la même décision, fondée sur les attributs actuels. Une justification est obligatoire.</value></data>
+  <data name="ReconfirmHint" xml:space="preserve">  <value>Enregistre une nouvelle révision de la même décision, sur les attributs actuels. Justification obligatoire.</value></data>
   <data name="ReconfirmedObjects" xml:space="preserve"><value>Décisions à reconfirmer</value></data>
   <data name="NoDecisions" xml:space="preserve"><value>Aucune décision pour ce filtre.</value></data>
   <data name="QualifyFromSheet" xml:space="preserve"><value>Qualifier depuis la fiche</value></data>
-  <data name="Export_Title" xml:space="preserve"><value>Export Clarity — synthèse de cadrage</value></data>
-  <data name="Export_Project" xml:space="preserve"><value>Projet</value></data>
+  <data name="Export_Title" xml:space="preserve"><value>Export Clarity · synthèse de cadrage</value></data>
+  <data name="Export_Project" xml:space="preserve"><value>Dossier</value></data>
   <data name="Export_Side" xml:space="preserve"><value>Côté</value></data>
   <data name="Export_Author" xml:space="preserve"><value>Auteur de la génération (tenant / identifiant Entra)</value></data>
   <data name="Export_AsOf" xml:space="preserve"><value>Sélection datée figée le (UTC)</value></data>
@@ -1114,15 +1138,15 @@
   <data name="ExportException_TargetComparison" xml:space="preserve"><value>Cible absente, inconnue ou ambiguë</value></data>
   <data name="ExportException_Collision" xml:space="preserve"><value>Collision UPN, SMTP, alias ou domaine</value></data>
   <data name="ExportException_SharedDependency" xml:space="preserve"><value>Dépendance partagée ou à arbitrer</value></data>
-  <data name="ExportHint" xml:space="preserve"><value>Générez une synthèse Excel (synthèse, inventaire utile, exceptions) et des CSV filtrés (inventaire, correspondances). La sélection datée des observations est figée au lancement ; filtres, auteur, dates et couverture sont enregistrés avec l’export.</value></data>
-  <data name="ExportReadOnlyHint" xml:space="preserve"><value>Votre rôle permet de consulter et télécharger les exports de ce projet, pas d’en générer.</value></data>
+  <data name="ExportHint" xml:space="preserve">  <value>Excel : synthèse, inventaire et exceptions. CSV : inventaire et correspondances filtrés. Chaque export conserve ses filtres, son auteur, ses dates et sa couverture.</value></data>
+  <data name="ExportReadOnlyHint" xml:space="preserve">  <value>Vous pouvez télécharger les exports existants, mais pas en générer.</value></data>
   <data name="NewExport" xml:space="preserve"><value>Nouvel export</value></data>
   <data name="ExportWave" xml:space="preserve"><value>Vague</value></data>
   <data name="ExportPopulation" xml:space="preserve"><value>Population</value></data>
-  <data name="ExportSelectionHint" xml:space="preserve"><value>Si les données du projet changent avant la fin de la génération, l’export échoue au lieu de mélanger deux états ; relancez-le.</value></data>
+  <data name="ExportSelectionHint" xml:space="preserve"><value>Si les données du dossier changent pendant la génération, relancez l’export pour obtenir un résultat cohérent.</value></data>
   <data name="LaunchExport" xml:space="preserve"><value>Générer l’export</value></data>
   <data name="ExportQueued" xml:space="preserve"><value>Export mis en file. Actualisez pour suivre sa génération.</value></data>
-  <data name="ExportHistory" xml:space="preserve"><value>Exports du projet</value></data>
+  <data name="ExportHistory" xml:space="preserve"><value>Exports du dossier</value></data>
   <data name="ExportRefresh" xml:space="preserve"><value>Actualiser</value></data>
   <data name="ExportAsOf" xml:space="preserve"><value>Sélection du (UTC)</value></data>
   <data name="ExportFilters" xml:space="preserve"><value>Filtres</value></data>
@@ -1139,11 +1163,11 @@
   <data name="ExportArtifact_Workbook" xml:space="preserve"><value>Synthèse Excel</value></data>
   <data name="ExportArtifact_InventoryCsv" xml:space="preserve"><value>CSV inventaire</value></data>
   <data name="ExportArtifact_MappingsCsv" xml:space="preserve"><value>CSV correspondances</value></data>
-  <data name="NoExports" xml:space="preserve"><value>Aucun export pour ce côté du projet.</value></data>
-  <data name="ExportError_SelectionSuperseded" xml:space="preserve"><value>Les données du projet ont changé depuis le lancement : la sélection datée n’est plus actuelle. Relancez l’export.</value></data>
+  <data name="NoExports" xml:space="preserve"><value>Aucun export pour ce côté du dossier.</value></data>
+  <data name="ExportError_SelectionSuperseded" xml:space="preserve"><value>Les données du dossier ont changé. Relancez l’export.</value></data>
   <data name="ExportError_ExportTooLarge" xml:space="preserve"><value>La sélection dépasse 50 000 objets. Affinez les filtres puis relancez l’export.</value></data>
-  <data name="ExportError_AccessDenied" xml:space="preserve"><value>L’auteur n’a plus le droit de générer des exports pour ce projet.</value></data>
-  <data name="ExportErrorGeneric" xml:space="preserve"><value>La génération a échoué sans exposer de donnée sensible. Relancez l’export ou contactez l’administrateur.</value></data>
+  <data name="ExportError_AccessDenied" xml:space="preserve"><value>L’auteur n’a plus le droit de générer des exports pour ce dossier.</value></data>
+  <data name="ExportErrorGeneric" xml:space="preserve"><value>La génération a échoué. Relancez l’export ou contactez l’administrateur.</value></data>
   <data name="ScenarioWorkflow" xml:space="preserve"><value>Parcours du scénario</value></data>
   <data name="ScenarioGuide_TenantToTenant" xml:space="preserve"><value>Découvrir la source, inventorier la cible lorsqu’elle est disponible, rapprocher les objets et identifier les écarts qui affectent la préparation.</value></data>
   <data name="ScenarioGuide_CarveOut" xml:space="preserve"><value>Définir la population qui part, inventorier ses dépendances et identifier les ressources également utilisées par les personnes qui restent.</value></data>
@@ -1153,7 +1177,7 @@
   <data name="ScenarioNextStep" xml:space="preserve"><value>Prochaine étape</value></data>
   <data name="ScenarioNoNextStep" xml:space="preserve"><value>Aucune étape clé n’attend d’action : elles sont terminées ou attendent un prérequis.</value></data>
   <data name="ScenarioSteps" xml:space="preserve"><value>Étapes du scénario</value></data>
-  <data name="ScenarioReadOnlyHint" xml:space="preserve"><value>Le parcours lit les indicateurs du dossier ; chaque étape ouvre l’écran correspondant, où votre rôle détermine les actions possibles.</value></data>
+  <data name="ScenarioReadOnlyHint" xml:space="preserve">  <value>Les actions disponibles dépendent de votre rôle.</value></data>
   <data name="StepKey" xml:space="preserve"><value>Étape clé</value></data>
   <data name="StepSupporting" xml:space="preserve"><value>Étape complémentaire</value></data>
   <data name="StepCounts" xml:space="preserve"><value>Indicateurs de l’étape</value></data>
@@ -1183,7 +1207,7 @@
   <data name="StepHint_ScopeDecisions" xml:space="preserve"><value>Inclure, exclure ou laisser à arbitrer en lot, avec une vague de migration facultative.</value></data>
   <data name="StepHint_Dependencies" xml:space="preserve"><value>Repérer les dépendances et les ressources partagées entre populations.</value></data>
   <data name="StepHint_RunComparison" xml:space="preserve"><value>Comparer deux collectes d’un environnement pour repérer les changements et les décisions à revoir.</value></data>
-  <data name="StepHint_MappingRules" xml:space="preserve"><value>Documenter les règles de correspondance du projet, comme un identifiant d’employé unique ou un UPN cible calculé.</value></data>
+  <data name="StepHint_MappingRules" xml:space="preserve"><value>Définir les règles du dossier : identifiant d’employé unique, UPN cible calculé, etc.</value></data>
   <data name="StepHint_SourceTargetComparison" xml:space="preserve"><value>Montrer les collisions et les objets absents, inconnus ou ambigus.</value></data>
   <data name="StepHint_DecisionReview" xml:space="preserve"><value>Revoir les décisions dont les conditions de réexamen sont réunies.</value></data>
   <data name="StepHint_Export" xml:space="preserve"><value>Générer une synthèse Excel et des CSV filtrés.</value></data>
@@ -1224,9 +1248,30 @@
   <data name="StepCount_PendingExports" xml:space="preserve"><value>Exports en cours</value></data>
   <data name="Deleting" xml:space="preserve"><value>Suppression en cours</value></data>
   <data name="DeleteProject" xml:space="preserve"><value>Supprimer</value></data>
-  <data name="DeleteConfirm" xml:space="preserve"><value>La suppression efface définitivement le dossier archivé : inventaire, décisions, comparaisons, exports et fichiers bruts, dans SQL et le stockage Blob. Le journal d’audit de l’espace client est conservé. Seul un responsable d’espace peut la demander ; une nouvelle demande relance une suppression interrompue.</value></data>
+  <data name="DeleteConfirm" xml:space="preserve">  <value>Suppression définitive de ce dossier archivé, de ses inventaires, décisions, comparaisons et fichiers. Le journal d’audit du client est conservé. Action réservée au responsable ; une nouvelle demande reprend une suppression interrompue.</value></data>
   <data name="DeleteConfirmName" xml:space="preserve"><value>Saisissez le nom exact du dossier pour confirmer</value></data>
-  <data name="DeletionDue" xml:space="preserve"><value>durée de conservation après archivage atteinte</value></data>
+  <data name="DeletionDue" xml:space="preserve"><value>Conservation échue</value></data>
   <data name="FileExpired" xml:space="preserve"><value>Ce fichier n’est plus conservé : la durée de conservation est écoulée ou le fichier a été supprimé.</value></data>
   <data name="ExportFilesExpired" xml:space="preserve"><value>Fichiers expirés le</value></data>
+  <data name="ComparisonMethod" xml:space="preserve">
+    <value>Règles de comparaison</value>
+  </data>
+  <data name="ReviewCriteria" xml:space="preserve">
+    <value>Critères de réexamen</value>
+  </data>
+  <data name="RuleLifecycle" xml:space="preserve">
+    <value>Gestion des règles</value>
+  </data>
+  <data name="AnalysisMethod" xml:space="preserve">
+    <value>Méthode de calcul</value>
+  </data>
+  <data name="ExportContents" xml:space="preserve">
+    <value>Contenu des exports</value>
+  </data>
+  <data name="CoverageLegendLabel" xml:space="preserve">
+    <value>Comprendre la couverture</value>
+  </data>
+  <data name="InventorySearchHint" xml:space="preserve">
+    <value>Début de nom, UPN, adresse SMTP, URL ou identifiant.</value>
+  </data>
 </root>

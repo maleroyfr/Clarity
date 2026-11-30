@@ -5,11 +5,17 @@
 <FluentCard Appearance="CardAppearance.Outline" Shadow="CardShadow.None" Class="data-region" Padding="0">
     <div class="grid-container">
         <FluentDataGrid TGridItem="TGridItem" ItemsProvider="ProvideAsync" Pagination="_pagination" @ref="_grid"
-                        HandleLoadingError="HandleError" GridTemplateColumns="@GridTemplateColumns" MultiLine="true">
+                        HandleLoadingError="HandleError" GridTemplateColumns="@GridTemplateColumns" AutoFit="@(GridTemplateColumns is null)"
+                        MultiLine="@MultiLine" RowSize="@RowSize" HeaderCellAsButtonWithMenu="true">
             <ChildContent>@Columns</ChildContent>
-            <LoadingContent><div class="grid-state" role="status"><FluentSpinner Label="@Text["Loading"]" /></div></LoadingContent>
-            <EmptyContent><div class="grid-state">@if (EmptyContent is not null) { @EmptyContent } else { @Text["EmptyGrid"] }</div></EmptyContent>
-            <ErrorContent><FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Text["Error"] <FluentButton Appearance="ButtonAppearance.Subtle" OnClick="RefreshAsync">@Text["Reload"]</FluentButton></FluentMessageBar></ErrorContent>
+            <LoadingContent><FluentStack HorizontalAlignment="HorizontalAlignment.Center" Padding="@Padding.All4" role="status"><FluentSpinner Label="@Text["Loading"]" /></FluentStack></LoadingContent>
+            <EmptyContent><FluentStack HorizontalAlignment="HorizontalAlignment.Center" Padding="@Padding.All4">@if (EmptyContent is not null) { @EmptyContent } else { @Text["EmptyGrid"] }</FluentStack></EmptyContent>
+            <ErrorContent>
+                <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">
+                    <ChildContent>@Text["Error"]</ChildContent>
+                    <ActionsTemplate><FluentButton Size="ButtonSize.Small" OnClick="RefreshAsync">@Text["Reload"]</FluentButton></ActionsTemplate>
+                </FluentMessageBar>
+            </ErrorContent>
         </FluentDataGrid>
     </div>
     <FluentPaginator State="_pagination" Padding="@Padding.Horizontal3" aria-label="@Text["Page"]" />
@@ -21,6 +27,8 @@
     [Parameter] public RenderFragment? EmptyContent { get; set; }
     [Parameter] public string Search { get; set; } = "";
     [Parameter] public string? GridTemplateColumns { get; set; }
+    [Parameter] public bool MultiLine { get; set; }
+    [Parameter] public DataGridRowSize RowSize { get; set; } = DataGridRowSize.Medium;
     private readonly PaginationState _pagination = new() { ItemsPerPage = 20 };
     private FluentDataGrid<TGridItem>? _grid;
 

@@ -65,9 +65,158 @@ public class ComponentTests : BunitContext
         component.Find($"#{drawer.GetAttribute("aria-labelledby")} h2").TextContent.ShouldBe("Dossier");
         var dialog = component.FindComponent<FluentDialog>().Instance;
         dialog.PreventDismissOnEscape.ShouldBeFalse();
-        await drawer.KeyDownAsync(Key.Escape);
+        component.FindComponent<FluentKeyCode>().Instance.PreventDefaultOnly.ShouldBe([KeyCode.Escape]);
+        await component.InvokeAsync(() => component.FindComponent<FluentKeyCode>().Instance.OnKeyDown.InvokeAsync(new() { Key = KeyCode.Escape }));
+        JSInterop.Invocations["Microsoft.FluentUI.Blazor.Components.Dialog.Hide"].ShouldHaveSingleItem();
         await drawer.TriggerEventAsync("ondialogtoggle", new DialogToggleEventArgs { Id = dialog.Id!, OldState = "open", NewState = "closed", Type = "toggle" });
         closed.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Open_action_keeps_context_and_uses_a_semantic_button()
+    {
+        var opened = 0;
+        var component = Render<OpenButton>(p => p.Add(x => x.Label, "Preuve : Synthetic user")
+            .Add(x => x.OnClick, () => opened++));
+        var button = component.Find("fluent-button");
+        button.GetAttribute("aria-label").ShouldBe("Preuve : Synthetic user");
+        component.FindComponent<FluentButton>().Instance.Tooltip.ShouldBe("Preuve : Synthetic user");
+        await button.ClickAsync(new());
+        opened.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Directory_search_publishes_trimmed_queries_and_accepts_external_navigation()
+    {
+        var queries = new List<string>();
+        var component = Render<DirectorySearch>(p => p.Add(x => x.Value, "Alpha")
+            .Add(x => x.ValueChanged, value => queries.Add(value)));
+        var input = component.FindComponent<FluentTextInput>().Instance;
+        input.Value.ShouldBe("Alpha");
+        await component.InvokeAsync(() => input.ValueChanged.InvokeAsync(" Beta "));
+        queries.ShouldBe(["Beta"]);
+        component.Render(p => p.Add(x => x.Value, "Gamma"));
+        component.FindComponent<FluentTextInput>().Instance.Value.ShouldBe("Gamma");
+        await component.InvokeAsync(() => input.ValueChanged.InvokeAsync(""));
+        queries.ShouldBe(["Beta", ""]);
+    }
+
+    [Fact]
+    public void Business_resources_do_not_use_em_dashes()
+    {
+        var text = Services.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<UiStrings>>();
+        var resources = text.GetAllStrings(includeParentCultures: true).ToArray();
+        resources.ShouldNotBeEmpty();
+        resources.Where(x => x.Value.Contains('\u2014')).Select(x => x.Name).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(ScenarioStepState.Waiting, BadgeColor.Warning, "En attente")]
+    [InlineData(ScenarioStepState.Done, BadgeColor.Success, "Terminé")]
+    [InlineData(CoverageStatus.Failed, BadgeColor.Danger, "Échec")]
+    [InlineData(CoverageStatus.Partial, BadgeColor.Warning, "Partiel")]
+    [InlineData(CollectionRunState.Pending, BadgeColor.Warning, "En attente")]
+    [InlineData(CollectionRunState.Cancelled, BadgeColor.Warning, "Annulé")]
+    [InlineData(ScopeValue.Include, BadgeColor.Informative, "Inclus")]
+    [InlineData(ScopeValue.ToArbitrate, BadgeColor.Warning, "À arbitrer")]
+    public void Status_badges_keep_text_and_distinguish_attention_from_failure(Enum status, BadgeColor color, string label)
+    {
+        var component = Render<StatusBadge>(p => p.Add(x => x.Status, status));
+        var badge = component.FindComponent<FluentBadge>().Instance;
+        badge.Color.ShouldBe(color);
+        badge.Appearance.ShouldBe(BadgeAppearance.Tint);
+        badge.Content.ShouldNotBeNull().ShouldContain(label);
+    }
+
+    [Fact]
+    public async Task Onboarding_validates_preserves_back_navigation_and_cancel_creates_nothing()
+    {
+        var calls = 0;
+        var closed = false;
+        var component = Render<ClientOnboarding>(p => p.Add(x => x.Create, (id, name, grant) =>
+        {
+            calls++;
+            return Task.FromResult(new ClientWorkspace { Id = id, Name = name });
+        }).Add(x => x.Close, () => closed = true));
+
+        await component.Find("#onboarding-next").ClickAsync(new());
+        component.FindComponent<FluentTextInput>().Instance.MessageState.ShouldBe(MessageState.Error);
+        component.FindComponent<FluentTextInput>().Instance.Message.ShouldNotBeNull().ShouldContain("200");
+        await component.InvokeAsync(() => component.FindComponent<FluentTextInput>().Instance.ValueChanged.InvokeAsync(" Contoso "));
+        await component.Find("#onboarding-next").ClickAsync(new());
+        var checkbox = component.FindComponent<FluentCheckbox>().Instance;
+        checkbox.Value.ShouldBeFalse();
+        await component.InvokeAsync(() => checkbox.ValueChanged.InvokeAsync(true));
+        await component.Find("#onboarding-next").ClickAsync(new());
+        component.FindComponent<FluentGrid>().Markup.ShouldContain("Contoso");
+        await component.Find("#onboarding-back").ClickAsync(new());
+        component.FindComponent<FluentCheckbox>().Instance.Value.ShouldBeTrue();
+        await component.Find("#onboarding-back").ClickAsync(new());
+        component.FindComponent<FluentTextInput>().Instance.Value.ShouldBe(" Contoso ");
+        await component.Find("#onboarding-cancel").ClickAsync(new());
+        calls.ShouldBe(0);
+        closed.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Onboarding_saves_only_on_finish_and_blocks_duplicate_submission_and_dismissal()
+    {
+        var pending = new TaskCompletionSource<ClientWorkspace>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        var closed = false;
+        var operation = Guid.Empty;
+        var component = Render<ClientOnboarding>(p => p.Add(x => x.Create, (id, name, grant) =>
+        {
+            calls++;
+            operation = id;
+            name.ShouldBe("Contoso");
+            grant.ShouldBeFalse();
+            return pending.Task;
+        }).Add(x => x.Close, () => closed = true));
+        await component.InvokeAsync(() => component.FindComponent<FluentTextInput>().Instance.ValueChanged.InvokeAsync("Contoso"));
+        await component.Find("#onboarding-next").ClickAsync(new());
+        await component.Find("#onboarding-next").ClickAsync(new());
+        calls.ShouldBe(0);
+
+        var finish = component.Find("#onboarding-finish").ClickAsync(new());
+        component.WaitForAssertion(() => calls.ShouldBe(1));
+        component.FindComponent<FluentKeyCode>().Instance.PreventDefaultOnly.ShouldBe([KeyCode.Escape]);
+        await component.InvokeAsync(() => component.FindComponent<FluentKeyCode>().Instance.OnKeyDown.InvokeAsync(new() { Key = KeyCode.Escape }));
+        JSInterop.Invocations.ShouldNotContain(x => x.Identifier == "Microsoft.FluentUI.Blazor.Components.Dialog.Hide");
+        await component.InvokeAsync(() => component.FindComponent<FluentWizard>().Instance.FinishAsync());
+        await component.Find("#onboarding-cancel").ClickAsync(new());
+        calls.ShouldBe(1);
+        closed.ShouldBeFalse();
+        pending.SetResult(new ClientWorkspace { Id = operation, Name = "Contoso" });
+        await finish;
+        component.Find("h3").TextContent.ShouldContain("Contoso");
+        component.FindAll($"fluent-link[href='/clients/{operation}/projects?new=project']").ShouldBeEmpty();
+        component.FindAll("#onboarding-finish").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Onboarding_surfaces_failure_and_retries_the_same_operation_with_explicit_creator_access()
+    {
+        var operations = new List<Guid>();
+        var component = Render<ClientOnboarding>(p => p.Add(x => x.Create, (id, name, grant) =>
+        {
+            operations.Add(id);
+            grant.ShouldBeTrue();
+            return operations.Count == 1
+                ? Task.FromException<ClientWorkspace>(new ConflictException())
+                : Task.FromResult(new ClientWorkspace { Id = id, Name = name });
+        }));
+        await component.InvokeAsync(() => component.FindComponent<FluentTextInput>().Instance.ValueChanged.InvokeAsync("Contoso"));
+        await component.Find("#onboarding-next").ClickAsync(new());
+        await component.InvokeAsync(() => component.FindComponent<FluentCheckbox>().Instance.ValueChanged.InvokeAsync(true));
+        await component.Find("#onboarding-next").ClickAsync(new());
+        await component.Find("#onboarding-finish").ClickAsync(new());
+        component.Find("[role='alert']").TextContent.ShouldContain("identifiant");
+        component.FindComponent<FluentGrid>().Markup.ShouldContain("Contoso");
+        await component.Find("#onboarding-finish").ClickAsync(new());
+        operations.Count.ShouldBe(2);
+        operations.Distinct().Count().ShouldBe(1);
+        component.Find($"fluent-link[href='/clients/{operations[0]}/projects?new=project']").ShouldNotBeNull();
     }
 
     [Fact]
@@ -155,7 +304,7 @@ public class ComponentTests : BunitContext
 
         text.ShouldContain("Interprétation du rapport");
         text.ShouldContain("ne constitue pas une preuve de connexion Microsoft Graph");
-        text.ShouldContain("Microsoft 365 — détail d'utilisation des boîtes aux lettres");
+        text.ShouldContain("Microsoft 365 · détail d'utilisation des boîtes aux lettres");
         text.ShouldContain("Rapport d'utilisation Microsoft 365 au format CSV, déposé par un consultant");
         text.ShouldContain("31/05/2026");
         text.ShouldContain("Lignes exploitables : 1");

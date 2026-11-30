@@ -3,15 +3,17 @@
 @inject ScenarioOverviewService Scenarios
 
 <section class="scenario-panel" aria-labelledby="scenario-heading">
+<FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch" VerticalGap="var(--spacingVerticalL)">
     @if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
     @if (_data is { } data)
     {
         var keySteps = data.Steps.Where(s => s.Key).ToList();
         <FluentText As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold" Id="scenario-heading" Block="true">@Text["ScenarioWorkflow"] · @Text[data.Scenario.ToString()]</FluentText>
-        <p>@Text[$"ScenarioGuide_{data.Scenario}"]</p>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text[$"ScenarioGuide_{data.Scenario}"]</FluentText>
         var completed = keySteps.Count(s => s.State == ScenarioStepState.Done);
         <FluentCard Appearance="CardAppearance.Filled" Shadow="CardShadow.None" Padding="@Padding.All4">
-        <div class="scenario-summary">
+        <FluentGrid Spacing="4">
+            <FluentGridItem Xs="12" Sm="6">
             <FluentStack Orientation="Orientation.Vertical" VerticalGap="var(--spacingVerticalS)">
                 <FluentText Id="scenario-progress" Weight="TextWeight.Semibold">@Text["ScenarioProgress", completed, keySteps.Count]</FluentText>
                 @if (keySteps.Count > 0)
@@ -19,28 +21,31 @@
                     <FluentProgressBar Min="0" Max="@keySteps.Count" Value="@completed" aria-labelledby="scenario-progress" />
                 }
             </FluentStack>
+            </FluentGridItem>
+            <FluentGridItem Xs="12" Sm="6">
             @if (data.Next is { } next)
             {
                 <FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Start" VerticalGap="var(--spacingVerticalS)">
                     <FluentText Weight="TextWeight.Semibold">@Text["ScenarioNextStep"]</FluentText>
                     <FluentLink Href="@StepLink(next)">@Text[$"Step_{next.Step}"]</FluentLink>
-                    <p>@Text[next.HintKey]</p>
+                    <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text[next.HintKey]</FluentText>
                 </FluentStack>
             }
-            else { <p>@Text["ScenarioNoNextStep"]</p> }
-        </div>
+            else { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ScenarioNoNextStep"]</FluentText> }
+            </FluentGridItem>
+        </FluentGrid>
         </FluentCard>
         <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["ScenarioSteps"]</FluentText>
-        <ol class="step-list" aria-label="@Text["ScenarioSteps"]">
+        <ol aria-label="@Text["ScenarioSteps"]">
             @foreach (var step in data.Steps)
             {
                 <li><FluentStack Orientation="Orientation.Vertical" VerticalGap="var(--spacingVerticalS)">
                     <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalM)">
                         <FluentLink Href="@StepLink(step)">@Text[$"Step_{step.Step}"]</FluentLink>
-                        <FluentBadge Appearance="BadgeAppearance.Tint" Color="@StepColor(step.State)" Content="@Text[$"StepState_{step.State}"]" />
+                        <StatusBadge Status="step.State" />
                         <FluentText Size="TextSize.Size200">@Text[step.Key ? "StepKey" : "StepSupporting"]</FluentText>
                     </FluentStack>
-                    <p>@Text[step.HintKey]</p>
+                    <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text[step.HintKey]</FluentText>
                     @if (step.State != ScenarioStepState.Waiting && step.Counts.Count > 0)
                     {
                         <FluentStack Wrap="true" HorizontalGap="var(--spacingHorizontalM)" role="list" aria-label="@Text["StepCounts"]">
@@ -48,25 +53,18 @@
                             { <FluentText role="listitem">@Text[$"StepCount_{count.Label}"] : @count.Value.ToString("N0")</FluentText> }
                         </FluentStack>
                     }
-                </FluentStack></li>
+                </FluentStack><FluentDivider Margin="@Margin.Vertical3" /></li>
             }
         </ol>
-        <p><small>@Text["ScenarioReadOnlyHint"]</small></p>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0"><FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@Text["ScenarioReadOnlyHint"]</FluentText></FluentText>
     }
+</FluentStack>
 </section>
 
 @code {
     [Parameter] public Guid ProjectId { get; set; }
     [Parameter] public int Revision { get; set; }
     private ScenarioOverview? _data;
-    private static BadgeColor StepColor(ScenarioStepState state) => state switch
-    {
-        ScenarioStepState.Done => BadgeColor.Success,
-        ScenarioStepState.Attention => BadgeColor.Warning,
-        ScenarioStepState.ToDo => BadgeColor.Brand,
-        _ => BadgeColor.Informative
-    };
-
     private string StepLink(ScenarioStepView step)
     {
         var root = $"/projects/{ProjectId}";

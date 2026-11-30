@@ -61,20 +61,46 @@ public sealed class FoundationService(
         return new(await sorted.Skip(request.Start).Take(request.Count).ToListAsync(cancellationToken), count);
     }
 
-    public async Task<ClientWorkspace> CreateWorkspaceAsync(Guid operationId, string name, CancellationToken cancellationToken = default)
+    public Task<ClientWorkspace> CreateWorkspaceAsync(Guid operationId, string name, CancellationToken cancellationToken = default) =>
+        CreateWorkspaceAsync(operationId, name, false, cancellationToken);
+
+    public async Task<ClientWorkspace> CreateWorkspaceAsync(Guid operationId, string name, bool grantCreatorAccess,
+        CancellationToken cancellationToken = default)
     {
         DemandOperationId(operationId);
         await authorization.RefreshAsync(cancellationToken);
         await authorization.DemandAsync(Guid.Empty, WorkspaceOperation.AdministerPlatform);
+        if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 200)
+        {
+            throw new ArgumentException("A client name of at most 200 characters is required.", nameof(name));
+        }
         var workspace = new ClientWorkspace { Id = operationId, Name = name.Trim() };
         await using var db = await factory.CreateDbContextAsync(cancellationToken);
         var existing = await db.Workspaces.SingleOrDefaultAsync(x => x.Id == operationId, cancellationToken);
         if (existing is not null)
         {
-            return existing.Name == workspace.Name ? existing : throw new ConflictException();
+            // Creation provenance, not today's membership, fixes the meaning of a retry.
+            var access = await db.AuditEvents.SingleOrDefaultAsync(x => x.WorkspaceId == operationId
+                && x.Action == "WorkspaceCreatorAccessGranted", cancellationToken);
+            return existing.Name == workspace.Name && grantCreatorAccess == (access is not null)
+                && (access is null || (access.ActorTenantId == scope.Identity.TenantId && access.ActorObjectId == scope.Identity.ObjectId))
+                ? existing : throw new ConflictException();
         }
         db.Workspaces.Add(workspace);
         AddAudit(db, workspace.Id, "WorkspaceCreated", workspace.Id);
+        if (grantCreatorAccess)
+        {
+            var member = new WorkspaceMember
+            {
+                WorkspaceId = workspace.Id,
+                TenantId = scope.Identity.TenantId,
+                ObjectId = scope.Identity.ObjectId,
+                Role = WorkspaceRole.WorkspaceManager
+            };
+            db.Members.Add(member);
+            AddAudit(db, workspace.Id, "WorkspaceMemberAssigned", member.Id);
+            AddAudit(db, workspace.Id, "WorkspaceCreatorAccessGranted", member.Id);
+        }
         await db.SaveChangesAsync(cancellationToken);
         return workspace;
     }

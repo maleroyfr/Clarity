@@ -62,7 +62,7 @@ public sealed class SsoQualificationTests
         html.ShouldContain("Qualification des dépendances SSO");
         html.ShouldContain("distinct des observations Microsoft Graph");
         html.ShouldContain("Il ne prouve ni un SSO opérationnel ni un accès effectif");
-        html.ShouldContain("Dépendances et justification");
+        html.ShouldContain("Justification (1 à 1 000 caractères)");
         html.ShouldContain("Synthetic federation dependency");
         html.ShouldContain(author.ToString());
         html.ShouldContain(environment.ExternalId);
@@ -70,7 +70,7 @@ public sealed class SsoQualificationTests
         using var reader = await app.CreatePersonaClientAsync("reader");
         var readOnly = WebUtility.HtmlDecode(await reader.GetStringAsync($"/projects/{alpha}/inventory?object={item.Id}", TestContext.Current.CancellationToken));
         readOnly.ShouldContain("Synthetic federation dependency");
-        readOnly.ShouldNotContain("Dépendances et justification");
+        readOnly.ShouldNotContain("Justification (1 à 1 000 caractères)");
         readOnly.ShouldNotContain("Recharger la qualification");
         var foreign = await consultant.GetStringAsync($"/projects/{beta}/inventory?object={item.Id}", TestContext.Current.CancellationToken);
         foreign.ShouldNotContain("Synthetic federation dependency");

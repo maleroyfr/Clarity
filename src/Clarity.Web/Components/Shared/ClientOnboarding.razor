@@ -1,0 +1,122 @@
+@inherits FoundationPage
+
+<DetailPanel Title="@Text["NewClient"]" Close="CancelAsync" DismissDisabled="Busy">
+    <FormLayout Width="100%">
+        @if (Error is not null)
+        {
+            <div role="alert"><FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar></div>
+        }
+        @if (_created is { } client)
+        {
+            <h3 tabindex="-1" @ref="_heading">@Text["ClientCreated", client.Name]</h3>
+            <FluentStack Wrap="true" HorizontalGap="var(--spacingHorizontalM)" VerticalGap="var(--spacingVerticalS)">
+                @if (_grantCreatorAccess)
+                {
+                    <FluentLink Href="@($"/clients/{client.Id}/projects?new=project")">@Text["NewProject"]</FluentLink>
+                    <FluentLink Href="@($"/clients/{client.Id}/projects")">@Text["Projects"]</FluentLink>
+                }
+                <FluentButton OnClick="@(() => ManageAccess.InvokeAsync(client))">@Text["ManageMembers"]</FluentButton>
+                <FluentButton OnClick="CancelAsync">@Text["Close"]</FluentButton>
+            </FluentStack>
+        }
+        else
+        {
+            <h3 tabindex="-1" @ref="_heading" aria-live="polite" aria-label="@Text["OnboardingProgress", _step + 1, Text[StepLabel]]">@Text[StepLabel]</h3>
+            <FluentWizard @ref="_wizard" Value="_step" ValueChanged="StepChangedAsync" StepSequence="WizardStepSequence.Linear"
+                          StepperPosition="StepperPosition.Top" StepperBulletSpace="6rem" Height="auto" Width="100%"
+                          DisplayStepNumber="@(WizardStepStatus.Current | WizardStepStatus.Next)"
+                          OnFinish="FinishAsync">
+                <Steps>
+                    <FluentWizardStep Label="@Text["OnboardingIdentity"]" DeferredLoading="true">
+                        <FluentTextInput Id="onboarding-name" Name="client-name" AutoComplete="off" Width="100%" Margin="@Margin.All0" Label="@Text["ClientName"]" Required="true" MaxLength="200"
+                                         Value="@_name" ValueChanged="NameChanged" Disabled="Busy"
+                                         Message="@(_invalidName ? Text["ClientNameRequired"].Value : null)"
+                                         MessageState="@(_invalidName ? MessageState.Error : (MessageState?)null)" MessageCondition="@FluentFieldCondition.Always" />
+                    </FluentWizardStep>
+                    <FluentWizardStep Label="@Text["OnboardingAccess"]" DeferredLoading="true">
+                        <FluentCheckbox Id="creator-access" Width="100%" Margin="@Margin.All0" Label="@Text["GrantCreatorAccess"]" @bind-Value="_grantCreatorAccess" Disabled="Busy"
+                                        LabelInfo="@LabelInfo.WithText(Text["RoleHelp_WorkspaceManager"])" />
+                        <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">@Text["PlatformAccessBoundary"]</FluentMessageBar>
+                    </FluentWizardStep>
+                    <FluentWizardStep Label="@Text["OnboardingReview"]" DeferredLoading="true">
+                        <FluentGrid Spacing="3">
+                            <FluentGridItem Xs="12" Sm="4"><FluentText Weight="TextWeight.Semibold">@Text["ClientName"]</FluentText></FluentGridItem>
+                            <FluentGridItem Xs="12" Sm="8"><FluentText>@_name.Trim()</FluentText></FluentGridItem>
+                            <FluentGridItem Xs="12" Sm="4"><FluentText Weight="TextWeight.Semibold">@Text["OnboardingAccess"]</FluentText></FluentGridItem>
+                            <FluentGridItem Xs="12" Sm="8"><FluentText>@Text[_grantCreatorAccess ? "CreatorAccessGranted" : "CreatorAccessNotGranted"]</FluentText></FluentGridItem>
+                        </FluentGrid>
+                    </FluentWizardStep>
+                </Steps>
+                <ButtonTemplate>
+                    <FluentStack Wrap="true" HorizontalGap="var(--spacingHorizontalS)" VerticalGap="var(--spacingVerticalS)">
+                        <FluentButton Id="onboarding-cancel" OnClick="CancelAsync" Disabled="Busy">@Text["Cancel"]</FluentButton>
+                        @if (_step > 0)
+                        { <FluentButton Id="onboarding-back" OnClick="@(() => MoveAsync(_step - 1))" Disabled="Busy">@Text["Previous"]</FluentButton> }
+                        @if (_step < 2)
+                        { <FluentButton Id="onboarding-next" Appearance="ButtonAppearance.Primary" OnClick="@(() => MoveAsync(_step + 1))" Disabled="Busy">@Text["Next"]</FluentButton> }
+                        else
+                        { <FluentButton Id="onboarding-finish" Appearance="ButtonAppearance.Primary" OnClick="@(() => _wizard.FinishAsync())" Disabled="Busy">@Text[Busy ? "ClientCreating" : "CreateClientFinish"]</FluentButton> }
+                    </FluentStack>
+                </ButtonTemplate>
+            </FluentWizard>
+        }
+    </FormLayout>
+</DetailPanel>
+
+@code {
+    [Parameter, EditorRequired] public Func<Guid, string, bool, Task<ClientWorkspace>> Create { get; set; } = default!;
+    [Parameter] public EventCallback<ClientWorkspace> Created { get; set; }
+    [Parameter] public EventCallback<ClientWorkspace> ManageAccess { get; set; }
+    [Parameter] public EventCallback Close { get; set; }
+    private readonly Guid _operationId = Guid.NewGuid();
+    private FluentWizard _wizard = default!;
+    private ElementReference _heading;
+    private string _name = "";
+    private int _step;
+    private bool _grantCreatorAccess, _invalidName, _focusHeading;
+    private ClientWorkspace? _created;
+    private string StepLabel => _step switch { 0 => "OnboardingIdentity", 1 => "OnboardingAccess", _ => "OnboardingReview" };
+    private void NameChanged(string? value) { _name = value ?? ""; _invalidName = false; }
+
+    private async Task MoveAsync(int step)
+    {
+        if (Busy) { return; }
+        if (step > _step && !ValidName()) { return; }
+        await _wizard.GoToStepAsync(step);
+    }
+
+    private Task StepChangedAsync(int step)
+    {
+        _step = step;
+        _focusHeading = true;
+        return Task.CompletedTask;
+    }
+
+    private bool ValidName()
+    {
+        _invalidName = string.IsNullOrWhiteSpace(_name) || _name.Trim().Length > 200;
+        return !_invalidName;
+    }
+
+    private Task FinishAsync()
+    {
+        if (_created is not null || _step != 2 || !ValidName()) { return Task.CompletedTask; }
+        return RunAsync(async () =>
+        {
+            _created = await Create(_operationId, _name.Trim(), _grantCreatorAccess);
+            _focusHeading = true;
+            await Created.InvokeAsync(_created);
+        });
+    }
+
+    private Task CancelAsync() => Busy ? Task.CompletedTask : Close.InvokeAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusHeading)
+        {
+            _focusHeading = false;
+            await _heading.FocusAsync();
+        }
+    }
+}

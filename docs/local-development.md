@@ -36,8 +36,11 @@ Alpha workspace, a Beta manager, and a platform administrator. Their fixed
 identities are in `DevelopmentAuthenticationHandler`; the handler does not seed
 those workspaces. To start from empty, select the platform administrator, create
 a client, then open its row's **Actions** menu and choose **Attribuer un accès** with the synthetic tenant/object pair
-of your chosen persona. Switch to that persona and create a dossier. The
-administrator needs explicit membership for inventory access too. Existing SQL
+of your chosen persona. The creation wizard can instead grant its creator an
+explicit manager membership when the access checkbox is selected; it is unchecked
+by default and nothing is persisted before final confirmation. Switch to the
+authorized persona and create a dossier. The administrator needs explicit
+membership for inventory access too. Existing SQL
 memberships are honored for all local personas.
 
 Fake authentication, its cookie selector and the `X-Clarity-Persona` test header
@@ -71,6 +74,83 @@ the Clarity masthead color, focus targets and disconnected/reconnect states.
 Let Fluent style its own grid cells, row states, inputs and buttons. Local
 setup is an operator checklist, not a wizard: the browser cannot configure
 SQL, apply migrations or grant itself access.
+
+Home cards, page headings, tabs and form layouts now use native Fluent Grid,
+Stack, Card and Tabs parameters. The remaining stylesheet rules cover skip-link
+positioning, the masthead brand, the navigation surface specificity, long account
+identifiers, minimum-width/scroll containment for wide grids, a wrapping paginator,
+code wrapping and Blazor's disconnected banner. `FluentConventionTests` protects
+that selector allowlist and rejects native-control replacements and conflicting
+grid width strategies. Semantic sections, lists, code and HTTP forms remain valid:
+header search is a progressive GET, while Development persona changes require a
+real antiforgery-protected POST and a full identity reload.
+
+Ordinary grids use Fluent's single-line, medium-height rows with its native
+vertical centering. `GridTemplateColumns` defines directory tracks; other grids
+use native auto-fit and column widths. Sortable headers expose Fluent's column
+menu, while secondary row actions use the shared overflow menu. Long names have
+native column tooltips. Wide tables scroll inside their own container rather
+than widening the page. Rich evidence/history/export grids explicitly enable
+multiline so lists, reasons and expanded observations are not clipped. Fluent
+5.1's multiline cells are top-aligned; the column `Align` option is horizontal,
+not a vertical-centering API. Do not override the library's cell CSS to hide that
+distinction.
+Do not combine grid tracks with column `Width`: Fluent 5.1 rejects that combination
+at render time. Use spacing helpers or a standalone CSS keyword such as
+`Margin="auto"`; Fluent does not accept `Margin="0 auto"`.
+
+Forms share `FormLayout` (vertical FluentStack) and `FormRow` (wrapping FluentStack
+with bottom-aligned fields/actions). Native field margins are reset through their
+`Margin` parameter, not global input selectors. Preserve visible keyboard focus,
+including the main-content skip target and Fluent tab panels.
+Inline `FluentDialog` uses the native `size="medium"` attribute. `DialogSize`
+belongs to DialogService options, not the inline component: passing
+`Size="DialogSize.Medium"` silently emits an invalid native attribute and loses
+the drawer width preset. Browser checks cover the actual shadow-dialog width.
+
+For a read-only browser layout sweep, use Node 22+ and an already installed
+Chromium browser, with a SQL-backed Development preview and a synthetic project
+to which all four local personas have explicit membership:
+
+```powershell
+node tools\ui-smoke.cjs http://127.0.0.1:5081 <synthetic-project-id> <optional-screenshot-directory>
+```
+
+The script checks every listed route as manager, reader, consultant and platform
+administrator in both themes at 1460px, 390px and 375px. It detects page overflow,
+clipped interactive grid controls, invalid tab selection, hidden active panels,
+unintended multiline defaults, grid errors, em dashes and broken menu/help keyboard
+activation and dismissal. Full-history grids retain
+their deliberate multiline layout. Set `CLARITY_TEST_BROWSER` to an existing
+Chromium executable if automatic detection fails. No browser package is installed.
+The sweep also verifies requested deep links, native dialog bounds and keyboard
+dismissal without saving form data. This is not a substitute for a screen-reader audit or
+populated states absent from the chosen project.
+Normal navigation may record authorized read-access audit events. A geometry pass
+is not proof of content: selected native tab IDs must match actual tabs and their
+panels must be visible. In Razor, string parameters need an explicit expression
+(`ActiveTabId="@_view"`), not a literal field name.
+Append `dialogs` after the screenshot directory to run only the unsaved client
+wizard and dossier creation checks while investigating keyboard or sizing issues.
+
+### Stable review previews
+
+Do not leave a review server running against an actively edited worktree's static
+assets. Development can serve changed CSS immediately while its compiled Razor
+markup still belongs to an earlier build. Publish a coherent snapshot into a
+separate, ignored output directory and run it with that content root:
+
+```powershell
+dotnet publish src\Clarity.Web -c Release -o <absolute-preview-directory>
+dotnet <absolute-preview-directory>\Clarity.Web.dll `
+  --contentRoot <absolute-preview-directory> `
+  --environment Development --urls http://127.0.0.1:5081
+```
+
+Keep private connection settings in the process environment. Replace only the
+owned preview process after checking the new snapshot, and record whether it
+represents a committed SHA or work in progress. Never serve a local Development
+preview on a public interface.
 
 The navigation rail separates application destinations from English reference
 guides. An authorized project adds direct links to its collections, matching

@@ -1,0 +1,10 @@
+<FluentMenu>
+    <FluentButton slot="@FluentSlot.Trigger" Appearance="ButtonAppearance.Subtle" IconOnly="true"
+                  IconStart="@(new Icons.Regular.Size20.MoreHorizontal())"                   Tooltip="@Label" aria-label="@Label" />
+    <FluentMenuList>@ChildContent</FluentMenuList>
+</FluentMenu>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+}

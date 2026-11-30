@@ -6,143 +6,153 @@
 @inject WorkspaceAuthorization Authorization
 
 <section aria-label="@Text["SourceTargetComparison"]">
+<FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch" VerticalGap="var(--spacingVerticalL)">
     <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["SourceTargetComparison"]</FluentText>
-    <p>@Text["SourceTargetHint"]</p>
+    <FluentLabelInfo InfoText="@($"{Text["SourceTargetHint"]} {Text["TargetAbsenceHint"]}")">@Text["ComparisonMethod"]</FluentLabelInfo>
     @if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
-    @if (_message is not null) { <FluentMessageBar Intent="MessageBarIntent.Success" AllowDismiss="false">@_message</FluentMessageBar> }
+
     <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold" Block="true">@Text["TargetMappingRules"]</FluentText>
-    <p>@Text["TargetMappingRulesHint"]</p>
+    <FluentLabelInfo InfoText="@Text["TargetMappingRulesHint"]">@Text["RuleLifecycle"]</FluentLabelInfo>
     <FluentCheckbox @bind-Value="_includeRetired" @bind-Value:after="LoadRulesAsync" Label="@Text["ShowRetiredRules"]" />
-    @if (_rules.Count == 0) { <p>@Text["NoTargetMappingRule"]</p> }
+    @if (_rules.Count == 0) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoTargetMappingRule"]</FluentText> }
     else
     {
-        <FluentDataGrid Class="scrollable-grid" TGridItem="TargetMappingRule" Items="@(_rules.AsQueryable())" aria-label="@Text["TargetMappingRules"]">
-            <TemplateColumn Title="@Text["ObjectType"]" Context="rule">@Text[$"ObjectType_{rule.ObjectType}"]</TemplateColumn>
-            <TemplateColumn Title="@Text["TargetRuleKindLabel"]" Context="rule">@Text[$"TargetRuleKind_{rule.Kind}"]</TemplateColumn>
-            <TemplateColumn Title="@Text["SourceField"]" Context="rule">@rule.SourceField</TemplateColumn>
-            <TemplateColumn Title="@Text["TargetField"]" Context="rule">@rule.TargetField @if (rule.TargetDomain is { } domain) { <small>@($"@{domain}")</small> }</TemplateColumn>
-            <TemplateColumn Title="@Text["RulePriority"]" Context="rule">@rule.Priority</TemplateColumn>
-            <TemplateColumn Title="@Text["Justification"]" Context="rule">@rule.Justification</TemplateColumn>
-            <TemplateColumn Title="@Text["Status"]" Context="rule">@if (rule.RetiredAtUtc is { } retired) { <span>@Text["RuleRetired"] · @retired.ToString("u") · @rule.RetirementReason</span> }
-                            else { <span>@Text["RuleActive"] · @rule.CreatedAtUtc.ToString("u")</span> }</TemplateColumn>
-            <TemplateColumn Title="@Text["Actions"]" Context="rule">@if (_canQualify && rule.RetiredAtUtc is null) { <FluentButton OnClick="@(() => BeginRetire(rule))">@Text["RetireRule"]</FluentButton> }</TemplateColumn>
+        <FluentDataGrid Class="scrollable-grid" TGridItem="TargetMappingRule" AutoFit="true" RowSize="DataGridRowSize.Medium" HeaderCellAsButtonWithMenu="true" Items="@(_rules.AsQueryable())" aria-label="@Text["TargetMappingRules"]">
+            <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ObjectType"]" Context="rule">@Text[$"ObjectType_{rule.ObjectType}"]</TemplateColumn>
+            <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["TargetRuleKindLabel"]" Context="rule">@Text[$"TargetRuleKind_{rule.Kind}"]</TemplateColumn>
+            <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["SourceField"]" Context="rule">@rule.SourceField</TemplateColumn>
+            <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["TargetField"]" Context="rule">@rule.TargetField @if (rule.TargetDomain is { } domain) { <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@($"@{domain}")</FluentText> }</TemplateColumn>
+            <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["RulePriority"]" Context="rule">@rule.Priority</TemplateColumn>
+            <TemplateColumn Width="minmax(18rem,1fr)" Title="@Text["Justification"]" Context="rule">@rule.Justification</TemplateColumn>
+            <TemplateColumn Width="minmax(10rem,1fr)" Title="@Text["Status"]" Context="rule">@if (rule.RetiredAtUtc is { } retired) { <FluentText As="TextTag.Span">@Text["RuleRetired"] · @retired.ToString("u") · @rule.RetirementReason</FluentText> }
+                            else { <FluentText As="TextTag.Span">@Text["RuleActive"] · @rule.CreatedAtUtc.ToString("u")</FluentText> }</TemplateColumn>
+            <TemplateColumn Width="16rem" Title="@Text["Actions"]" Context="rule">@if (_canQualify && rule.RetiredAtUtc is null) { <FluentButton OnClick="@(() => BeginRetire(rule))">@Text["RetireRule"]</FluentButton> }</TemplateColumn>
         </FluentDataGrid>
     }
     @if (_retiring is { } retiring)
     {
         <FluentCard role="group" aria-label="@Text["RetireRule"]">
+          <FormLayout>
             <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold">@Text["RetireRule"] · @retiring.SourceField → @retiring.TargetField</FluentText>
-            <FluentTextInput Label="@Text["Justification"]" @bind-Value="_retireReason" />
+            <FluentTextInput Width="100%" Margin="@Margin.All0" Name="retirement-reason" AutoComplete="off" Label="@Text["Justification"]" @bind-Value="_retireReason" />
+            <FormRow>
             <FluentButton OnClick="RetireAsync" Disabled="@(Busy || string.IsNullOrWhiteSpace(_retireReason))">@Text["RetireRule"]</FluentButton>
             <FluentButton OnClick="@(() => _retiring = null)">@Text["Cancel"]</FluentButton>
+            </FormRow>
+          </FormLayout>
         </FluentCard>
     }
     @if (_canQualify)
     {
         <FluentCard role="group" aria-label="@Text["AddTargetRule"]">
+          <FormLayout>
             <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold">@Text["AddTargetRule"]</FluentText>
-            <FluentSelect TOption="string" TValue="string" Label="@Text["ObjectType"]" Items="TargetComparisonRules.ObjectTypes"
+            <FluentSelect Width="100%" Margin="@Margin.All0" TOption="string" TValue="string" Label="@Text["ObjectType"]" Items="TargetComparisonRules.ObjectTypes"
                           OptionText="@(type => Text[$"ObjectType_{type}"])" @bind-Value="_type" />
-            <FluentSelect TOption="TargetRuleKind" TValue="TargetRuleKind" Label="@Text["TargetRuleKindLabel"]" Items="@(Enum.GetValues<TargetRuleKind>())"
-                          OptionText="@(kind => Text[$"TargetRuleKind_{kind}"])" @bind-Value="_kind" />
-            <FluentTextInput Label="@Text["SourceField"]" @bind-Value="_sourceField" />
-            @if (_kind == TargetRuleKind.SharedAttribute) { <FluentTextInput Label="@Text["TargetField"]" @bind-Value="_targetField" /> }
-            else { <FluentTextInput Label="@Text["TargetDomainLabel"]" @bind-Value="_domain" /> }
-            <FluentNumberInput Label="@Text["RulePriority"]" Min="1" Max="100" @bind-Value="_priority" />
-            <FluentTextInput Label="@Text["Justification"]" @bind-Value="_justification" />
+            <FluentRadioGroup Orientation="Orientation.Horizontal" Wrap="true" Width="100%" Margin="@Margin.All0" TValue="TargetRuleKind" Label="@Text["TargetRuleKindLabel"]" Items="@(Enum.GetValues<TargetRuleKind>())"
+                          RadioLabel="@(kind => Text[$"TargetRuleKind_{kind}"])" @bind-Value="_kind" />
+            <FluentTextInput Width="100%" Margin="@Margin.All0" Name="source-field" AutoComplete="off" Label="@Text["SourceField"]" @bind-Value="_sourceField" />
+            @if (_kind == TargetRuleKind.SharedAttribute) { <FluentTextInput Width="100%" Margin="@Margin.All0" Name="target-field" AutoComplete="off" Label="@Text["TargetField"]" @bind-Value="_targetField" /> }
+            else { <FluentTextInput Width="100%" Margin="@Margin.All0" Name="target-domain" AutoComplete="off" Label="@Text["TargetDomainLabel"]" @bind-Value="_domain" /> }
+            <FluentNumberInput Width="100%" Margin="@Margin.All0" Label="@Text["RulePriority"]" Min="1" Max="100" @bind-Value="_priority" />
+            <FluentTextInput Width="100%" Margin="@Margin.All0" Name="rule-justification" AutoComplete="off" Label="@Text["Justification"]" @bind-Value="_justification" />
             <FluentButton OnClick="AddRuleAsync" Disabled="@(Busy || string.IsNullOrWhiteSpace(_sourceField) || string.IsNullOrWhiteSpace(_justification))">
                 @Text["AddTargetRule"]</FluentButton>
+          </FormLayout>
         </FluentCard>
-        @if (_sources.Count == 0 || _targets.Count == 0) { <p>@Text["SourceTargetEnvironmentsMissing"]</p> }
+        @if (_sources.Count == 0 || _targets.Count == 0) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["SourceTargetEnvironmentsMissing"]</FluentText> }
         else
         {
             <FluentCard role="group" aria-label="@Text["CompareSourceTarget"]">
+              <FormLayout>
                 <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold">@Text["CompareSourceTarget"]</FluentText>
-                <FluentSelect TOption="ProjectEnvironment" TValue="Guid" Label="@Text["Source"]" Items="_sources"
+                <FluentSelect Width="100%" Margin="@Margin.All0" TOption="ProjectEnvironment" TValue="Guid" Label="@Text["Source"]" Items="_sources"
                               OptionText="@(e => e.ExternalId)" OptionValue="@(e => e.Id)" @bind-Value="_source" />
-                <FluentSelect TOption="Guid" TValue="Guid" Label="@Text["Target"]" @bind-Value="_target">
+                <FluentSelect Width="100%" Margin="@Margin.All0" TOption="Guid" TValue="Guid" Label="@Text["Target"]" @bind-Value="_target">
                     @foreach (var e in _targets) { <FluentOption TValue="Guid" Value="@e.Id">@e.ExternalId · @Text[e.TargetState.ToString()]</FluentOption> }
                 </FluentSelect>
                 <FluentButton OnClick="CompareAsync" Disabled="@Busy">@Text["CompareAction"]</FluentButton>
+              </FormLayout>
             </FluentCard>
         }
     }
-    else { <p>@Text["ScopeReadOnly"]</p> }
+    else { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ScopeReadOnly"]</FluentText> }
 
-    @if (_comparisons.Count == 0) { <p>@Text["NoTargetComparison"]</p> }
+    @if (_comparisons.Count == 0) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoTargetComparison"]</FluentText> }
     else
     {
-        <FluentSelect TOption="Guid?" TValue="Guid?" Label="@Text["Comparison"]" Value="@_selected?.Id" ValueChanged="Choose">
+        <FluentSelect Width="min(36rem, 100%)" TOption="Guid?" TValue="Guid?" Label="@Text["Comparison"]" Value="@_selected?.Id" ValueChanged="Choose">
             @foreach (var c in _comparisons) { <FluentOption TValue="Guid?" Value="@c.Id">@c.Source → @c.Target · @c.ComputedAtUtc.ToString("u")</FluentOption> }
         </FluentSelect>
     }
     @if (_selected is { } comparison)
     {
         <FluentCard aria-label="@Text["TargetComparisonTotals"]">
-            <p>@comparison.Source → @comparison.Target · @Text[comparison.TargetState.ToString()] · @Text[$"TargetDataState_{comparison.Data}"]
-                · @comparison.ComputedAtUtc.ToString("u") · @Text["SsoAuthor"] : @comparison.ActorObjectId</p>
-            @if (!string.IsNullOrWhiteSpace(comparison.Hypotheses)) { <p>@Text["TargetHypotheses"] : @comparison.Hypotheses</p> }
-            @if (comparison.Data != TargetDataState.Available) { <p>@Text[$"TargetDataStateHint_{comparison.Data}"]</p> }
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@comparison.Source → @comparison.Target · @Text[comparison.TargetState.ToString()] · @Text[$"TargetDataState_{comparison.Data}"]
+                · @comparison.ComputedAtUtc.ToString("u") · @Text["SsoAuthor"] : @comparison.ActorObjectId</FluentText>
+            @if (!string.IsNullOrWhiteSpace(comparison.Hypotheses)) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["TargetHypotheses"] : @comparison.Hypotheses</FluentText> }
+            @if (comparison.Data != TargetDataState.Available) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text[$"TargetDataStateHint_{comparison.Data}"]</FluentText> }
             <ul aria-label="@Text["TargetComparisonTotals"]">
                 @foreach (var outcome in Enum.GetValues<TargetOutcome>()) { <li>@Text[$"TargetOutcome_{outcome}"] : @Count(comparison, outcome).ToString("N0")</li> }
                 <li>@Text["TargetCollisions"] : @comparison.Collisions.ToString("N0")</li>
             </ul>
-            <p>@Text["TargetAbsenceHint"]</p>
-            <FluentDataGrid Class="scrollable-grid" TGridItem="TargetCoverageRow" Items="@(comparison.Coverage.AsQueryable())" aria-label="@Text["Coverage"]">
-                <TemplateColumn Title="@Text["Environments"]" Context="row">@Text[row.Side.ToString()]</TemplateColumn>
-                <TemplateColumn Title="@Text["ObjectType"]" Context="row">@Text[$"ObjectType_{row.Type}"]</TemplateColumn>
-                <TemplateColumn Title="@Text["ComparedObjects"]" Context="row">@row.Objects.ToString("N0")</TemplateColumn>
-                <TemplateColumn Title="@Text["Coverage"]" Context="row">@Text[row.Exhaustive ? "TargetExhaustive" : "TargetNotExhaustiveCoverage"]</TemplateColumn>
-                <TemplateColumn Title="@Text["MissingFields"]" Context="row">@(row.MissingFields.Count == 0 ? "—" : string.Join(", ", row.MissingFields))</TemplateColumn>
+            <FluentDataGrid Class="scrollable-grid" TGridItem="TargetCoverageRow" AutoFit="true" RowSize="DataGridRowSize.Medium" HeaderCellAsButtonWithMenu="true" Items="@(comparison.Coverage.AsQueryable())" aria-label="@Text["Coverage"]">
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["Environments"]" Context="row">@Text[row.Side.ToString()]</TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ObjectType"]" Context="row">@Text[$"ObjectType_{row.Type}"]</TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ComparedObjects"]" Context="row">@row.Objects.ToString("N0")</TemplateColumn>
+                <TemplateColumn Width="minmax(10rem,1fr)" Title="@Text["Coverage"]" Context="row">@Text[row.Exhaustive ? "TargetExhaustive" : "TargetNotExhaustiveCoverage"]</TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["MissingFields"]" Context="row">@(row.MissingFields.Count == 0 ? Text["NotApplicable"].Value : string.Join(", ", row.MissingFields))</TemplateColumn>
             </FluentDataGrid>
             <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold" Block="true">@Text["TargetOutcomes"]</FluentText>
-            <FluentSelect TOption="string" TValue="string" Label="@Text["TargetOutcomeLabel"]" @bind-Value="_outcome" @bind-Value:after="Reload">
+          <FormRow>
+            <FluentSelect Width="min(20rem, 100%)" Margin="@Margin.All0" TOption="string" TValue="string" Label="@Text["TargetOutcomeLabel"]" @bind-Value="_outcome" @bind-Value:after="Reload">
                 <FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
                 @foreach (var outcome in Enum.GetValues<TargetOutcome>()) { <FluentOption TValue="string" Value="@(outcome.ToString())">@Text[$"TargetOutcome_{outcome}"]</FluentOption> }
             </FluentSelect>
-            <FluentTextInput TextInputType="TextInputType.Search" Label="@Text["Search"]" @bind-Value="_search" />
+            <FluentTextInput Width="min(20rem, 100%)" Margin="@Margin.All0" Name="target-search" AutoComplete="off" TextInputType="TextInputType.Search" Label="@Text["Search"]" @bind-Value="_search" />
+          </FormRow>
             <ClarityGrid @key="(comparison.Id, _outcome, _search, _revision)" TGridItem="TargetItemRow" Search="@_search"
                          Load="@((p, ct) => Targets.ItemsAsync(ProjectId, comparison.Id, false, Outcome, null, p, ct))">
                 <Columns>
-                    <TemplateColumn Title="@Text["Source"]" Context="r"><FluentLink Href="@Sheet(r.SourceId, EnvironmentRole.Source)">@(r.Label ?? r.SourceId.ToString())</FluentLink>
-                        <small>@Text[$"ObjectType_{r.ObjectType}"]</small></TemplateColumn>
-                    <TemplateColumn Title="@Text["TargetOutcomeLabel"]" Context="r">@Text[$"TargetOutcome_{r.Outcome}"]
-                        <small>@Text[$"TargetReason_{r.Reason}"]</small></TemplateColumn>
-                    <TemplateColumn Title="@Text["TargetKey"]" Context="r">@r.Key <small>@RuleLabel(comparison, r.RuleId)</small></TemplateColumn>
-                    <TemplateColumn Title="@Text["Target"]" Context="r">
+                    <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["Source"]" Context="r"><FluentLink Href="@Sheet(r.SourceId, EnvironmentRole.Source)">@(r.Label ?? r.SourceId.ToString())</FluentLink>
+                        <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@Text[$"ObjectType_{r.ObjectType}"]</FluentText></TemplateColumn>
+                    <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["TargetOutcomeLabel"]" Context="r">@Text[$"TargetOutcome_{r.Outcome}"]
+                        <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@Text[$"TargetReason_{r.Reason}"]</FluentText></TemplateColumn>
+                    <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["TargetKey"]" Context="r">@r.Key <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@RuleLabel(comparison, r.RuleId)</FluentText></TemplateColumn>
+                    <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["Target"]" Context="r">
                         @if (r.TargetId is { } target) { <FluentLink Href="@Sheet(target, EnvironmentRole.Target)">@(r.TargetLabel ?? target.ToString())</FluentLink> }
-                        else if (r.CandidateCount > 1) { <span>@r.CandidateCount @Text["Candidates"]</span> }
-                        else { <span>—</span> }
-                        @if (r.OtherId is { } other) { <small>@Text["SharedWith"] <FluentLink Href="@Sheet(other, EnvironmentRole.Source)">@(r.OtherLabel ?? other.ToString())</FluentLink></small> }
+                        else if (r.CandidateCount > 1) { <FluentText As="TextTag.Span">@r.CandidateCount @Text["Candidates"]</FluentText> }
+                        else { <FluentText As="TextTag.Span">@Text["NotApplicable"]</FluentText> }
+                        @if (r.OtherId is { } other) { <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@Text["SharedWith"] <FluentLink Href="@Sheet(other, EnvironmentRole.Source)">@(r.OtherLabel ?? other.ToString())</FluentLink></FluentText> }
                     </TemplateColumn>
                 </Columns>
-                <EmptyContent><p>@Text["NoTargetItems"]</p></EmptyContent>
+                <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoTargetItems"]</FluentText></EmptyContent>
             </ClarityGrid>
             <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold" Block="true">@Text["TargetCollisions"]</FluentText>
-            <p>@Text["TargetCollisionsHint"]</p>
-            <FluentSelect TOption="string" TValue="string" Label="@Text["CollisionKindLabel"]" @bind-Value="_collision" @bind-Value:after="Reload">
+            <FluentSelect Width="min(20rem, 100%)" TOption="string" TValue="string" Label="@Text["CollisionKindLabel"]" LabelInfo="@LabelInfo.WithText(Text["TargetCollisionsHint"])" @bind-Value="_collision" @bind-Value:after="Reload">
                 <FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
                 @foreach (var kind in Enum.GetValues<CollisionKind>()) { <FluentOption TValue="string" Value="@(kind.ToString())">@Text[$"CollisionKind_{kind}"]</FluentOption> }
             </FluentSelect>
             <ClarityGrid @key="(comparison.Id, _collision, _revision)" TGridItem="TargetItemRow"
                          Load="@((p, ct) => Targets.ItemsAsync(ProjectId, comparison.Id, true, null, Collision, p, ct))">
                 <Columns>
-                    <TemplateColumn Title="@Text["CollisionKindLabel"]" Context="r">@Text[$"CollisionKind_{r.Collision}"]
-                        <small>@Text[$"TargetReason_{r.Reason}"]</small></TemplateColumn>
-                    <TemplateColumn Title="@Text["TargetKey"]" Context="r">@r.Key <small>@RuleLabel(comparison, r.RuleId)</small></TemplateColumn>
-                    <TemplateColumn Title="@Text["Source"]" Context="r">
-                        @if (r.SourceId is { } source) { <FluentLink Href="@Sheet(source, EnvironmentRole.Source)">@(r.Label ?? source.ToString())</FluentLink> } else { <span>—</span> }
-                        @if (r.OtherId is { } other) { <small>@Text["SharedWith"] <FluentLink Href="@Sheet(other, EnvironmentRole.Source)">@(r.OtherLabel ?? other.ToString())</FluentLink></small> }
+                    <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["CollisionKindLabel"]" Context="r">@Text[$"CollisionKind_{r.Collision}"]
+                        <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@Text[$"TargetReason_{r.Reason}"]</FluentText></TemplateColumn>
+                    <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["TargetKey"]" Context="r">@r.Key <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@RuleLabel(comparison, r.RuleId)</FluentText></TemplateColumn>
+                    <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["Source"]" Context="r">
+                        @if (r.SourceId is { } source) { <FluentLink Href="@Sheet(source, EnvironmentRole.Source)">@(r.Label ?? source.ToString())</FluentLink> } else { <FluentText As="TextTag.Span">@Text["NotApplicable"]</FluentText> }
+                        @if (r.OtherId is { } other) { <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@Text["SharedWith"] <FluentLink Href="@Sheet(other, EnvironmentRole.Source)">@(r.OtherLabel ?? other.ToString())</FluentLink></FluentText> }
                     </TemplateColumn>
-                    <TemplateColumn Title="@Text["Target"]" Context="r">
-                        @if (r.TargetId is { } target) { <FluentLink Href="@Sheet(target, EnvironmentRole.Target)">@(r.TargetLabel ?? target.ToString())</FluentLink> } else { <span>—</span> }
+                    <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["Target"]" Context="r">
+                        @if (r.TargetId is { } target) { <FluentLink Href="@Sheet(target, EnvironmentRole.Target)">@(r.TargetLabel ?? target.ToString())</FluentLink> } else { <FluentText As="TextTag.Span">@Text["NotApplicable"]</FluentText> }
                     </TemplateColumn>
                 </Columns>
-                <EmptyContent><p>@Text["NoTargetCollisions"]</p></EmptyContent>
+                <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoTargetCollisions"]</FluentText></EmptyContent>
             </ClarityGrid>
         </FluentCard>
     }
     <MappingPanel @key="(ProjectId, _revision)" ProjectId="ProjectId" Side="EnvironmentRole.Source" Kind="MappingKind.SourceTarget" />
+</FluentStack>
 </section>
 
 @code {
@@ -156,7 +166,7 @@
     private TargetRuleKind _kind = TargetRuleKind.SharedAttribute;
     private string _type = "user", _sourceField = "", _targetField = "", _domain = "", _justification = "", _retireReason = "";
     private string _outcome = "", _collision = "", _search = "";
-    private string? _message;
+
     private int _priority = 1, _revision;
     private bool _canQualify, _includeRetired;
 
@@ -196,7 +206,7 @@
         _selected = _comparisons.FirstOrDefault(c => c.Id == id) ?? _selected;
         _revision++;
     }
-    private void BeginRetire(TargetMappingRule rule) { _retiring = rule; _retireReason = ""; _message = null; }
+    private void BeginRetire(TargetMappingRule rule) { _retiring = rule; _retireReason = ""; }
 
     private Task LoadRulesAsync() => RunAsync(async () => _rules = await Targets.RulesAsync(ProjectId, _includeRetired));
 
@@ -207,7 +217,7 @@
         _ruleOperation = Guid.NewGuid();
         _sourceField = ""; _targetField = ""; _domain = ""; _justification = "";
         _rules = await Targets.RulesAsync(ProjectId, _includeRetired);
-        _message = Messages["TargetRuleAdded"];
+        await NotifySuccessAsync(Messages["TargetRuleAdded"]);
     });
 
     private Task RetireAsync() => RunAsync(async () =>
@@ -215,7 +225,7 @@
         await Targets.RetireRuleAsync(ProjectId, _retiring!.Id, _retireReason);
         _retiring = null; _retireReason = "";
         _rules = await Targets.RulesAsync(ProjectId, _includeRetired);
-        _message = Messages["TargetRuleRetired"];
+        await NotifySuccessAsync(Messages["TargetRuleRetired"]);
     });
 
     private Task CompareAsync() => RunAsync(async () =>
@@ -225,6 +235,6 @@
         _comparisons = await Targets.ComparisonsAsync(ProjectId);
         _selected = _comparisons.FirstOrDefault(c => c.Id == id);
         _revision++;
-        _message = Messages["TargetCompared"];
+        await NotifySuccessAsync(Messages["TargetCompared"]);
     });
 }

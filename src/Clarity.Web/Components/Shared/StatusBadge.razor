@@ -1,0 +1,28 @@
+@using Clarity.Contracts
+
+<FluentBadge Appearance="BadgeAppearance.Tint" Color="@ColorFor(Status)" Content="@(Label ?? Text[ResourceKey(Status)])" />
+
+@code {
+    [Parameter, EditorRequired] public Enum Status { get; set; } = default!;
+    [Parameter] public string? Label { get; set; }
+
+    public static BadgeColor ColorFor(Enum status) => status switch
+    {
+        ScenarioStepState.Done or CoverageStatus.Complete or CollectionRunState.Completed or CollectionRequestState.Integrated
+            or WorkspaceStatus.Active or ProjectStatus.Active or MappingState.Validated or InventoryPresence.Observed => BadgeColor.Success,
+        ScenarioStepState.Attention or ScenarioStepState.Waiting or CoverageStatus.Partial
+            or CollectionRequestState.AwaitingFile or CollectionRequestState.FileToConfirm
+            or CollectionRunState.Pending or CollectionRunState.Running or CollectionRunState.Cancelled
+            or ProjectStatus.Deleting or MappingState.Proposed or MappingState.ToReview
+            or ScopeValue.ToArbitrate or InventoryPresence.Unknown or TargetState.Planned => BadgeColor.Warning,
+        CoverageStatus.Failed or CollectionRunState.Failed => BadgeColor.Danger,
+        _ => BadgeColor.Informative
+    };
+
+    private static string ResourceKey(Enum status) => status switch
+    {
+        ScenarioStepState => $"StepState_{status}",
+        ScopeValue => $"ScopeDecision_{status}",
+        _ => status.ToString()
+    };
+}

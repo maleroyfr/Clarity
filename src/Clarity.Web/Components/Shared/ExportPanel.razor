@@ -8,71 +8,72 @@
 @inject DiscoveryAvailability Availability
 
 <FluentText As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold" Block="true">@Text["Exports"] · @Text[Side.ToString()]</FluentText>
-<p>@Text["ExportHint"]</p>
+<FluentLabelInfo InfoText="@($"{Text["ExportHint"]} {Text["ExportSelectionHint"]}")">@Text["ExportContents"]</FluentLabelInfo>
 @if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
-@if (_message is not null) { <FluentMessageBar Intent="MessageBarIntent.Success" AllowDismiss="false">@_message</FluentMessageBar> }
+
 @if (!Availability.Storage) { <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">@Text["StorageRequired"]</FluentMessageBar> }
 else if (!_canExport) { <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">@Text["ExportReadOnlyHint"]</FluentMessageBar> }
 else
 {
     <section aria-label="@Text["NewExport"]">
+<FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch" VerticalGap="var(--spacingVerticalL)">
         <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["NewExport"]</FluentText>
-        <div class="filter-form">
-            <FluentSelect TOption="string" TValue="string" Label="@Text["Environments"]" @bind-Value="_environment">
+        <FormRow>
+            <FluentSelect Width="min(20rem, 100%)" Margin="@Margin.All0" TOption="string" TValue="string" Label="@Text["Environments"]" @bind-Value="_environment">
                 <FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
                 @foreach (var e in _environments) { <FluentOption TValue="string" Value="@(e.Id.ToString())">@e.ExternalId</FluentOption> }
             </FluentSelect>
-            <FluentSelect TOption="string" TValue="string" Label="@Text["ObjectType"]" @bind-Value="_type">
+            <FluentSelect Width="min(20rem, 100%)" Margin="@Margin.All0" TOption="string" TValue="string" Label="@Text["ObjectType"]" @bind-Value="_type">
                 <FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
                 @foreach (var t in _types) { <FluentOption TValue="string" Value="@t">@TypeName(t)</FluentOption> }
             </FluentSelect>
-            <FluentSelect TOption="string" TValue="string" Label="@Text["Status"]" @bind-Value="_status">
+            <FluentSelect Width="min(20rem, 100%)" Margin="@Margin.All0" TOption="string" TValue="string" Label="@Text["Status"]" @bind-Value="_status">
                 <FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
                 @foreach (var s in Statuses) { <FluentOption TValue="string" Value="@s">@Text[s]</FluentOption> }
             </FluentSelect>
-            <FluentSelect TOption="ExportDecisionFilter" TValue="ExportDecisionFilter" Label="@Text["ScopeDecisionValue"]" Items="@(Enum.GetValues<ExportDecisionFilter>())"
+            <FluentSelect Width="min(20rem, 100%)" Margin="@Margin.All0" TOption="ExportDecisionFilter" TValue="ExportDecisionFilter" Label="@Text["ScopeDecisionValue"]" Items="@(Enum.GetValues<ExportDecisionFilter>())"
                           OptionText="@(d => DecisionName(d))" @bind-Value="_decision" />
-            <FluentTextInput Label="@Text["ExportWave"]" @bind-Value="_wave" />
-            <FluentSelect TOption="string" TValue="string" Label="@Text["ExportPopulation"]" @bind-Value="_population">
+            <FluentTextInput Width="min(20rem, 100%)" Margin="@Margin.All0" Name="export-wave" AutoComplete="off" Label="@Text["ExportWave"]" @bind-Value="_wave" />
+            <FluentSelect Width="min(20rem, 100%)" Margin="@Margin.All0" TOption="string" TValue="string" Label="@Text["ExportPopulation"]" @bind-Value="_population">
                 <FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
                 @foreach (var p in _populations) { <FluentOption TValue="string" Value="@(p.Id.ToString())">@p.Name · @p.Environment</FluentOption> }
             </FluentSelect>
-        </div>
-        <p>@Text["ExportSelectionHint"]</p>
-        <FluentButton Appearance="ButtonAppearance.Primary" OnClick="LaunchAsync" Disabled="@Busy">@Text["LaunchExport"]</FluentButton>
-    </section>
+        </FormRow>
+        <FormRow><FluentButton Appearance="ButtonAppearance.Primary" OnClick="LaunchAsync" Disabled="@Busy">@Text["LaunchExport"]</FluentButton></FormRow>
+    </FluentStack>
+</section>
 }
 <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalM)"><FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["ExportHistory"]</FluentText>
     <FluentButton OnClick="@(() => _revision++)">@Text["ExportRefresh"]</FluentButton></FluentStack>
-<ClarityGrid @key="(ProjectId, Side, _revision)" TGridItem="ExportRow" Load="@((p, ct) => Exports.PageAsync(ProjectId, Side, p, ct))">
+<ClarityGrid @key="(ProjectId, Side, _revision)" TGridItem="ExportRow" MultiLine="true" Load="@((p, ct) => Exports.PageAsync(ProjectId, Side, p, ct))">
     <Columns>
-        <TemplateColumn Title="@Text["ExportAsOf"]" Context="r">@r.AsOfUtc.ToString("u")
-            <small>@Text["SsoAuthor"] : @r.AuthorTenantId / @r.AuthorObjectId</small></TemplateColumn>
-        <TemplateColumn Title="@Text["ExportFilters"]" Context="r">@Filters(r)</TemplateColumn>
-        <TemplateColumn Title="@Text["Status"]" Context="r">@Text[r.State.ToString()]
-            @if (r.ErrorCode is { } failure) { <p>@ErrorText(failure) <code>@failure</code></p> }
-            @if (r.GeneratedAtUtc is { } generated) { <small>@Text["ExportGeneratedAt"] @generated.ToString("u")</small> }</TemplateColumn>
-        <TemplateColumn Title="@Text["ExportCounters"]" Context="r">
+        <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ExportAsOf"]" Context="r">@r.AsOfUtc.ToString("u")
+            <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@Text["SsoAuthor"] : @r.AuthorTenantId / @r.AuthorObjectId</FluentText></TemplateColumn>
+        <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ExportFilters"]" Context="r">@Filters(r)</TemplateColumn>
+        <TemplateColumn Width="minmax(10rem,1fr)" Title="@Text["Status"]" Context="r">@Text[r.State.ToString()]
+            @if (r.ErrorCode is { } failure) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@ErrorText(failure) <FluentText Font="TextFont.Monospace"><code>@failure</code></FluentText></FluentText> }
+            @if (r.GeneratedAtUtc is { } generated) { <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@Text["ExportGeneratedAt"] @generated.ToString("u")</FluentText> }</TemplateColumn>
+        <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ExportCounters"]" Context="r">
             @if (r.ObjectCount is { } objects)
             {
-                <span>@Text["ExportObjects"] : @objects.ToString("N0") · @Text["ExportExceptions"] : @(r.ExceptionCount?.ToString("N0"))
-                    · @Text["ExportMappings"] : @(r.MappingCount?.ToString("N0"))</span>
+                <FluentText As="TextTag.Span">@Text["ExportObjects"] : @objects.ToString("N0") · @Text["ExportExceptions"] : @(r.ExceptionCount?.ToString("N0"))
+                    · @Text["ExportMappings"] : @(r.MappingCount?.ToString("N0"))</FluentText>
                 @if (r.CoverageGaps is > 0) { <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">@Text["ExportCoverageGaps"] : @r.CoverageGaps</FluentMessageBar> }
             }
-            <small>@Text["ExportSelectionHash"] <code>@r.SelectionHash[..12]</code></small></TemplateColumn>
-        <TemplateColumn Title="@Text["ExportFiles"]" Context="r">
+            <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@Text["ExportSelectionHash"] <FluentText Font="TextFont.Monospace"><code>@r.SelectionHash[..12]</code></FluentText></FluentText></TemplateColumn>
+        <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ExportFiles"]" Context="r">
             @if (r.FilesPurgedAtUtc is { } purged) { <FluentText>@Text["ExportFilesExpired"] @purged.ToString("u")</FluentText> }
-            else if (r.Artifacts.Count == 0) { <span>@Text["ExportNoFiles"]</span> }
+            else if (r.Artifacts.Count == 0) { <FluentText As="TextTag.Span">@Text["ExportNoFiles"]</FluentText> }
             <ul aria-label="@Text["ExportFiles"]">
                 @foreach (var a in r.Artifacts)
                 {
                     <li>@if (r.FilesPurgedAtUtc is null) { <FluentLink Href="@($"/api/projects/{ProjectId}/exports/{r.Id}/artifacts/{a.Id}")" download ForceLoad="true">@Text[$"ExportArtifact_{a.Kind}"]</FluentLink> }
                         else { <FluentText>@Text[$"ExportArtifact_{a.Kind}"]</FluentText> }
-                        <small>@a.FileName · @a.RowCount.ToString("N0") @Text["ExportRows"] · @Size(a.Bytes) · SHA-256 @a.ContentHash[..12]</small></li>
+                        <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@a.FileName · @a.RowCount.ToString("N0") @Text["ExportRows"] · @Size(a.Bytes) · SHA-256 @a.ContentHash[..12]</FluentText></li>
                 }
             </ul></TemplateColumn>
     </Columns>
-    <EmptyContent><p>@Text["NoExports"]</p></EmptyContent>
+    <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoExports"]</FluentText></EmptyContent>
 </ClarityGrid>
 
 @code {
@@ -84,14 +85,13 @@ else
     private IReadOnlyList<PopulationRow> _populations = [];
     private string _environment = "", _type = "", _status = "", _wave = "", _population = "";
     private ExportDecisionFilter _decision = ExportDecisionFilter.All;
-    private string? _message;
+
     private bool _canExport;
     private int _revision;
     private Guid _operation = Guid.NewGuid();
 
     protected override Task OnParametersSetAsync() => RunAsync(async () =>
     {
-        _message = null;
         var project = await Foundation.GetProjectAsync(ProjectId);
         _canExport = project.Status == ProjectStatus.Active && Authorization.Allows(project.WorkspaceId, WorkspaceOperation.Export);
         _environments = (await Foundation.ListEnvironmentsAsync(ProjectId)).Where(e => e.Role == Side && e.TargetState == TargetState.Existing).ToList();
@@ -134,6 +134,6 @@ else
         await Exports.LaunchAsync(ProjectId, new ExportRequest(_operation, filter));
         _operation = Guid.NewGuid();
         _revision++;
-        _message = Messages["ExportQueued"];
+        await NotifySuccessAsync(Messages["ExportQueued"]);
     });
 }

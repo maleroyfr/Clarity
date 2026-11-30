@@ -4,37 +4,39 @@
 @inject ScopeService Scope
 
 <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["DecisionRegister"]</FluentText>
-<p>@Text["DecisionRegisterHint"]</p>
+<FluentLabelInfo InfoText="@Text["DecisionRegisterHint"]">@Text["ReviewCriteria"]</FluentLabelInfo>
 @if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
-@if (_message is not null) { <FluentMessageBar Intent="MessageBarIntent.Success" AllowDismiss="false">@_message</FluentMessageBar> }
+
 <ul aria-label="@Text["DecisionRegisterSummary"]">
     @foreach (var count in _summary)
     { <li>@Text[$"DecisionKind_{count.Kind}"] : @count.Total.ToString("N0") · @Text["ToReview"] : @count.ToReview.ToString("N0")</li> }
 </ul>
+<FormRow>
+<FluentSelect Width="min(20rem, 100%)" Margin="@Margin.All0" TOption="DecisionKind" TValue="DecisionKind" Label="@Text["DecisionKind"]" Items="@(Enum.GetValues<DecisionKind>())"
+              OptionText="@(kind => Text[$"DecisionKind_{kind}"])" Value="@_kind" ValueChanged="ChangeKind" />
+<FluentTextInput Width="min(20rem, 100%)" Margin="@Margin.All0" Name="decision-search" AutoComplete="off" TextInputType="TextInputType.Search" Label="@Text["Search"]" @bind-Value="_search" />
+<FluentCheckbox Width="min(20rem, 100%)" Margin="@Margin.All0" @bind-Value="_toReviewOnly" @bind-Value:after="@(() => _revision++)" Label="@Text["ToReviewOnly"]" />
 @if (CanQualify)
 { <FluentButton OnClick="RecomputeAsync" Disabled="@Busy">@Text["RecomputeReview"]</FluentButton> }
-<FluentSelect TOption="DecisionKind" TValue="DecisionKind" Label="@Text["DecisionKind"]" Items="@(Enum.GetValues<DecisionKind>())"
-              OptionText="@(kind => Text[$"DecisionKind_{kind}"])" Value="@_kind" ValueChanged="ChangeKind" />
-<FluentCheckbox @bind-Value="_toReviewOnly" @bind-Value:after="@(() => _revision++)" Label="@Text["ToReviewOnly"]" />
-<FluentTextInput TextInputType="TextInputType.Search" Label="@Text["Search"]" @bind-Value="_search" />
-<ClarityGrid @key="(ProjectId, Side, _kind, _toReviewOnly, _search, _revision)" TGridItem="DecisionRegisterRow" Search="@_search"
+</FormRow>
+<ClarityGrid @key="(ProjectId, Side, _kind, _toReviewOnly, _search, _revision)" TGridItem="DecisionRegisterRow" Search="@_search" MultiLine="true"
              Load="@((p, ct) => Register.PageAsync(ProjectId, Side, _kind, _toReviewOnly, p, ct))">
     <Columns>
-        <TemplateColumn Title="@Text["Name"]" Context="r"><FluentLink Href="@Sheet(r.ObjectId)">@r.Label</FluentLink>
-            <small>@Text[$"ObjectType_{r.Type}"] · @Text[r.Presence.ToString()]</small></TemplateColumn>
-        <TemplateColumn Title="@Text["DecisionKind"]" Context="r">@Text[r.ValueKey]
-            @if (r.Kind == DecisionKind.Scope) { <span> · @(r.Wave ?? Text["NoWave"].Value)</span> }
-            else if (r.Detail is { } detail) { <span> → @detail</span> }
-            <small>@Text["SsoRevision"] @r.Revision</small></TemplateColumn>
-        <TemplateColumn Title="@Text["Justification"]" Context="r">@r.Reason
-            <small>@(r.DecidedAtUtc?.ToString("u")) · @r.AuthorObjectId</small></TemplateColumn>
-        <TemplateColumn Title="@Text["Status"]" Context="r">
-            @if (!r.NeedsReview) { <span>@Text["DecisionUpToDate"]</span> }
+        <TemplateColumn Width="minmax(18rem,2fr)" Title="@Text["Name"]" Context="r"><FluentLink Href="@Sheet(r.ObjectId)">@r.Label</FluentLink>
+            <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@Text[$"ObjectType_{r.Type}"] · @Text[r.Presence.ToString()]</FluentText></TemplateColumn>
+        <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["DecisionKind"]" Context="r">@Text[r.ValueKey]
+            @if (r.Kind == DecisionKind.Scope) { <FluentText As="TextTag.Span"> · @(r.Wave ?? Text["NoWave"].Value)</FluentText> }
+            else if (r.Detail is { } detail) { <FluentText As="TextTag.Span"> → @detail</FluentText> }
+            <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@Text["SsoRevision"] @r.Revision</FluentText></TemplateColumn>
+        <TemplateColumn Width="minmax(18rem,1fr)" Title="@Text["Justification"]" Context="r">@r.Reason
+            <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@(r.DecidedAtUtc?.ToString("u")) · @r.AuthorObjectId</FluentText></TemplateColumn>
+        <TemplateColumn Width="minmax(10rem,1fr)" Title="@Text["Status"]" Context="r">
+            @if (!r.NeedsReview) { <FluentText As="TextTag.Span">@Text["DecisionUpToDate"]</FluentText> }
             else
             {
                 <strong>@Text["ToReview"]</strong>
-                @if (r.FlaggedAtUtc is { } flagged) { <small>@Text["FlaggedSince"] @flagged.ToString("u")</small> }
-                @if (r.Kind == DecisionKind.Mapping) { <p>@Text["MappingChangesHint"]</p> }
+                @if (r.FlaggedAtUtc is { } flagged) { <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@Text["FlaggedSince"] @flagged.ToString("u")</FluentText> }
+                @if (r.Kind == DecisionKind.Mapping) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["MappingChangesHint"]</FluentText> }
                 else if (r.Changes is { } changes)
                 {
                     <ul aria-label="@Text["ChangedFields"]">
@@ -42,27 +44,30 @@
                         { <li>@change.Field : @Value(change, change.Before) → @Value(change, change.After)</li> }
                     </ul>
                 }
-                else { <p>@Text["DecisionChangesUnknown"]</p> }
+                else { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["DecisionChangesUnknown"]</FluentText> }
             }
         </TemplateColumn>
-        <TemplateColumn Title="@Text["Actions"]" Context="r">
+        <TemplateColumn Width="16rem" Title="@Text["Actions"]" Context="r">
             @if (r.Kind == DecisionKind.Scope)
             {
-                <FluentButton OnClick="@(() => _history = r)">@Text["ScopeHistory"]</FluentButton>
-                @if (CanQualify && r.NeedsReview) { <FluentButton OnClick="@(() => OpenReconfirm(r))" Disabled="@Busy">@Text["Reconfirm"]</FluentButton> }
+                <GridRowMenu Label="@Text["ClientActionsNamed", r.Label]">
+                    <FluentMenuItem OnClick="@(() => _history = r)">@Text["ScopeHistory"]</FluentMenuItem>
+                    @if (CanQualify && r.NeedsReview) { <FluentMenuItem OnClick="@(() => OpenReconfirm(r))" Disabled="@Busy">@Text["Reconfirm"]</FluentMenuItem> }
+                </GridRowMenu>
             }
             else if (r.Kind == DecisionKind.Mapping) { <FluentLink Href="@($"/projects/{ProjectId}/inventory?side={Side}&view=Mappings")">@Text["MappingReview"]</FluentLink> }
             else { <FluentLink Href="@Sheet(r.ObjectId)">@Text[CanQualify ? "QualifyFromSheet" : "ObjectSheet"]</FluentLink> }
         </TemplateColumn>
     </Columns>
-    <EmptyContent><p>@Text["NoDecisions"]</p></EmptyContent>
+    <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoDecisions"]</FluentText></EmptyContent>
 </ClarityGrid>
 @if (_reconfirm is { } target)
 {
     <DetailPanel Title="@($"{Text["Reconfirm"]} · {target.Label}")" Error="@Error" Close="@(() => _reconfirm = null)">
-        <p>@Text["ReconfirmHint"]</p>
-        <p>@Text[target.ValueKey] · @(target.Wave ?? Text["NoWave"].Value)</p>
-        <FluentTextInput Label="@Text["Justification"]" @bind-Value="_reason" />
+      <FormLayout>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ReconfirmHint"]</FluentText>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text[target.ValueKey] · @(target.Wave ?? Text["NoWave"].Value)</FluentText>
+        <FluentTextInput Width="100%" Margin="@Margin.All0" Name="reconfirm-reason" AutoComplete="off" Label="@Text["Justification"]" @bind-Value="_reason" />
         <FluentButton OnClick="PreviewAsync" Disabled="@Busy">@Text["PreviewSelectionDecision"]</FluentButton>
         @if (_preview is { } preview)
         {
@@ -70,20 +75,21 @@
             <FluentButton Appearance="ButtonAppearance.Primary" OnClick="ReconfirmAsync"
                           Disabled="@(Busy || preview.Result.Affected == 0 || string.IsNullOrWhiteSpace(_reason))">@Text["ConfirmDecisions"]</FluentButton>
         }
+      </FormLayout>
     </DetailPanel>
 }
 @if (_history is { } history)
 {
     <DetailPanel Title="@($"{Text["ScopeHistory"]} · {history.Label}")" Close="@(() => _history = null)">
-        <ClarityGrid @key="history.ObjectId" TGridItem="ScopeHistoryRow" Load="@((p, ct) => Scope.HistoryAsync(ProjectId, history.ObjectId, p, ct))">
+        <ClarityGrid @key="history.ObjectId" TGridItem="ScopeHistoryRow" MultiLine="true" Load="@((p, ct) => Scope.HistoryAsync(ProjectId, history.ObjectId, p, ct))">
             <Columns>
-                <PropertyColumn Property="@(h => h.Number)" Title="@Text["SsoRevision"]" />
-                <TemplateColumn Title="@Text["Date"]" Context="h">@h.OccurredAtUtc.ToString("u")</TemplateColumn>
-                <TemplateColumn Title="@Text["SsoAuthor"]" Context="h">@h.ActorObjectId</TemplateColumn>
-                <TemplateColumn Title="@Text["ScopeDecisionValue"]" Context="h">@Text[$"ScopeDecision_{h.Value}"] · @(h.Wave ?? Text["NoWave"].Value)
-                    <small>@h.Population</small><p>@h.Reason</p></TemplateColumn>
+                <PropertyColumn Width="8rem" Property="@(h => h.Number)" Title="@Text["SsoRevision"]" />
+                <TemplateColumn Width="14rem" Title="@Text["Date"]" Context="h">@h.OccurredAtUtc.ToString("u")</TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["SsoAuthor"]" Context="h">@h.ActorObjectId</TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ScopeDecisionValue"]" Context="h">@Text[$"ScopeDecision_{h.Value}"] · @(h.Wave ?? Text["NoWave"].Value)
+                    <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@h.Population</FluentText><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@h.Reason</FluentText></TemplateColumn>
             </Columns>
-            <EmptyContent><p>@Text["NoScopeDecisions"]</p></EmptyContent>
+            <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoScopeDecisions"]</FluentText></EmptyContent>
         </ClarityGrid>
     </DetailPanel>
 }
@@ -96,7 +102,7 @@
     private DecisionKind _kind = DecisionKind.Scope;
     private bool _toReviewOnly = true;
     private string _search = "", _reason = "";
-    private string? _message;
+
     private int _revision;
     private DecisionRegisterRow? _reconfirm, _history;
     private (ScopeBatch Batch, ScopePreview Result)? _preview;
@@ -124,7 +130,7 @@
         var flagged = await Register.RecomputeAsync(ProjectId);
         await LoadAsync();
         _revision++;
-        _message = string.Format(System.Globalization.CultureInfo.CurrentCulture, Text["ReviewRecomputed"].Value, flagged);
+        await NotifySuccessAsync(string.Format(System.Globalization.CultureInfo.CurrentCulture, Text["ReviewRecomputed"].Value, flagged));
     });
 
     private Task PreviewAsync() => RunAsync(async () =>
@@ -141,6 +147,6 @@
         _reconfirm = null; _preview = null; _reason = "";
         await LoadAsync();
         _revision++;
-        _message = Messages["ChangesSaved"];
+        await NotifySuccessAsync(Messages["ChangesSaved"]);
     });
 }

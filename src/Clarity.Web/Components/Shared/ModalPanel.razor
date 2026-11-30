@@ -1,0 +1,57 @@
+<FluentDialog @ref="_dialog" Id="@_dialogId" Alignment="DialogAlignment.Default" size="medium" Modal="true"
+              aria-labelledby="@_titleId" OnStateChange="StateChangedAsync">
+    <FluentDialogBody FixedHeaderFooter="true">
+        <TitleTemplate>
+            <FluentText Id="@_titleId" As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold">@Title</FluentText>
+        </TitleTemplate>
+        <ChildContent>
+            <FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch"
+                         VerticalGap="var(--spacingVerticalL)">
+                @if (Error is not null)
+                {
+                    <div role="alert"><FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar></div>
+                }
+                @ChildContent
+            </FluentStack>
+        </ChildContent>
+        <ActionTemplate>
+            <FluentStack Wrap="true" HorizontalAlignment="HorizontalAlignment.End" VerticalAlignment="VerticalAlignment.Center"
+                         HorizontalGap="var(--spacingHorizontalS)" VerticalGap="var(--spacingVerticalS)">
+                <FluentButton OnClick="CancelAsync" Disabled="Busy" Autofocus="true">@Text["Cancel"]</FluentButton>
+                @Actions
+            </FluentStack>
+        </ActionTemplate>
+    </FluentDialogBody>
+</FluentDialog>
+<FluentKeyCode Anchor="@_dialogId" Only="@([KeyCode.Escape])" PreventDefaultOnly="@([KeyCode.Escape])"
+               StopPropagation="true" OnKeyDown="@(_ => CancelAsync())" />
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+    [Parameter] public EventCallback Close { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    private readonly string _titleId = $"modal-{Guid.NewGuid():N}";
+    private readonly string _dialogId = $"dialog-{Guid.NewGuid():N}";
+    private FluentDialog _dialog = default!;
+    private bool _closed;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) { await _dialog.ShowAsync(); }
+    }
+
+    public Task CloseAsync() => _dialog.HideAsync();
+    private Task CancelAsync() => Busy ? Task.CompletedTask : CloseAsync();
+
+    private async Task StateChangedAsync(DialogEventArgs args)
+    {
+        if (args.State == DialogState.Closed && !_closed)
+        {
+            _closed = true;
+            await Close.InvokeAsync();
+        }
+    }
+}

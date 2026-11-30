@@ -19,16 +19,18 @@
             <AuthorizeView>
                 @if (!Environment.IsDevelopment() || !string.IsNullOrWhiteSpace(Configuration.GetConnectionString("Clarity")))
                 {
-                    <form class="masthead-search" action="/clients" method="get" role="search" aria-label="@Text["ClientSearch"]">
+                    <FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch" Width="min(15rem, 40vw)">
+                    <form action="/clients" method="get" role="search" aria-label="@Text["ClientSearch"]">
                         <FluentTextInput Name="q" TextInputType="TextInputType.Search" Width="100%" MaxLength="200" AriaLabel="@Text["ClientSearch"]" Placeholder="@Text["ClientSearchHint"]">
                             <StartTemplate><FluentIcon Value="@(new Icons.Regular.Size16.Search())" aria-hidden="true" /></StartTemplate>
                         </FluentTextInput>
                     </form>
+                    </FluentStack>
                 }
             </AuthorizeView>
             <FluentAnchorButton Href="https://github.com/maleroyfr/Clarity/blob/main/docs/local-development.md" Appearance="ButtonAppearance.Transparent"
                                 IconStart="@(new Icons.Regular.Size20.BookOpen().WithColor(SystemColors.Neutral.ForegroundOnBrand))"
-                                IconOnly="true" Title="@Text["LocalGuideLink"]" aria-label="@Text["LocalGuideLink"]" hidden-when="xs" />
+                                IconOnly="true" Tooltip="@Text["LocalGuideLink"]" aria-label="@Text["LocalGuideLink"]" hidden-when="xs" />
             <ThemePicker />
             <AuthorizeView>
                 <Authorized><AccountMenu User="@context.User" Local="IsLocal" /></Authorized>
@@ -56,7 +58,10 @@
     </FluentLayoutItem>
     <FluentLayoutItem Area="LayoutArea.Content" Class="workspace" Style="@CommonStyles.NeutralBackground">
         <main id="main-content" tabindex="-1" @ref="_main">
-            @Body
+            <FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch"
+                         Width="min(90rem, 100%)" Margin="auto" Padding="@Padding.All4" VerticalGap="var(--spacingVerticalXL)">
+                @Body
+            </FluentStack>
         </main>
     </FluentLayoutItem>
 </FluentLayout>

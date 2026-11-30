@@ -1,0 +1,9 @@
+<FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Start"
+             Width="@Width" VerticalGap="var(--spacingVerticalL)">
+    @ChildContent
+</FluentStack>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public string Width { get; set; } = "min(36rem, 100%)";
+}

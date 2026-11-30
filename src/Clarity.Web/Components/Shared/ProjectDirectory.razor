@@ -6,11 +6,12 @@
 @inject RetentionOptions Retention
 @inject WorkspaceAuthorization Authorization
 @inject NavigationManager Navigation
+@inject IDialogService Dialogs
 
 <PageTitle>@Text["Projects"] @(_workspace is null ? "" : $"· {_workspace.Name}") · Clarity</PageTitle>
 @if (_workspace is not null)
 { <WorkspaceBreadcrumb WorkspaceId="WorkspaceId" ClientName="@_workspace.Name" /> }
-<PageHeading Title="@Text["Projects"]" Description="@(_workspace is null ? null : Text["ProjectDirectoryIntro", _workspace.Name].Value)">
+<PageHeading Title="@Text["Projects"]">
     <Actions>@if (CanCreate)
     { <FluentAnchorButton Appearance="ButtonAppearance.Primary" IconStart="@(new Icons.Regular.Size16.Add())" Href="@Navigation.GetUriWithQueryParameter("new", "project")">@Text["NewProject"]</FluentAnchorButton> }</Actions>
 </PageHeading>
@@ -22,94 +23,153 @@
 }
 <DirectorySearch @bind-Value="_search" />
 <ClarityGrid TGridItem="ProjectListRow" @key="_search" Load="LoadAsync" Search="@_search" @ref="_grid"
-             GridTemplateColumns="minmax(10rem,2fr) minmax(8rem,1fr) minmax(7rem,1fr) minmax(10rem,1fr) minmax(9rem,1fr) minmax(8rem,1fr) minmax(12rem,2fr)">
+             GridTemplateColumns="minmax(12rem,2fr) 10rem minmax(7rem,max-content) 14rem 10rem 8rem 11rem">
     <Columns>
-        <PropertyColumn Property="@(x => x.Project.Name)" Title="@Text["Name"]" Sortable="true" />
+        <PropertyColumn Property="@(x => x.Project.Name)" Title="@Text["Name"]" Sortable="true" Tooltip="true" />
         <TemplateColumn Title="@Text["Scenario"]">@Text[context.Project.Scenario.ToString()]</TemplateColumn>
         <TemplateColumn Title="@Text["Status"]">
-            <FluentStack Wrap="true" HorizontalGap="var(--spacingHorizontalXS)">
-                <FluentBadge Appearance="BadgeAppearance.Tint" Color="@(context.Project.Status == ProjectStatus.Active ? BadgeColor.Success : BadgeColor.Informative)" Content="@Text[context.Project.Status.ToString()]" />
+            <FluentStack VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalXS)">
+                <StatusBadge Status="context.Project.Status" />
                 @if (Retention.DeletionDue(context.Project, DateTimeOffset.UtcNow)) { <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Warning" Content="@Text["DeletionDue"]" /> }
             </FluentStack>
         </TemplateColumn>
         <TemplateColumn Title="@Text["LastInventory"]">
-            @(context.Project.Status == ProjectStatus.Deleting ? "—" : context.LastInventory?.ObservedAtUtc.ToString("u") ?? Text["NoInventory"].Value)
+            @(context.Project.Status == ProjectStatus.Deleting ? Text["Unknown"].Value : context.LastInventory?.ObservedAtUtc.ToString("u") ?? Text["NoInventory"].Value)
         </TemplateColumn>
-        <TemplateColumn Title="@Text["SectionsToVerify"]">@(context.LastInventory?.SectionsToVerify.ToString("N0") ?? "—")</TemplateColumn>
-        <TemplateColumn Title="@Text["TargetPresence"]">@(context.Project.Status == ProjectStatus.Deleting ? "—" : Text[context.HasTarget ? "Present" : "Absent"].Value)</TemplateColumn>
+        <TemplateColumn Title="@Text["SectionsToVerify"]" Align="DataGridCellAlignment.Center">@(context.LastInventory?.SectionsToVerify.ToString("N0") ?? Text["NotPublished"].Value)</TemplateColumn>
+        <TemplateColumn Title="@Text["TargetPresence"]">@(context.Project.Status == ProjectStatus.Deleting ? Text["Unknown"].Value : Text[context.HasTarget ? "Present" : "Absent"].Value)</TemplateColumn>
         <TemplateColumn Title="@Text["Actions"]">
-            <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalS)">
+            <FluentStack VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalS)">
                 @if (context.Project.Status != ProjectStatus.Deleting)
                 { <FluentLink Href="@($"/projects/{context.Project.Id}")">@Text["Overview"]</FluentLink> }
-                @if (CanQualify && context.Project.Status == ProjectStatus.Active)
-                { <FluentButton Appearance="ButtonAppearance.Subtle" IconStart="@(new Icons.Regular.Size16.Archive())" OnClick="@(() => _archive = context.Project)">@Text["Archive"]</FluentButton> }
-                @if (Authorization.Allows(WorkspaceId, WorkspaceOperation.DeleteProject) && context.Project.Status != ProjectStatus.Active)
-                { <FluentButton OnClick="@(() => { _delete = context.Project; _confirmation = ""; })">@Text["DeleteProject"]</FluentButton> }
+                @if (CanQualify && context.Project.Status == ProjectStatus.Active
+                    || Authorization.Allows(WorkspaceId, WorkspaceOperation.DeleteProject) && context.Project.Status != ProjectStatus.Active)
+                {
+                    <GridRowMenu Label="@Text["ClientActionsNamed", context.Project.Name]">
+                        @if (CanQualify && context.Project.Status == ProjectStatus.Active)
+                        { <FluentMenuItem IconStart="@(new Icons.Regular.Size16.Archive())" OnClick="@(() => ConfirmArchiveAsync(context.Project))">@Text["Archive"]</FluentMenuItem> }
+                        @if (Authorization.Allows(WorkspaceId, WorkspaceOperation.DeleteProject) && context.Project.Status != ProjectStatus.Active)
+                        { <FluentMenuItem OnClick="@(() => { _delete = context.Project; _deleteForm.Confirmation = ""; })">@Text["DeleteProject"]</FluentMenuItem> }
+                    </GridRowMenu>
+                }
             </FluentStack>
         </TemplateColumn>
     </Columns>
     <EmptyContent>
         @if (_search.Length == 0) { <EmptyState Title="@Text["NoProjects"]" Description="@Text[CanCreate ? "NoProjectsHint" : "NoProjectsReadOnlyHint"]" /> }
-        else { <p>@Text["NoResults"]</p> }
+        else { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoResults"]</FluentText> }
     </EmptyContent>
 </ClarityGrid>
 @if (CanCreate && New == "project")
 {
-    <DetailPanel Title="@Text["NewProject"]" Error="@Error" Close="CloseCreate">
-        <form @onsubmit="CreateAsync" @onsubmit:preventDefault>
-            <FluentTextInput Label="@Text["Name"]" Required="true" @bind-Value="_name" />
-            <FluentSelect TOption="ProjectScenario" TValue="ProjectScenario" Items="Enum.GetValues<ProjectScenario>()" OptionText="@(scenario => Text[scenario.ToString()])" @bind-Value="_scenario" Label="@Text["Scenario"]" />
-            <FluentTextInput Label="@Text["Description"]" @bind-Value="_description" />
-            <FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary" Disabled="Busy">@Text["Save"]</FluentButton>
-        </form>
-    </DetailPanel>
-}
-@if (_archive is not null)
-{
-    <DetailPanel Title="@Text["ArchiveNamed", _archive.Name]" Error="@Error" Close="@(() => _archive = null)">
-        <p>@Text["ArchiveConfirm"]</p><FluentButton Disabled="Busy" OnClick="ArchiveAsync">@Text["Archive"]</FluentButton>
-    </DetailPanel>
+    <ModalPanel @ref="_createModal" Title="@Text["NewProject"]" Error="@Error" Busy="Busy" Close="CloseCreate">
+      <ChildContent>
+        <EditForm Model="@_createForm" id="@_createFormId" OnSubmit="CreateAsync">
+          <FormLayout>
+            <FluentTextInput Width="100%" Margin="@Margin.All0" Disabled="Busy" Name="project-name" AutoComplete="off" Label="@Text["Name"]" Required="true" @bind-Value="_createForm.Name" />
+            <FluentRadioGroup Width="100%" Margin="@Margin.All0" Disabled="Busy" TValue="ProjectScenario" Items="Enum.GetValues<ProjectScenario>()"
+                              RadioLabel="@(scenario => Text[scenario.ToString()])" Orientation="Orientation.Horizontal" Wrap="true"
+                              @bind-Value="_createForm.Scenario" Label="@Text["Scenario"]" />
+            <FluentTextInput Width="100%" Margin="@Margin.All0" Disabled="Busy" Name="project-description" AutoComplete="off" Label="@Text["Description"]" @bind-Value="_createForm.Description" />
+          </FormLayout>
+        </EditForm>
+      </ChildContent>
+      <Actions><FluentButton Type="ButtonType.Submit" FormId="@_createFormId" Appearance="ButtonAppearance.Primary" Disabled="Busy" Loading="Busy">@Text["Save"]</FluentButton></Actions>
+    </ModalPanel>
 }
 @if (_delete is not null)
 {
-    <DetailPanel Title="@Text["DeleteNamed", _delete.Name]" Error="@Error" Close="@(() => _delete = null)">
+    <DetailPanel @ref="_deletePanel" Title="@Text["DeleteNamed", _delete.Name]" Error="@Error" DismissDisabled="Busy" Close="@(() => _delete = null)">
+      <ChildContent>
         <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false">@Text["DeleteConfirm"]</FluentMessageBar>
-        <form @onsubmit="DeleteAsync" @onsubmit:preventDefault>
-            <FluentTextInput Label="@Text["DeleteConfirmName"]" Required="true" @bind-Value="_confirmation" />
-            <FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary" Disabled="@(Busy || _confirmation != _delete.Name)">@Text["DeleteProject"]</FluentButton>
-        </form>
+        <EditForm Model="@_deleteForm" id="@_deleteFormId" OnSubmit="DeleteAsync">
+          <FormLayout>
+            <FluentTextInput Width="100%" Margin="@Margin.All0" Disabled="Busy" Name="delete-confirmation" AutoComplete="off" Spellcheck="false"
+                             Label="@Text["DeleteConfirmName"]" Required="true" @bind-Value="_deleteForm.Confirmation"
+                             Message="@($"{Text["Name"]} : {_delete.Name}")" MessageCondition="@FluentFieldCondition.Always" />
+          </FormLayout>
+        </EditForm>
+      </ChildContent>
+      <Actions>
+        <FluentStack Wrap="true" HorizontalAlignment="HorizontalAlignment.End" VerticalAlignment="VerticalAlignment.Center"
+                     HorizontalGap="var(--spacingHorizontalS)" VerticalGap="var(--spacingVerticalS)">
+            <FluentButton Disabled="Busy" OnClick="CancelDeleteAsync">@Text["Cancel"]</FluentButton>
+            <FluentButton Type="ButtonType.Submit" FormId="@_deleteFormId" Appearance="ButtonAppearance.Primary"
+                          Disabled="@(Busy || _deleteForm.Confirmation != _delete.Name)" Loading="Busy">@Text["DeleteProject"]</FluentButton>
+        </FluentStack>
+      </Actions>
     </DetailPanel>
 }
 
 @code {
     [Parameter, EditorRequired] public Guid WorkspaceId { get; set; }
-    private string _search = "", _name = "", _description = "";
-    private ProjectScenario _scenario = ProjectScenario.AuditOnly;
+    private string _search = "";
+    private readonly ProjectForm _createForm = new();
+    private readonly DeleteForm _deleteForm = new();
     [SupplyParameterFromQuery(Name = "new")] private string? New { get; set; }
     private void CloseCreate() => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("new", (string?)null), replace: true);
     private Guid _operationId = Guid.NewGuid();
     private ClientWorkspace? _workspace;
     private bool CanQualify => Authorization.Allows(WorkspaceId, WorkspaceOperation.Qualify);
     private bool CanCreate => _workspace?.Status == WorkspaceStatus.Active && CanQualify;
-    private Project? _archive;
+    private bool _confirmingArchive;
     private Project? _delete;
-    private string _confirmation = "";
+    private ModalPanel _createModal = default!;
+    private DetailPanel _deletePanel = default!;
+    private readonly string _createFormId = $"project-form-{Guid.NewGuid():N}";
+    private readonly string _deleteFormId = $"delete-form-{Guid.NewGuid():N}";
     private ClarityGrid<ProjectListRow>? _grid;
     protected override Task OnInitializedAsync() => RunAsync(async () => _workspace = await Service.GetWorkspaceAsync(WorkspaceId));
     private Task<PageResult<ProjectListRow>> LoadAsync(PageRequest request, CancellationToken ct) => Service.ListProjectSummariesAsync(WorkspaceId, request, ct);
     private Task RefreshAsync() => _grid?.RefreshAsync() ?? Task.CompletedTask;
     private Task CreateAsync() => RunAsync(async () =>
     {
-        await Service.CreateProjectAsync(WorkspaceId, _operationId, _name, _scenario, _description);
-        _name = ""; _description = ""; _operationId = Guid.NewGuid(); await RefreshAsync(); CloseCreate();
+        await Service.CreateProjectAsync(WorkspaceId, _operationId, _createForm.Name, _createForm.Scenario, _createForm.Description);
+        await _createModal.CloseAsync();
+        _createForm.Name = ""; _createForm.Description = ""; _operationId = Guid.NewGuid(); await RefreshAsync();
         await Notifications.ShowSuccessToastAsync(Text["ChangesSaved"]);
     });
-    private Task ArchiveAsync() => RunAsync(async () =>
+    private async Task ConfirmArchiveAsync(Project project)
     {
-        await Service.ArchiveProjectAsync(_archive!.Id); _archive = null; await RefreshAsync();
-    });
+        if (Busy || _confirmingArchive) { return; }
+        _confirmingArchive = true;
+        try
+        {
+            var title = Text["ArchiveNamed", project.Name].Value;
+            var result = await Dialogs.ShowDialogAsync<ArchiveConfirmation>(options =>
+            {
+                options.Alignment = DialogAlignment.Default;
+                options.Header.Title = title;
+                options.AdditionalAttributes = new Dictionary<string, object> { ["aria-label"] = title };
+                options.Parameters[nameof(ArchiveConfirmation.Title)] = title;
+                options.Parameters[nameof(ArchiveConfirmation.Message)] = Text["ArchiveConfirm"].Value;
+            });
+            if (!result.Cancelled)
+            {
+                await RunAsync(async () =>
+                {
+                    await Service.ArchiveProjectAsync(project.Id);
+                    await RefreshAsync();
+                });
+            }
+        }
+        finally { _confirmingArchive = false; }
+    }
+    private Task CancelDeleteAsync() => Busy ? Task.CompletedTask : _deletePanel.CloseAsync();
     private Task DeleteAsync() => RunAsync(async () =>
     {
-        await Deletion.RequestAsync(_delete!.Id, _confirmation); _delete = null; await RefreshAsync();
+        await Deletion.RequestAsync(_delete!.Id, _deleteForm.Confirmation);
+        await _deletePanel.CloseAsync();
+        await RefreshAsync();
     });
+    private sealed class ProjectForm
+    {
+        public string Name { get; set; } = "";
+        public string Description { get; set; } = "";
+        public ProjectScenario Scenario { get; set; } = ProjectScenario.AuditOnly;
+    }
+    private sealed class DeleteForm
+    {
+        public string Confirmation { get; set; } = "";
+    }
 }

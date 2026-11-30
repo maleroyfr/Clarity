@@ -78,11 +78,11 @@ public sealed class ExportScreenTests
         var html = WebUtility.HtmlDecode(await consultant.GetStringAsync($"/projects/{alpha}/exports", token));
         html.ShouldContain("Nouvel export");
         html.ShouldContain("Générer l’export");
-        html.ShouldContain("Exports du projet");
+        html.ShouldContain("Exports du dossier");
 
         using var reader = await app.CreatePersonaClientAsync("reader");
         var readOnly = WebUtility.HtmlDecode(await reader.GetStringAsync($"/projects/{alpha}/exports", token));
-        readOnly.ShouldContain("Votre rôle permet de consulter et télécharger les exports de ce projet, pas d’en générer.");
+        readOnly.ShouldContain("Vous pouvez télécharger les exports existants, mais pas en générer.");
         readOnly.ShouldNotContain("Générer l’export");
         var page = await reader.GetFromJsonAsync<JsonElement>($"/api/projects/{alpha}/exports", token);
         page.GetProperty("totalCount").GetInt32().ShouldBe(1);
@@ -116,7 +116,7 @@ public sealed class ExportScreenTests
         var (alpha, _) = await app.SeedAsync();
         using var consultant = await app.CreatePersonaClientAsync("consultant");
         var html = WebUtility.HtmlDecode(await consultant.GetStringAsync($"/projects/{alpha}/exports", TestContext.Current.CancellationToken));
-        html.ShouldContain("Aucun stockage local de remplacement n'est utilisé.");
+        html.ShouldContain("Faites configurer SQL et le stockage Blob privé");
         html.ShouldNotContain("Générer l’export");
     }
 }

@@ -17,6 +17,22 @@ namespace Clarity.Web.Tests;
 
 public sealed class DiscoveryEndpointTests
 {
+    [Theory]
+    [InlineData("", "Connections")]
+    [InlineData("?view=Collections", "Collections")]
+    [InlineData("?view=Coverage", "Coverage")]
+    public async Task Discovery_selects_the_native_tab_for_the_requested_view(string query, string active)
+    {
+        await using var app = new FoundationApplication();
+        var (project, _) = await app.SeedAsync();
+        await SeedEnvironmentAsync(app, project);
+        using var client = await app.CreatePersonaClientAsync("manager");
+        var page = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(
+            await client.GetStringAsync($"/projects/{project}/discovery{query}", TestContext.Current.CancellationToken));
+        page.QuerySelector($"fluent-tablist[activeid='{active}']").ShouldNotBeNull();
+        page.QuerySelector($"#{active}-panel")!.TextContent.ShouldNotBeNullOrWhiteSpace();
+    }
+
     [Fact]
     public async Task EveryDiscoveryBoundaryRejectsOtherWorkspaceAndReaderMutations()
     {
@@ -67,12 +83,12 @@ public sealed class DiscoveryEndpointTests
         collections.ShouldContain("Créer une demande de script AD");
         collections.ShouldContain("Demandes de scripts");
         collections.ShouldContain("Historique des résultats");
-        collections.ShouldContain("Aucun stockage local de remplacement");
+        collections.ShouldContain("Faites configurer SQL et le stockage Blob privé");
         collections.ShouldNotContain("Aucune collecte ni import n'est encore lancé");
         collections.ShouldNotContain("Importer un rapport administratif");
         var coverage = WebUtility.HtmlDecode(await client.GetStringAsync($"/projects/{alpha}/discovery?view=Coverage", TestContext.Current.CancellationToken));
-        coverage.ShouldContain("AD — unités d'organisation");
-        coverage.ShouldContain("Inconnu — à collecter");
+        coverage.ShouldContain("AD · unités d'organisation");
+        coverage.ShouldContain("Inconnu · à collecter");
         coverage.ShouldContain("0 confirmé signifie une lecture complète");
         using var noToken = app.CreateClient();
         (await noToken.PostAsJsonAsync($"/api/projects/{alpha}/discovery/{Guid.NewGuid()}/requests",
@@ -213,15 +229,15 @@ public sealed class DiscoveryEndpointTests
         var page = WebUtility.HtmlDecode(await client.GetStringAsync($"/projects/{alpha}/discovery?view=Collections", TestContext.Current.CancellationToken));
         page.ShouldContain("Importer un rapport administratif");
         page.ShouldContain("Profil d'import");
-        page.ShouldContain("Microsoft 365 — détail d'utilisation des boîtes aux lettres · v1.0.0");
-        page.ShouldContain("Microsoft 365 — détail d'utilisation des comptes OneDrive · v1.0.0");
-        page.ShouldContain("Microsoft 365 — détail d'utilisation des sites SharePoint · v1.0.0");
+        page.ShouldContain("Microsoft 365 · détail d'utilisation des boîtes aux lettres · v1.0.0");
+        page.ShouldContain("Microsoft 365 · détail d'utilisation des comptes OneDrive · v1.0.0");
+        page.ShouldContain("Microsoft 365 · détail d'utilisation des sites SharePoint · v1.0.0");
         page.ShouldContain("Colonnes obligatoires");
         page.ShouldContain("Report Refresh Date");
         page.ShouldContain("User Principal Name → m365report.upn");
         page.ShouldContain("Couverture déclarée et limites");
         page.ShouldContain("une ligne absente ne prouve ni suppression ni inexistence");
-        page.ShouldContain("Aucun stockage local de remplacement");
+        page.ShouldContain("Faites configurer SQL et le stockage Blob privé");
         page.ShouldNotContain("Je confirme que ce rapport provient de ce tenant");
     }
 

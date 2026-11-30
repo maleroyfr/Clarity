@@ -5,6 +5,7 @@
 @implements IDisposable
 @inject FoundationService Service
 @inject NavigationManager Navigation
+@inject WorkspaceAuthorization Authorization
 
 <PageTitle>@(_project?.Name ?? Text["Projects"]) · Clarity</PageTitle>
 @if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
@@ -16,9 +17,9 @@
     <PageHeading Title="@_project.Name" Description="@_project.Description">
         <Metadata>
             <FluentBadge Appearance="BadgeAppearance.Outline" Color="BadgeColor.Informative" Content="@Text[_project.Scenario.ToString()]" />
-            <FluentBadge Appearance="BadgeAppearance.Tint" Color="@(_project.Status == ProjectStatus.Active ? BadgeColor.Success : BadgeColor.Informative)" Content="@Text[_project.Status.ToString()]" />
+            <StatusBadge Status="_project.Status" />
         </Metadata>
-        <Actions><FluentSelect TOption="EnvironmentRole" TValue="EnvironmentRole" Items="Enum.GetValues<EnvironmentRole>()" OptionText="@(role => Text[role.ToString()])" Value="_side" ValueChanged="ChangeSide" Label="@Text["ActiveSide"]" /></Actions>
+        <Actions><FluentRadioGroup TValue="EnvironmentRole" Items="Enum.GetValues<EnvironmentRole>()" RadioLabel="@(role => Text[role.ToString()])" Value="_side" ValueChanged="ChangeSide" Label="@Text["ActiveSide"]" Orientation="Orientation.Horizontal" Wrap="true" Margin="@Margin.All0" /></Actions>
     </PageHeading>
     <FluentTabs Overflow="true" ActiveTabId="@(Section ?? "overview")" ActiveTabIdChanged="ChangeSection" aria-label="@Text["Projects"]">
         @foreach (var section in Sections)
@@ -37,47 +38,48 @@
 }
 
 @code {
-    private RenderFragment SectionContent => @<div class="section-content">
+    private RenderFragment SectionContent => @<FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch"
+                                                          VerticalGap="var(--spacingVerticalL)" Padding="@Padding.Vertical4">
     @if (Section == "discovery")
     {
         <DiscoveryPanel ProjectId="ProjectId" Side="_side" InitialView="@DiscoveryView" />
     }
     else if (Section == "inventory")
     {
-        <nav aria-label="@Text["Inventory"]"><FluentStack Wrap="true" HorizontalGap="var(--spacingHorizontalL)">
-            <SectionLink Href="@($"/projects/{ProjectId}/inventory?side={_side}")" Active="@(DiscoveryView is not ("Mappings" or "PendingLinks"))">@Text["Inventory"]</SectionLink>
-            <SectionLink Href="@($"/projects/{ProjectId}/inventory?side={_side}&view=Mappings")" Active="@(DiscoveryView == "Mappings")">@Text["MappingReview"]</SectionLink>
-            <SectionLink Href="@($"/projects/{ProjectId}/inventory?side={_side}&view=PendingLinks")" Active="@(DiscoveryView == "PendingLinks")">@Text["PendingLinks"]</SectionLink>
-        </FluentStack></nav>
+        <SectionTabs Label="@Text["Inventory"]" Active="@(DiscoveryView is "Mappings" or "PendingLinks" ? DiscoveryView : "Inventory")" Items="@InventoryTabs">
         @if (DiscoveryView == "Mappings")
         { <MappingPanel @key="(ProjectId, _side)" ProjectId="ProjectId" Side="_side" /> }
         else if (DiscoveryView == "PendingLinks")
         { <PendingLinks @key="(ProjectId, _side)" ProjectId="ProjectId" Side="_side" /> }
         else
         { <InventoryPanel @key="(ProjectId, _side)" ProjectId="ProjectId" Side="_side" /> }
+        </SectionTabs>
     }
     else if (Section is null or "overview")
     {
-        <p>@Text["TargetPresence"] : <FluentLink Href="@($"/projects/{ProjectId}/overview?side=Target")">@Text[_environments.Any(x => x.Role == EnvironmentRole.Target) ? "Present" : "Absent"]</FluentLink></p>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["TargetPresence"] : <FluentLink Href="@($"/projects/{ProjectId}/overview?side=Target")">@Text[_environments.Any(x => x.Role == EnvironmentRole.Target) ? "Present" : "Absent"]</FluentLink></FluentText>
         <ScenarioPanel @key="ProjectId" ProjectId="ProjectId" Revision="_environments.Count" />
         <OverviewPanel @key="(ProjectId, _side)" ProjectId="ProjectId" Side="_side" />
         <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalM)"><FluentText As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold" Block="true">@Text["Environments"] · @Text[_side.ToString()]</FluentText>
-            <FluentButton OnClick="OpenEnvironment">@Text[_side == EnvironmentRole.Source ? "AddSource" : "AddTarget"]</FluentButton></FluentStack>
+            @if (CanManageEnvironments)
+            { <FluentButton OnClick="OpenEnvironment">@Text[_side == EnvironmentRole.Source ? "AddSource" : "AddTarget"]</FluentButton> }
+        </FluentStack>
         @if (!_environments.Any(x => x.Role == _side))
         {
             <EmptyState Title="@Text[_side == EnvironmentRole.Source ? "NoSource" : "AddTarget"]" Description="@Text["NoSourceHint"]">
-                <FluentButton Appearance="ButtonAppearance.Primary" OnClick="OpenEnvironment">@Text[_side == EnvironmentRole.Source ? "AddSource" : "AddTarget"]</FluentButton>
+                @if (CanManageEnvironments)
+                { <FluentButton Appearance="ButtonAppearance.Primary" OnClick="OpenEnvironment">@Text[_side == EnvironmentRole.Source ? "AddSource" : "AddTarget"]</FluentButton> }
             </EmptyState>
         }
         @foreach (var environment in _environments.Where(x => x.Role == _side))
         {
             <FluentCard>
                 <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text[environment.Kind.ToString()] · @Text[environment.Role.ToString()]</FluentText>
-                <p>@environment.ExternalId</p><p>@Text["DeclaredScope"] : @environment.DeclaredScope</p>
-                <p>@Text[environment.TargetState.ToString()] · @environment.Hypotheses</p>
+                <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@environment.ExternalId</FluentText><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["DeclaredScope"] : @environment.DeclaredScope</FluentText>
+                <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text[environment.TargetState.ToString()] · @environment.Hypotheses</FluentText>
             </FluentCard>
         }
-        <p><FluentLink Href="@($"/projects/{ProjectId}/discovery?side={_side}")">@Text["ViewCollections"]</FluentLink></p>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0"><FluentLink Href="@($"/projects/{ProjectId}/discovery?side={_side}")">@Text["ViewCollections"]</FluentLink></FluentText>
     }
     else if (Section == "scope")
     {
@@ -91,23 +93,25 @@
     {
         <ExportPanel @key="(ProjectId, _side)" ProjectId="ProjectId" Side="_side" />
     }
-    </div>;
+    </FluentStack>;
 }
-@if (_addEnvironment)
+@if (_addEnvironment && CanManageEnvironments)
 {
     <DetailPanel Title="@Text["AddEnvironment"]" Error="@Error" Close="@(() => _addEnvironment = false)">
-        <form @onsubmit="AddEnvironmentAsync" @onsubmit:preventDefault>
-            <FluentSelect TOption="EnvironmentRole" TValue="EnvironmentRole" Items="Enum.GetValues<EnvironmentRole>()" OptionText="@(role => Text[role.ToString()])" @bind-Value="_role" Label="@Text["Role"]" />
-            <FluentSelect TOption="EnvironmentKind" TValue="EnvironmentKind" Items="Enum.GetValues<EnvironmentKind>()" OptionText="@(kind => Text[kind.ToString()])" @bind-Value="_kind" Label="@Text["Kind"]" />
+        <EditForm Model="@this" OnSubmit="AddEnvironmentAsync">
+          <FormLayout>
+            <FluentRadioGroup Orientation="Orientation.Horizontal" Wrap="true" Width="100%" Margin="@Margin.All0" TValue="EnvironmentRole" Items="Enum.GetValues<EnvironmentRole>()" RadioLabel="@(role => Text[role.ToString()])" @bind-Value="_role" Label="@Text["Role"]" />
+            <FluentRadioGroup Orientation="Orientation.Horizontal" Wrap="true" Width="100%" Margin="@Margin.All0" TValue="EnvironmentKind" Items="Enum.GetValues<EnvironmentKind>()" RadioLabel="@(kind => Text[kind.ToString()])" @bind-Value="_kind" Label="@Text["Kind"]" />
             @if (_role == EnvironmentRole.Target)
             {
-                <FluentSelect TOption="TargetState" TValue="TargetState" Items="Enum.GetValues<TargetState>()" OptionText="@(state => Text[state.ToString()])" @bind-Value="_targetState" Label="@Text["TargetState"]" />
+                <FluentRadioGroup Orientation="Orientation.Horizontal" Wrap="true" Width="100%" Margin="@Margin.All0" TValue="TargetState" Items="Enum.GetValues<TargetState>()" RadioLabel="@(state => Text[state.ToString()])" @bind-Value="_targetState" Label="@Text["TargetState"]" />
             }
-            <FluentTextInput Label="@Text["ExternalId"]" @bind-Value="_externalId" />
-            <FluentTextInput Label="@Text["DeclaredScope"]" @bind-Value="_declaredScope" />
-            <FluentTextInput Label="@Text["Hypotheses"]" @bind-Value="_hypotheses" />
+            <FluentTextInput Width="100%" Margin="@Margin.All0" Name="environment-id" AutoComplete="off" Label="@Text["ExternalId"]" @bind-Value="_externalId" />
+            <FluentTextInput Width="100%" Margin="@Margin.All0" Name="declared-scope" AutoComplete="off" Label="@Text["DeclaredScope"]" @bind-Value="_declaredScope" />
+            <FluentTextInput Width="100%" Margin="@Margin.All0" Name="hypotheses" AutoComplete="off" Label="@Text["Hypotheses"]" @bind-Value="_hypotheses" />
             <FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary" Disabled="Busy">@Text["Save"]</FluentButton>
-        </form>
+          </FormLayout>
+        </EditForm>
     </DetailPanel>
 }
 
@@ -133,6 +137,12 @@
         ["overview"] = "Overview", ["discovery"] = "Discovery", ["inventory"] = "Inventory",
         ["scope"] = "Scope", ["comparison"] = "Comparison", ["exports"] = "Exports"
     };
+    private IReadOnlyList<SectionTabs.Tab> InventoryTabs =>
+    [
+        new("Inventory", Text["Inventory"], $"/projects/{ProjectId}/inventory?side={_side}"),
+        new("Mappings", Text["MappingReview"], $"/projects/{ProjectId}/inventory?side={_side}&view=Mappings"),
+        new("PendingLinks", Text["PendingLinks"], $"/projects/{ProjectId}/inventory?side={_side}&view=PendingLinks")
+    ];
     private static Icon SectionIcon(string section) => section switch
     {
         "overview" => new Icons.Regular.Size16.Board(),
@@ -144,6 +154,9 @@
         _ => throw new ArgumentOutOfRangeException(nameof(section))
     };
     private Project? _project;
+    private bool _workspaceActive;
+    private bool CanManageEnvironments => _project is { Status: ProjectStatus.Active } && _workspaceActive
+        && Authorization.Allows(_project.WorkspaceId, WorkspaceOperation.ManageConnections);
     private string _clientName = "";
     private IReadOnlyList<ProjectEnvironment> _environments = [];
     private EnvironmentRole _side, _role;
@@ -161,14 +174,24 @@
     private async Task LoadAsync()
     {
         _project = null;
+        _workspaceActive = false;
+        _addEnvironment = false;
         var project = await Service.GetProjectAsync(ProjectId);
-        _clientName = (await Service.GetWorkspaceAsync(project.WorkspaceId)).Name;
+        var workspace = await Service.GetWorkspaceAsync(project.WorkspaceId);
+        _clientName = workspace.Name;
+        _workspaceActive = workspace.Status == WorkspaceStatus.Active;
         _environments = await Service.ListEnvironmentsAsync(ProjectId);
         _project = project;
     }
-    private void OpenEnvironment() { _role = _side; _addEnvironment = true; }
+    private void OpenEnvironment()
+    {
+        if (!CanManageEnvironments) { return; }
+        _role = _side;
+        _addEnvironment = true;
+    }
     private Task AddEnvironmentAsync() => RunAsync(async () =>
     {
+        if (!CanManageEnvironments) { throw new AccessDeniedException(); }
         await Service.AddEnvironmentAsync(ProjectId, _operationId, _role, _kind, _externalId, _declaredScope,
             _role == EnvironmentRole.Source ? TargetState.Existing : _targetState, _hypotheses);
         _side = _role; _addEnvironment = false; _externalId = ""; _declaredScope = ""; _hypotheses = "";

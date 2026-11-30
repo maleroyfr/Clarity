@@ -65,9 +65,9 @@ public sealed class ScopeScreenTests
         var token = TestContext.Current.CancellationToken;
         using var consultant = await app.CreatePersonaClientAsync("consultant");
         var html = WebUtility.HtmlDecode(await consultant.GetStringAsync($"/projects/{alpha}/scope", token));
-        html.ShouldContain("Assistant d’import de liste");
+        html.ShouldContain("Importer une liste");
         html.ShouldContain("Populations : 1");
-        html.ShouldContain("Inclure · Vague synthétique 1 : 1");
+        html.ShouldContain("Inclus · Vague synthétique 1 : 1");
         html.ShouldContain("Créer une population");
         var import = WebUtility.HtmlDecode(await consultant.GetStringAsync($"/projects/{alpha}/scope?view=import", token));
         import.ShouldContain("Résoudre la liste");
@@ -79,10 +79,10 @@ public sealed class ScopeScreenTests
 
         using var reader = await app.CreatePersonaClientAsync("reader");
         var readOnly = WebUtility.HtmlDecode(await reader.GetStringAsync($"/projects/{alpha}/scope", token));
-        readOnly.ShouldContain("Inclure · Vague synthétique 1 : 1");
+        readOnly.ShouldContain("Inclus · Vague synthétique 1 : 1");
         readOnly.ShouldNotContain("Créer une population");
         var readOnlyImport = WebUtility.HtmlDecode(await reader.GetStringAsync($"/projects/{alpha}/scope?view=import", token));
-        readOnlyImport.ShouldContain("Consultation seule : vous ne pouvez pas modifier le périmètre de ce projet.");
+        readOnlyImport.ShouldContain("Votre accès ne permet pas de modifier le périmètre de ce dossier.");
         readOnlyImport.ShouldNotContain("Résoudre la liste");
 
         var foreign = WebUtility.HtmlDecode(await consultant.GetStringAsync($"/projects/{beta}/scope", token));
@@ -154,7 +154,7 @@ public sealed class ScopeScreenTests
         var token = TestContext.Current.CancellationToken;
         using var consultant = await app.CreatePersonaClientAsync("consultant");
         var html = WebUtility.HtmlDecode(await consultant.GetStringAsync($"/projects/{alpha}/scope?view=dependencies", token));
-        html.ShouldContain("Dépendances et ressources partagées");
+        html.ShouldContain("Dépendances");
         html.ShouldContain("Calculer les dépendances");
         html.ShouldContain("Vague synthétique 1");
         html.ShouldContain("Partagée : 1");

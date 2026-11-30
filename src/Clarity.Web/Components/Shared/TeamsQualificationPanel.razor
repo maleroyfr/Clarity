@@ -5,52 +5,58 @@
 @inject WorkspaceAuthorization Authorization
 
 <section aria-label="@Text[$"Qualification_{Kind}"]">
+<FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch" VerticalGap="var(--spacingVerticalL)">
     <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text[$"Qualification_{Kind}"]</FluentText>
-    <p>@Text["TeamsManualOnly"]</p>
+    <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["TeamsManualOnly"]</FluentText>
     @if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
-    @if (_saved) { <FluentMessageBar Intent="MessageBarIntent.Success" AllowDismiss="false">@Text["ChangesSaved"]</FluentMessageBar> }
+
     @if (_state is { } state)
     {
         @if (state.NeedsReview) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Text["TeamsMetadataChanged"]</FluentMessageBar> }
         @if (state.Current is { } current)
         {
-            <p>@Text[$"QualificationScope_{current.ScopeValue}"] · @current.RecordedAtUtc.ToString("u")</p>
-            <p>@Text["SsoAuthor"] : @current.AuthorTenantId / @current.AuthorObjectId</p>
-            <p>@current.Reason</p>
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text[$"QualificationScope_{current.ScopeValue}"] · @current.RecordedAtUtc.ToString("u")</FluentText>
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["SsoAuthor"] : @current.AuthorTenantId / @current.AuthorObjectId</FluentText>
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@current.Reason</FluentText>
         }
-        else { <p>@Text["TeamsNotQualified"]</p> }
+        else { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["TeamsNotQualified"]</FluentText> }
         @if (_canQualify)
         {
-            <FluentSelect TOption="QualificationScopeValue" TValue="QualificationScopeValue" Label="@Text["TeamsScopeValue"]" Items="@(Enum.GetValues<QualificationScopeValue>())"
-                          OptionText="@(value => Text[$"QualificationScope_{value}"])" @bind-Value="_value" />
-            <FluentTextInput Label="@Text["TeamsReason"]" @bind-Value="_reason" />
-            <FluentTextInput Label="@Text["SsoEvidenceReference"]" @bind-Value="_reference" />
-            <FluentSelect TOption="string" TValue="string" Label="@Text["SsoObservationEvidence"]" @bind-Value="_observation">
+          <FormLayout>
+            <FluentRadioGroup Orientation="Orientation.Horizontal" Wrap="true" Width="100%" Margin="@Margin.All0" TValue="QualificationScopeValue" Label="@Text["TeamsScopeValue"]" Items="@(Enum.GetValues<QualificationScopeValue>())"
+                          RadioLabel="@(value => Text[$"QualificationScope_{value}"])" @bind-Value="_value" />
+            <FluentTextInput Width="100%" Margin="@Margin.All0" Name="teams-reason" AutoComplete="off" Label="@Text["TeamsReason"]" @bind-Value="_reason" />
+            <FluentTextInput Width="100%" Margin="@Margin.All0" Name="teams-evidence" AutoComplete="off" Label="@Text["SsoEvidenceReference"]" @bind-Value="_reference" />
+            <FluentSelect Width="100%" Margin="@Margin.All0" TOption="string" TValue="string" Label="@Text["SsoObservationEvidence"]" @bind-Value="_observation">
                 <FluentOption TValue="string" Value="@string.Empty">@Text["SsoNoObservation"]</FluentOption>
                 @if (state.Current?.EvidenceObservationId is { } prior && !Fields.Any(x => x.ObservationId == prior))
                 { <FluentOption TValue="string" Value="@(prior.ToString())">@Text["SsoPriorEvidence"]</FluentOption> }
                 @foreach (var evidence in Fields.GroupBy(x => x.ObservationId))
                 { <FluentOption TValue="string" Value="@(evidence.Key.ToString())">@string.Join(", ", evidence.Select(x => x.Name))</FluentOption> }
             </FluentSelect>
-            <FluentButton OnClick="SaveAsync" Disabled="@(Busy || string.IsNullOrWhiteSpace(_reason))">@Text["Save"]</FluentButton>
-            <FluentButton OnClick="ReloadAsync" Disabled="@Busy">@Text["SsoReload"]</FluentButton>
+            <FormRow>
+                <FluentButton OnClick="SaveAsync" Disabled="@(Busy || string.IsNullOrWhiteSpace(_reason))">@Text["Save"]</FluentButton>
+                <FluentButton OnClick="ReloadAsync" Disabled="@Busy">@Text["SsoReload"]</FluentButton>
+            </FormRow>
+          </FormLayout>
         }
         <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold" Block="true">@Text["SsoHistory"]</FluentText>
-        <ClarityGrid @key="(ProjectId, ObjectId, Kind, _generation)" TGridItem="Assessment"
+        <ClarityGrid @key="(ProjectId, ObjectId, Kind, _generation)" TGridItem="Assessment" MultiLine="true"
                      Load="@((p, ct) => Qualifications.HistoryAsync(ProjectId, ObjectId, Kind, p, ct))">
             <Columns>
-                <PropertyColumn Property="@(a => a.Revision)" Title="@Text["SsoRevision"]" />
-                <TemplateColumn Title="@Text["Date"]" Context="a">@a.RecordedAtUtc.ToString("u")</TemplateColumn>
-                <TemplateColumn Title="@Text["SsoAuthor"]" Context="a">@a.AuthorTenantId / @a.AuthorObjectId</TemplateColumn>
-                <TemplateColumn Title="@Text["TeamsScopeValue"]" Context="a">@Text[$"QualificationScope_{a.ScopeValue}"]<p>@a.Reason</p></TemplateColumn>
-                <TemplateColumn Title="@Text["Provenance"]" Context="a">
-                    <p>@(a.EvidenceReference.Length == 0 ? Text["SsoNoExternalEvidence"].Value : a.EvidenceReference)</p>
+                <PropertyColumn Width="8rem" Property="@(a => a.Revision)" Title="@Text["SsoRevision"]" />
+                <TemplateColumn Width="14rem" Title="@Text["Date"]" Context="a">@a.RecordedAtUtc.ToString("u")</TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["SsoAuthor"]" Context="a">@a.AuthorTenantId / @a.AuthorObjectId</TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["TeamsScopeValue"]" Context="a">@Text[$"QualificationScope_{a.ScopeValue}"]<FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@a.Reason</FluentText></TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["Provenance"]" Context="a">
+                    <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@(a.EvidenceReference.Length == 0 ? Text["SsoNoExternalEvidence"].Value : a.EvidenceReference)</FluentText>
                     @if (a.EvidenceObservationId is { } evidence)
-                    { <FluentButton OnClick="@(() => ShowEvidence.InvokeAsync(evidence))">@Text["Provenance"]</FluentButton> }
+                    { <OpenButton OnClick="@(() => ShowEvidence.InvokeAsync(evidence))" Label="@($"{Text["Provenance"]} : {evidence}")" /> }
                 </TemplateColumn>
-            </Columns><EmptyContent><p>@Text["TeamsNotQualified"]</p></EmptyContent>
+            </Columns><EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["TeamsNotQualified"]</FluentText></EmptyContent>
         </ClarityGrid>
     }
+</FluentStack>
 </section>
 
 @code {
@@ -63,13 +69,13 @@
     private QualificationScopeValue _value;
     private string _reason = "", _reference = "", _observation = "";
     private Guid _operation = Guid.NewGuid();
-    private bool _canQualify, _saved;
+    private bool _canQualify;
     private int _generation;
 
     protected override Task OnParametersSetAsync() => ReloadAsync();
     private Task ReloadAsync() => RunAsync(async () =>
     {
-        _state = null; _saved = false;
+        _state = null;
         var project = await Foundation.GetProjectAsync(ProjectId);
         _canQualify = project.Status == ProjectStatus.Active && Authorization.Allows(project.WorkspaceId, WorkspaceOperation.Qualify);
         await LoadAsync();
@@ -88,6 +94,6 @@
         var state = _state!;
         await Qualifications.RecordAsync(ProjectId, ObjectId, Kind, new(_operation, state.Current?.Revision ?? 0, state.MetadataFingerprint,
             _value, _reason, _reference, _observation.Length == 0 ? null : Guid.Parse(_observation)));
-        await LoadAsync(); _saved = true;
+        await LoadAsync(); await NotifySuccessAsync(Text["ChangesSaved"]);
     });
 }

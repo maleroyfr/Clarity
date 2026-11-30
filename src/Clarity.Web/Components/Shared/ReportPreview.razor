@@ -3,25 +3,25 @@
 <FluentCard>
     <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["ReportDiagnostics"]</FluentText>
     <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">@Text["ReportNotGraphEvidence"]</FluentMessageBar>
-    <p>@Text["ReportProfile"] : @ProfileName(Text, Report.ProfileId) <code>@Report.ProfileId @Report.ProfileVersion</code></p>
-    <p>@Text["ReportSource"] : @Text["ReportSourceUpload"]</p>
-    <p>@Text["ReportRefreshDate"] : @Report.RefreshDate.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"))
-        · @Text["ReportPeriod"] : @(Report.PeriodDays is { } days ? $"{days} {Text["Days"]}" : Text["Unknown"].Value)</p>
-    <p>@Text["ReportIdentity"] : @foreach (var identity in Report.Identities) { <code>@identity.Column → @identity.Namespace</code> @(" ") }</p>
-    <p>@Text["ReportRows"] : @Report.DataRows · @Text["ReportUsableRows"] : @Report.UsableRows · @Text["ReportRejectedRows"] : @Report.RejectedRows
-        · @Text["ReportConcealedRows"] : @Report.ConcealedRows · @Text["ReportPartiallyConcealedRows"] : @Report.PartiallyConcealedRows</p>
-    <p>@Text["RecognizedColumns"] : @foreach (var column in Report.RecognizedColumns) { <code>@column</code> @(" ") }</p>
+    <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ReportProfile"] : @ProfileName(Text, Report.ProfileId) <FluentText Font="TextFont.Monospace"><code>@Report.ProfileId @Report.ProfileVersion</code></FluentText></FluentText>
+    <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ReportSource"] : @Text["ReportSourceUpload"]</FluentText>
+    <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ReportRefreshDate"] : @Report.RefreshDate.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"))
+        · @Text["ReportPeriod"] : @(Report.PeriodDays is { } days ? $"{days} {Text["Days"]}" : Text["Unknown"].Value)</FluentText>
+    <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ReportIdentity"] : @foreach (var identity in Report.Identities) { <FluentText Font="TextFont.Monospace"><code>@identity.Column → @identity.Namespace</code></FluentText> @(" ") }</FluentText>
+    <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ReportRows"] : @Report.DataRows · @Text["ReportUsableRows"] : @Report.UsableRows · @Text["ReportRejectedRows"] : @Report.RejectedRows
+        · @Text["ReportConcealedRows"] : @Report.ConcealedRows · @Text["ReportPartiallyConcealedRows"] : @Report.PartiallyConcealedRows</FluentText>
+    <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["RecognizedColumns"] : @foreach (var column in Report.RecognizedColumns) { <FluentText Font="TextFont.Monospace"><code>@column</code></FluentText> @(" ") }</FluentText>
     @if (Report.UnrecognizedColumns.Count > 0)
-    { <p>@Text["UnrecognizedColumns"] : @foreach (var column in Report.UnrecognizedColumns) { <code>@column</code> @(" ") }</p> }
+    { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["UnrecognizedColumns"] : @foreach (var column in Report.UnrecognizedColumns) { <FluentText Font="TextFont.Monospace"><code>@column</code></FluentText> @(" ") }</FluentText> }
     @if (Report.MissingOptionalColumns.Count > 0)
-    { <p>@Text["MissingOptionalColumns"] : @foreach (var column in Report.MissingOptionalColumns) { <code>@column</code> @(" ") }</p> }
-    @if (Report.UpnDomains.Count > 0) { <p>@Text["ReportDomains"] : @string.Join(", ", Report.UpnDomains)</p> }
-    @if (Report.SiteRoots.Count > 0) { <p>@Text["ReportSiteRoots"] : @string.Join(", ", Report.SiteRoots)</p> }
+    { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["MissingOptionalColumns"] : @foreach (var column in Report.MissingOptionalColumns) { <FluentText Font="TextFont.Monospace"><code>@column</code></FluentText> @(" ") }</FluentText> }
+    @if (Report.UpnDomains.Count > 0) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ReportDomains"] : @string.Join(", ", Report.UpnDomains)</FluentText> }
+    @if (Report.SiteRoots.Count > 0) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ReportSiteRoots"] : @string.Join(", ", Report.SiteRoots)</FluentText> }
     @if (Report.Issues.Count > 0)
     {
         <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold" Block="true">@Text["RejectedRowDetails"]</FluentText>
         <ul>@foreach (var issue in Report.Issues) { <li>@RowIssue(Text, issue.Line, issue.Column, issue.Code)</li> }</ul>
-        @if (Report.IssuesTruncated) { <p>@Text["IssuesTruncated"]</p> }
+        @if (Report.IssuesTruncated) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["IssuesTruncated"]</FluentText> }
     }
     <FluentAccordion><FluentAccordionItem Header="@Text["DeclaredCoverage"]">
         <ul>@foreach (var limit in Report.CoverageLimits) { <li>@Text[$"ReportLimit_{limit}"]</li> }</ul>

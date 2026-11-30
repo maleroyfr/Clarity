@@ -12,8 +12,10 @@
 @inject ReportProfiles Reports
 @inject DiscoveryAvailability Availability
 @inject WorkspaceAuthorization Authorization
+@inject NavigationManager Navigation
 
 <section aria-label="@Text["Discovery"]">
+<FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch" VerticalGap="var(--spacingVerticalL)">
     @if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
     @if (Error is not null && ErrorDetails.Count > 0)
     {
@@ -21,19 +23,19 @@
             @foreach (var detail in ErrorDetails) { <li>@Detail(detail)</li> }
         </ul>
     }
-    @if (_message is not null) { <FluentMessageBar Intent="MessageBarIntent.Success" AllowDismiss="false">@_message</FluentMessageBar> }
-    <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Bottom" HorizontalGap="var(--spacingHorizontalM)">
-        <FluentSelect TOption="ProjectEnvironment" TValue="Guid" Items="_environments"
+
+    <FormRow>
+        <FluentSelect TOption="ProjectEnvironment" TValue="Guid" Items="_environments" Width="min(28rem, 100%)" Margin="@Margin.All0"
                       OptionText="@(x => $"{Text[x.Kind.ToString()]} · {x.ExternalId}")" OptionValue="@(x => x.Id)"
                       Value="_environmentId" ValueChanged="SelectAsync" Label="@Text["CollectionEnvironment"]" Disabled="Busy" />
-        <FluentButton OnClick="ReloadAsync" Disabled="Busy">@Text["Reload"]</FluentButton>
         @if (_producerChoices.Count > 1)
         {
-            <FluentSelect TOption="string" TValue="string" Items="_producerChoices"
-                          OptionText="@(id => Text[$"Producer_{id}"])" Value="_producer" ValueChanged="SelectProducerAsync"
+            <FluentSelect TOption="string" TValue="string" Items="_producerChoices" Width="min(24rem, 100%)" Margin="@Margin.All0"
+                          OptionText="@(id => Text[$"Producer_{id}"])" Value="@_producer" ValueChanged="SelectProducerAsync"
                           Label="@Text["Producer"]" Disabled="Busy" />
         }
-    </FluentStack>
+        <FluentButton OnClick="ReloadAsync" Disabled="Busy">@Text["Reload"]</FluentButton>
+    </FormRow>
     @if (SelectedEnvironment is null)
     {
         <EmptyState Title="@Text["NoCollectionEnvironment"]" Description="@Text["NoSourceHint"]">
@@ -42,13 +44,9 @@
     }
     else
     {
-        <nav aria-label="@Text["Discovery"]"><FluentStack Wrap="true" HorizontalGap="var(--spacingHorizontalL)">
-            @foreach (var tab in new[] { "Connections", "Collections", "Coverage" })
-            {
-                <FluentButton Appearance="@(_view == tab ? ButtonAppearance.Outline : ButtonAppearance.Subtle)" aria-pressed="@(_view == tab ? "true" : "false")" OnClick="@(() => _view = tab)">@Text[tab]</FluentButton>
-            }
-        </FluentStack></nav>
-        <section @key="(_environmentId, _revision)">
+        <FluentTabs @key="(_environmentId, _revision)" Overflow="true" ActiveTabId="@_view" ActiveTabIdChanged="ChangeView"
+                    Appearance="TabsAppearance.Subtle" Size="TabsSize.Small" aria-label="@Text["Discovery"]">
+        <FluentTab Id="Connections" Header="@Text["Connections"]">
         @if (_view == "Connections")
         {
             <FluentText As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold" Block="true">@Text["Connections"]</FluentText>
@@ -57,27 +55,32 @@
                 <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">@Text["ConnectionConsentHint"]</FluentMessageBar>
                 @if (_connection is null)
                 {
-                    <FluentTextInput Label="@Text["Name"]" @bind-Value="_connectionName" Disabled="@(!_canManage || Busy)" />
-                    <FluentButton OnClick="ConnectAsync" Disabled="@(!_canManage || Busy)">@Text["DeclareConnection"]</FluentButton>
+                    <FormLayout>
+                        <FluentTextInput Label="@Text["Name"]" @bind-Value="_connectionName" Disabled="@(!_canManage || Busy)"
+                                         Width="100%" Margin="@Margin.All0" Name="connection-name" AutoComplete="off" />
+                        <FormRow>
+                            <FluentButton OnClick="ConnectAsync" Disabled="@(!_canManage || Busy)">@Text["DeclareConnection"]</FluentButton>
+                        </FormRow>
+                    </FormLayout>
                 }
                 else
                 {
                     <FluentCard>
-                        <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@_connection.Name</FluentText><p>@_connection.TenantId</p>
-                        <p>@Text["LastAccessTest"] : @Date(_connection.TestedAtUtc)</p>
+                        <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@_connection.Name</FluentText><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@_connection.TenantId</FluentText>
+                        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["LastAccessTest"] : @Date(_connection.TestedAtUtc)</FluentText>
                         <FluentButton OnClick="TestAsync" Disabled="@(!_canCollect || !Availability.Graph || Busy)">@Text["TestSections"]</FluentButton>
                     </FluentCard>
                     @foreach (var check in _connection.Checks)
                     {
                         <FluentCard>
                             <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@SectionName(check.CapabilityId) · @Text[check.Available ? "AccessAvailable" : "AccessUnavailable"]</FluentText>
-                            <p>@Text["Permissions"] : @string.Join(", ", check.Permissions)</p>
-                            @if (check.Code != "Available") { <p>@Issue(check.Code) <code>@check.Code</code></p> }
+                            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["Permissions"] : @string.Join(", ", check.Permissions)</FluentText>
+                            @if (check.Code != "Available") { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Issue(check.Code) <FluentText Font="TextFont.Monospace"><code>@check.Code</code></FluentText></FluentText> }
                         </FluentCard>
                     }
                 }
                 @if (!Availability.Graph) { <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">@Text["GraphConfigurationRequired"]</FluentMessageBar> }
-                <p>@Text[_producer switch
+                <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text[_producer switch
                 {
                     IntuneCollector.ProducerId => "IntunePrerequisiteHint",
                     ApplicationsSsoCollector.ProducerId => "SsoPrerequisiteHint",
@@ -85,24 +88,27 @@
                     OneDriveCollector.ProducerId => "OneDrivePrerequisiteHint",
                     TeamsCollector.ProducerId => "TeamsPrerequisiteHint",
                     _ => "GraphAlternativeHint"
-                }]</p>
+                }]</FluentText>
             }
             else
             {
-                <p>@ScriptText("LocalScriptConnectionHint", _producer)</p>
+                <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@ScriptText("LocalScriptConnectionHint", _producer)</FluentText>
             }
         }
-        else if (_view == "Collections")
+        </FluentTab>
+        <FluentTab Id="Collections" Header="@Text["Collections"]">
+        @if (_view == "Collections")
         {
             <FluentText As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold" Block="true">@Text["Collections"]</FluentText>
             @if (_availableSections.Length > 0)
             {
-                <FluentCard Class="discovery-form">
-                    <FluentSelect TOption="string" TValue="string" Items="_availableSections" Multiple="true"
+                <FluentCard>
+                  <FormLayout>
+                    <FluentSelect TOption="string" TValue="string" Items="_availableSections" Multiple="true" Width="100%" Margin="@Margin.All0"
                         @bind-SelectedItems="_sections" OptionText="SectionName" Label="@Text["SelectSections"]" Disabled="@(!_canCollect || Busy)" />
                     @if (SelectedEnvironment.Kind == EnvironmentKind.M365Tenant && !ScriptProducerSelected)
                     {
-                        <p>@Text["Scope"] : @SelectedEnvironment.ExternalId</p>
+                        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["Scope"] : @SelectedEnvironment.ExternalId</FluentText>
                         <FluentButton Appearance="ButtonAppearance.Primary" OnClick="LaunchAsync"
                             Disabled="@(!_canCollect || !Availability.Graph || _connection is null || Busy)">@Text["LaunchCollection"]</FluentButton>
                         @if (_connection is null || !Availability.Graph) { <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">@Text["PrepareGraphHint"]</FluentMessageBar> }
@@ -111,23 +117,25 @@
                     {
                         @if (BoundToEnvironment)
                         {
-                            <p>@Text["Scope"] : @SelectedEnvironment.ExternalId</p>
+                            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["Scope"] : @SelectedEnvironment.ExternalId</FluentText>
                         }
                         else
                         {
-                            <FluentSelect TOption="string" TValue="string" Items="ScopeKinds"
+                            <FluentSelect TOption="string" TValue="string" Items="ScopeKinds" Width="100%" Margin="@Margin.All0"
                                 @bind-Value="_scopeKind" OptionText="@(kind => Text[$"ScopeKind_{kind}"])" Label="@Text["ScopeKind"]" Disabled="@(!_canCollect || Busy)" />
-                            <FluentTextInput Label="@ScriptText("ScopeValue", _producer)" @bind-Value="_scopeValue" Disabled="@(!_canCollect || Busy)" />
-                            @if (_scopeKind == "ou") { <FluentTextInput Label="@Text["AdDomain"]" @bind-Value="_domain" Disabled="@(!_canCollect || Busy)" /> }
+                            <FluentTextInput Label="@ScriptText("ScopeValue", _producer)" @bind-Value="_scopeValue" Disabled="@(!_canCollect || Busy)" Width="100%" Margin="@Margin.All0" Name="collection-scope" AutoComplete="off" />
+                            @if (_scopeKind == "ou") { <FluentTextInput Label="@Text["AdDomain"]" @bind-Value="_domain" Disabled="@(!_canCollect || Busy)" Width="100%" Margin="@Margin.All0" Name="ad-domain" AutoComplete="off" /> }
                         }
                         <FluentButton Appearance="ButtonAppearance.Primary" OnClick="RequestAsync" Disabled="@(!_canCollect || Busy)">@ScriptText("CreateScriptRequest", _producer)</FluentButton>
                     }
+                  </FormLayout>
                 </FluentCard>
             }
             else { <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">@Text["ProducerUnavailable"]</FluentMessageBar> }
             <FluentCard>
+              <FormLayout>
                 <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["UploadResult"]</FluentText>
-                <p>@Text["UploadResultHint"]</p>
+                <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["UploadResultHint"]</FluentText>
                 @if (Availability.Storage && _canCollect)
                 {
                     <FluentButton Id="choose-zip" Disabled="@Busy" IconStart="@(new Icons.Regular.Size20.ArrowUpload())">@Text["ResultFile"]</FluentButton>
@@ -135,69 +143,77 @@
                                      OnInputFileChange="UploadAsync" Accept=".zip" Disabled="@Busy" />
                 }
                 else if (!Availability.Storage) { <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">@Text["StorageRequired"]</FluentMessageBar> }
-                else { <p>@Text["ReadOnlyDiscovery"]</p> }
+                else { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ReadOnlyDiscovery"]</FluentText> }
+              </FormLayout>
             </FluentCard>
             @if (_profiles.Count > 0)
             {
                 <FluentCard>
+                  <FormLayout>
                     <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["ImportReportTitle"]</FluentText>
-                    <p>@Text["ImportReportHint"]</p>
-                    <FluentSelect TOption="ReportProfile" TValue="string" Items="_profiles" OptionText="ProfileLabel" OptionValue="ProfileKey"
-                        @bind-Value="_profileKey" Label="@Text["ReportProfile"]" Disabled="@(!_canCollect || Busy)" />
+                    <FluentSelect TOption="ReportProfile" TValue="string" Items="_profiles" OptionText="ProfileLabel" OptionValue="ProfileKey" Width="100%" Margin="@Margin.All0"
+                        @bind-Value="_profileKey" Label="@Text["ReportProfile"]" LabelInfo="@LabelInfo.WithText(Text["ImportReportHint"])" Disabled="@(!_canCollect || Busy)" />
                     @if (SelectedProfile is { } profile)
                     {
-                        <p>@Text[$"ReportProfileHint_{profile.Id}"]</p>
-                        <p>@Text["ReportFormat"] : @Text["ReportFormatValue"]</p>
-                        <p>@Text["RequiredColumns"] :
-                            @foreach (var column in profile.Columns.Where(x => x.Required)) { <code>@column.Header</code> @(" ") }</p>
-                        <p>@Text["ReportIdentity"] :
-                            @foreach (var identity in profile.Object.Identities) { <code>@identity.Column → @identity.Namespace</code> @(" ") }</p>
-                        <FluentAccordion><FluentAccordionItem Header="@Text["DeclaredCoverage"]">
-                            <ul>@foreach (var limit in profile.Coverage.Limits) { <li>@Text[$"ReportLimit_{limit.Code}"]</li> }</ul>
-                        </FluentAccordionItem></FluentAccordion>
+                        <FluentAccordion>
+                            <FluentAccordionItem Header="@Text["ReportFormat"]">
+                                <FluentText As="TextTag.Paragraph">@Text[$"ReportProfileHint_{profile.Id}"]</FluentText>
+                                <FluentText As="TextTag.Paragraph">@Text["ReportFormatValue"]</FluentText>
+                                <FluentText As="TextTag.Paragraph">@Text["RequiredColumns"] :
+                                    @foreach (var column in profile.Columns.Where(x => x.Required)) { <FluentText Font="TextFont.Monospace"><code>@column.Header</code></FluentText> @(" ") }</FluentText>
+                                <FluentText As="TextTag.Paragraph">@Text["ReportIdentity"] :
+                                    @foreach (var identity in profile.Object.Identities) { <FluentText Font="TextFont.Monospace"><code>@identity.Column → @identity.Namespace</code></FluentText> @(" ") }</FluentText>
+                            </FluentAccordionItem>
+                            <FluentAccordionItem Header="@Text["DeclaredCoverage"]">
+                                <ul>@foreach (var limit in profile.Coverage.Limits) { <li>@Text[$"ReportLimit_{limit.Code}"]</li> }</ul>
+                            </FluentAccordionItem>
+                        </FluentAccordion>
                     }
                     @if (Availability.Storage && _canCollect)
                     {
-                        <FluentTextInput Label="@Text["ReportTenantScope"]" @bind-Value="_reportScope" Disabled="Busy" />
-                        <FluentCheckbox Id="report-scope-attested" Label="@Text["ReportScopeAttestation"]" @bind-Value="_reportAttested" Disabled="@Busy" />
+                        <FluentTextInput Label="@Text["ReportTenantScope"]" @bind-Value="_reportScope" Disabled="Busy" Width="100%" Margin="@Margin.All0" Name="report-tenant-scope" AutoComplete="off" />
+                        <FluentCheckbox Id="report-scope-attested" Label="@Text["ReportScopeAttestation"]" @bind-Value="_reportAttested" Disabled="@Busy" Width="100%" Margin="@Margin.All0" />
                         <FluentButton Id="choose-report" Disabled="@(Busy || !_reportAttested || SelectedProfile is null)"
                                       IconStart="@(new Icons.Regular.Size20.ArrowUpload())">@Text["ReportFile"]</FluentButton>
                         <FluentInputFile Id="discovery-report" AnchorId="choose-report" DragDropZoneVisible="false"
                                          OnInputFileChange="UploadReportAsync" Accept=".csv" Disabled="@(Busy || !_reportAttested || SelectedProfile is null)" />
                     }
                     else if (!Availability.Storage) { <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">@Text["StorageRequired"]</FluentMessageBar> }
-                    else { <p>@Text["ReadOnlyDiscovery"]</p> }
+                    else { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ReadOnlyDiscovery"]</FluentText> }
+                  </FormLayout>
                 </FluentCard>
             }
             <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["RequestHistory"]</FluentText>
-            <ClarityGrid TGridItem="RequestView" Load="LoadRequestsAsync">
+            <ClarityGrid TGridItem="RequestView" Load="LoadRequestsAsync" GridTemplateColumns="12rem minmax(14rem,1fr) 12rem 14rem">
                 <Columns>
                     <PropertyColumn Property="@(x => x.CreatedAtUtc)" Title="@Text["Date"]" Sortable="true" />
                     <TemplateColumn Title="@Text["Scope"]" Context="request">@ScopeValue(request.ScopeJson)</TemplateColumn>
-                    <TemplateColumn Title="@Text["Status"]" Context="request">@Text[request.State.ToString()]</TemplateColumn>
+                    <TemplateColumn Title="@Text["Status"]" Context="request"><FluentStack VerticalAlignment="VerticalAlignment.Center"><StatusBadge Status="request.State" /></FluentStack></TemplateColumn>
                     <TemplateColumn Title="@Text["Actions"]" Context="request"><FluentButton OnClick="@(() => _request = request)">@Text["ScriptDownloads"]</FluentButton></TemplateColumn>
                 </Columns>
-                <EmptyContent><p>@Text["NoRequests"]</p></EmptyContent>
+                <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoRequests"]</FluentText></EmptyContent>
             </ClarityGrid>
             <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["RunHistory"]</FluentText>
-            <ClarityGrid TGridItem="RunView" Load="LoadRunsAsync">
+            <ClarityGrid TGridItem="RunView" Load="LoadRunsAsync" GridTemplateColumns="12rem minmax(14rem,1fr) 12rem 8rem">
                 <Columns>
                     <PropertyColumn Property="@(x => x.StartedAtUtc)" Title="@Text["Date"]" Sortable="true" />
                     <TemplateColumn Title="@Text["Producer"]" Context="run">@run.ProducerId @run.ProducerVersion</TemplateColumn>
-                    <TemplateColumn Title="@Text["Status"]" Context="run">@Text[run.ConfirmedAtUtc is null ? "FileToConfirm" : run.State.ToString()]</TemplateColumn>
-                    <TemplateColumn Title="@Text["Actions"]" Context="run"><FluentButton OnClick="@(() => PreviewAsync(run.Id))">@Text["Preview"]</FluentButton></TemplateColumn>
+                    <TemplateColumn Title="@Text["Status"]" Context="run">
+                        <FluentStack VerticalAlignment="VerticalAlignment.Center"><StatusBadge Status="@(run.State == CollectionRunState.Completed && run.ConfirmedAtUtc is null ? (Enum)CollectionRequestState.FileToConfirm : run.State)" /></FluentStack>
+                    </TemplateColumn>
+                    <TemplateColumn Title="@Text["Actions"]" Context="run"><OpenButton OnClick="@(() => PreviewAsync(run.Id))" Label="@($"{Text["Preview"]} : {run.ProducerId}, {run.StartedAtUtc:u}")" /></TemplateColumn>
                 </Columns>
-                <EmptyContent><p>@Text["NoRuns"]</p></EmptyContent>
+                <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoRuns"]</FluentText></EmptyContent>
             </ClarityGrid>
             <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["ProjectJobs"]</FluentText>
-            <ClarityGrid TGridItem="JobView" Load="LoadJobsAsync">
+            <ClarityGrid TGridItem="JobView" MultiLine="true" Load="LoadJobsAsync" GridTemplateColumns="12rem minmax(18rem,1fr) 12rem 10rem">
                 <Columns>
                     <PropertyColumn Property="@(x => x.CreatedAtUtc)" Title="@Text["Date"]" Sortable="true" />
                     <TemplateColumn Title="@Text["Status"]" Context="job">
-                        @Text[job.State.ToString()]
-                        @if (job.CancellationRequested) { <span> · @Text["CancellationRequested"]</span> }
-                        @if (job.ErrorCode is not null) { <p>@Issue(job.ErrorCode) <code>@job.ErrorCode</code></p> }
-                        <small>@Text["Correlation"] : @job.CorrelationId</small>
+                        <StatusBadge Status="job.State" />
+                        @if (job.CancellationRequested) { <FluentText As="TextTag.Span"> · @Text["CancellationRequested"]</FluentText> }
+                        @if (job.ErrorCode is not null) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Issue(job.ErrorCode) <FluentText Font="TextFont.Monospace"><code>@job.ErrorCode</code></FluentText></FluentText> }
+                        <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@Text["Correlation"] : @job.CorrelationId</FluentText>
                     </TemplateColumn>
                     <TemplateColumn Title="@Text["Progress"]" Context="job">@job.Progress @Text["PublishedSections"] · @Text["Attempt"] @job.Attempt</TemplateColumn>
                     <TemplateColumn Title="@Text["Actions"]" Context="job">
@@ -207,35 +223,44 @@
                         { <FluentButton OnClick="@(() => CancelAsync(job.Id))" Disabled="@(!_canCollect || Busy || job.CancellationRequested)">@Text["Cancel"]</FluentButton> }
                     </TemplateColumn>
                 </Columns>
-                <EmptyContent><p>@Text["NoJobs"]</p></EmptyContent>
+                <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoJobs"]</FluentText></EmptyContent>
             </ClarityGrid>
         }
-        else
+        </FluentTab>
+        <FluentTab Id="Coverage" Header="@Text["Coverage"]">
+        @if (_view == "Coverage")
         {
             <FluentText As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold" Block="true">@Text["Coverage"]</FluentText>
-            <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">@Text["CoverageLegend"]</FluentMessageBar>
+            <FluentLabelInfo InfoText="@Text["CoverageLegend"]">@Text["CoverageLegendLabel"]</FluentLabelInfo>
             @foreach (var capability in _uncollected)
-            { <p>@SectionName(capability) : @Text["NotCollected"]</p> }
-            <ClarityGrid TGridItem="CoverageView" Load="LoadCoverageAsync">
+            { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@SectionName(capability) : @Text["NotCollected"]</FluentText> }
+            <ClarityGrid TGridItem="CoverageView" Load="LoadCoverageAsync" GridTemplateColumns="minmax(12rem,1fr) 12rem 10rem 10rem 16rem 5rem">
                 <Columns>
                     <PropertyColumn Property="@(x => x.CapabilityId)" Title="@Text["Section"]" Sortable="true" />
                     <TemplateColumn Title="@Text["Scope"]" Context="row">@ScopeValue(row.ScopeJson)</TemplateColumn>
-                    <TemplateColumn Title="@Text["Coverage"]" Context="row">@Text[row.Coverage?.ToString() ?? "NotPublished"]</TemplateColumn>
+                    <TemplateColumn Title="@Text["Coverage"]" Context="row">
+                        @if (row.Coverage is { } coverage) { <FluentStack VerticalAlignment="VerticalAlignment.Center"><StatusBadge Status="coverage" /></FluentStack> }
+                        else { @Text["NotPublished"] }
+                    </TemplateColumn>
                     <TemplateColumn Title="@Text["ObjectsRelations"]" Context="row">@Count(row.ObjectCount, row.Coverage) / @Count(row.RelationshipCount, row.Coverage)</TemplateColumn>
                     <TemplateColumn Title="@Text["LastValidObservation"]" Context="row">
                         @if (row.LastValidRunId is { } validId) { <FluentButton OnClick="@(() => PreviewAsync(validId))">@Date(row.LastValidAtUtc)</FluentButton> }
                         else { @Text["Unknown"] }
                     </TemplateColumn>
                     <TemplateColumn Title="@Text["Actions"]" Context="row">
-                        <FluentButton OnClick="@(() => PreviewAsync(row.RunId))">@Text["SectionResults"]</FluentButton>
-                        @if (row.Coverage.HasValue) { <FluentButton OnClick="@(() => _proof = new(ProofKind.Section, row.SectionRunId))">@Text["Provenance"]</FluentButton> }
+                        <GridRowMenu Label="@Text["ClientActionsNamed", row.CapabilityId]">
+                            <FluentMenuItem OnClick="@(() => PreviewAsync(row.RunId))">@Text["SectionResults"]</FluentMenuItem>
+                            @if (row.Coverage.HasValue) { <FluentMenuItem OnClick="@(() => _proof = new(ProofKind.Section, row.SectionRunId))">@Text["Provenance"]</FluentMenuItem> }
+                        </GridRowMenu>
                     </TemplateColumn>
                 </Columns>
-                <EmptyContent><p>@Text["NoInventory"]</p></EmptyContent>
+                <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoInventory"]</FluentText></EmptyContent>
             </ClarityGrid>
         }
-        </section>
+        </FluentTab>
+        </FluentTabs>
     }
+</FluentStack>
 </section>
 @if (_proof is not null)
 {
@@ -244,39 +269,40 @@
 @if (_request is not null)
 {
     <DetailPanel Title="@Text["ScriptDownloads"]" Close="@(() => _request = null)">
-        <p>@_request.Id · @_request.ScriptVersion</p>
-        <p>@Text["Scope"] : @ScopeValue(_request.ScopeJson)</p>
-        <p><FluentLink Href="@RequestUrl(_request.Id, "bundle")" download ForceLoad="true">@ScriptText("DownloadScriptBundle", _request.ProducerId)</FluentLink></p>
-        <p><FluentLink Href="@RequestUrl(_request.Id, "parameters")" download ForceLoad="true">@Text["DownloadParameters"]</FluentLink></p>
-        <p>@ScriptText("ScriptCommandHint", _request.ProducerId)</p>
-        <pre><code>@ScriptBundle.Command(_request.ProducerId)</code></pre>
-        <p>@Text["SeparateMachineHint"]</p>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@_request.Id · @_request.ScriptVersion</FluentText>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["Scope"] : @ScopeValue(_request.ScopeJson)</FluentText>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0"><FluentLink Href="@RequestUrl(_request.Id, "bundle")" download ForceLoad="true">@ScriptText("DownloadScriptBundle", _request.ProducerId)</FluentLink></FluentText>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0"><FluentLink Href="@RequestUrl(_request.Id, "parameters")" download ForceLoad="true">@Text["DownloadParameters"]</FluentLink></FluentText>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@ScriptText("ScriptCommandHint", _request.ProducerId)</FluentText>
+        <FluentText As="TextTag.Pre" Font="TextFont.Monospace"><FluentText Font="TextFont.Monospace"><code>@ScriptBundle.Command(_request.ProducerId)</code></FluentText></FluentText>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["SeparateMachineHint"]</FluentText>
     </DetailPanel>
 }
 @if (_preview is not null)
 {
     <DetailPanel Title="@Text["Preview"]" Error="@Error" Close="@(() => _preview = null)">
-        <p>@_preview.Run.ProducerId @_preview.Run.ProducerVersion</p>
-        <p>@Text["Scope"] : @ScopeValue(_preview.Run.ScopeJson)</p>
-        <p>@Date(_preview.Run.StartedAtUtc) — @Date(_preview.Run.CompletedAtUtc)</p>
-        <p>@Text["RunIdentifier"] : @_preview.Run.ExternalRunId</p>
-        <p>SHA-256 : <code>@_preview.Run.ContentHash</code></p>
-        <p>@Text["NewObjects"] : @_preview.NewObjects · @Text["ExistingObjects"] : @_preview.ExistingObjects</p>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@_preview.Run.ProducerId @_preview.Run.ProducerVersion</FluentText>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["Scope"] : @ScopeValue(_preview.Run.ScopeJson)</FluentText>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Date(_preview.Run.StartedAtUtc) · @Date(_preview.Run.CompletedAtUtc)</FluentText>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["RunIdentifier"] : @_preview.Run.ExternalRunId</FluentText>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">SHA-256 : <FluentText Font="TextFont.Monospace"><code>@_preview.Run.ContentHash</code></FluentText></FluentText>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NewObjects"] : @_preview.NewObjects · @Text["ExistingObjects"] : @_preview.ExistingObjects</FluentText>
         @if (_preview.Report is { } report) { <ReportPreview Report="report" /> }
         @foreach (var result in _preview.Sections)
         {
             <FluentCard>
-                <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@SectionName(result.CapabilityId) · @Text[result.Status.ToString()]</FluentText>
-                <p>@Text["ObjectsRelations"] : @Count(result.ObjectCount, result.Status) / @Count(result.RelationshipCount, result.Status)</p>
-                <p>@Text["CoveredFields"] : @string.Join(", ", result.CoveredFields)</p>
-                <p>@Text["CoveredRelations"] : @string.Join(", ", result.CoveredRelations)</p>
-                @foreach (var issue in result.Warnings.Concat(result.Errors)) { <p>@Issue(issue.Code) <code>@issue.Code</code></p> }
+                <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@SectionName(result.CapabilityId)</FluentText>
+                <StatusBadge Status="result.Status" />
+                <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ObjectsRelations"] : @Count(result.ObjectCount, result.Status) / @Count(result.RelationshipCount, result.Status)</FluentText>
+                <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["CoveredFields"] : @string.Join(", ", result.CoveredFields)</FluentText>
+                <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["CoveredRelations"] : @string.Join(", ", result.CoveredRelations)</FluentText>
+                @foreach (var issue in result.Warnings.Concat(result.Errors)) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Issue(issue.Code) <FluentText Font="TextFont.Monospace"><code>@issue.Code</code></FluentText></FluentText> }
             </FluentCard>
         }
-        <p>@Text["PreviewSampleHint"]</p>
-        <FluentAccordion><FluentAccordionItem Header="@Text["ObjectSample"]"><pre>@JsonSerializer.Serialize(_preview.Objects, ContractJson.Options)</pre></FluentAccordionItem></FluentAccordion>
-        <FluentAccordion><FluentAccordionItem Header="@Text["RelationSample"]"><pre>@JsonSerializer.Serialize(_preview.Relationships, ContractJson.Options)</pre></FluentAccordionItem></FluentAccordion>
-        <p><FluentLink Href="@($"/api/projects/{ProjectId}/discovery/runs/{_preview.Run.Id}/download")" download ForceLoad="true">@Text["DownloadRawResult"]</FluentLink></p>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["PreviewSampleHint"]</FluentText>
+        <FluentAccordion><FluentAccordionItem Header="@Text["ObjectSample"]"><FluentText As="TextTag.Pre" Font="TextFont.Monospace">@JsonSerializer.Serialize(_preview.Objects, ContractJson.Options)</FluentText></FluentAccordionItem></FluentAccordion>
+        <FluentAccordion><FluentAccordionItem Header="@Text["RelationSample"]"><FluentText As="TextTag.Pre" Font="TextFont.Monospace">@JsonSerializer.Serialize(_preview.Relationships, ContractJson.Options)</FluentText></FluentAccordionItem></FluentAccordion>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0"><FluentLink Href="@($"/api/projects/{ProjectId}/discovery/runs/{_preview.Run.Id}/download")" download ForceLoad="true">@Text["DownloadRawResult"]</FluentLink></FluentText>
         @if (_preview.Run.ConfirmedAtUtc is null)
         {
             @if (_preview.Report is { } diagnostics && (diagnostics.UsableRows == 0 || _preview.Sections.Any(x => x.Status == CoverageStatus.Failed)))
@@ -295,6 +321,14 @@
 }
 
 @code {
+    private void ChangeView(string? view)
+    {
+        if (RendererInfo.IsInteractive && view is "Connections" or "Collections" or "Coverage" && view != _view)
+        {
+            _view = view;
+            Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("view", view));
+        }
+    }
     [Parameter] public Guid ProjectId { get; set; }
     [Parameter] public EnvironmentRole Side { get; set; }
     [Parameter] public string? InitialView { get; set; }
@@ -303,7 +337,7 @@
     private Guid _environmentId, _operationId = Guid.NewGuid();
     private readonly Dictionary<string, Guid> _reportOperations = new(StringComparer.Ordinal);
     private string _view = "Connections", _connectionName = "Microsoft Graph", _scopeKind = "domain", _scopeValue = "", _domain = "";
-    private string? _message;
+
     private bool _canCollect, _canManage;
     private int _revision;
     private string[] _availableSections = [];
@@ -358,12 +392,12 @@
         }
         _revision++;
     }
-    private Task SelectAsync(Guid id) => RunAsync(async () => { _environmentId = id; NewOperation(); _message = null; await LoadSelectedAsync(); });
+    private Task SelectAsync(Guid id) => RunAsync(async () => { _environmentId = id; NewOperation(); await LoadSelectedAsync(); });
     private void NewOperation() { _operationId = Guid.NewGuid(); _reportOperations.Clear(); }
     private Task ReloadAsync() => RunAsync(LoadAsync);
     private Task SelectProducerAsync(string id) => RunAsync(async () =>
     {
-        _producer = id; NewOperation(); _message = null; await LoadSelectedAsync();
+        _producer = id; NewOperation(); await LoadSelectedAsync();
     });
     private Task ConnectAsync() => RunAsync(async () => { await Graph.ConnectAsync(ProjectId, _environmentId, _connectionName, producerId: _producer); await LoadSelectedAsync(); });
     private Task TestAsync() => RunAsync(async () =>
@@ -387,7 +421,7 @@
             if (!_reportOperations.TryGetValue(report, out var operation)) { _reportOperations[report] = operation = Guid.NewGuid(); }
             await Graph.LaunchAsync(ProjectId, _environmentId, _connection!.Id, operation, scope, [report]);
         }
-        NewOperation(); _message = Text["CollectionQueued"]; _revision++;
+        NewOperation(); await NotifySuccessAsync(Text["CollectionQueued"]); _revision++;
     });
     private Task RequestAsync() => RunAsync(async () =>
     {
@@ -419,7 +453,7 @@
     private Task ConfirmAsync() => RunAsync(async () =>
     {
         await Imports.ConfirmAsync(ProjectId, _preview!.Run.Id);
-        _preview = null; _message = Text["CollectionQueued"]; _view = "Collections"; await LoadSelectedAsync();
+        _preview = null; await NotifySuccessAsync(Text["CollectionQueued"]); _view = "Collections"; await LoadSelectedAsync();
     });
     private Task CancelAsync(Guid id) => RunAsync(async () => { await Jobs.CancelAsync(ProjectId, id); _revision++; });
     private Task RetryAsync(Guid id) => RunAsync(async () => { await Jobs.RetryAsync(ProjectId, id); _revision++; });

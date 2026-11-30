@@ -13,21 +13,23 @@
             <FluentLink Href="@DiscoveryLink">@Text["ViewCollections"]</FluentLink>
         </EmptyState>
     }
-    <div class="summary-cards">
+    <FluentGrid Spacing="4">
         @foreach (var metric in data.Metrics)
         {
+            <FluentGridItem Xs="12" Sm="6" Md="4">
             <FluentCard><FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text[metric.Label]</FluentText>
                 @if (metric.Amount.HasValue)
                 {
                     <FluentLink Href="@InventoryLink(metric.Filter)">@metric.Amount.Value.ToString("N0")</FluentLink>
-                    @if (metric.KnownResources.HasValue) { <small>@Text["KnownSubscriptions"] : @metric.KnownResources / @metric.ObservedResources</small> }
+                    @if (metric.KnownResources.HasValue) { <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@Text["KnownSubscriptions"] : @metric.KnownResources / @metric.ObservedResources</FluentText> }
                 }
-                else { <p>@Text["Unknown"] · <FluentLink Href="@DiscoveryLink">@Text["Coverage"]</FluentLink></p> }
+                else { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["Unknown"] · <FluentLink Href="@DiscoveryLink">@Text["Coverage"]</FluentLink></FluentText> }
             </FluentCard>
+            </FluentGridItem>
         }
-        <FluentCard><FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["MappingReview"]</FluentText><FluentLink Href="@($"/projects/{ProjectId}/inventory?view=Mappings&side={Side}&state=Queue")">@data.ReviewCount</FluentLink></FluentCard>
-        <FluentCard><FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["PendingLinks"]</FluentText><FluentLink Href="@($"/projects/{ProjectId}/inventory?view=PendingLinks&side={Side}")">@data.PendingLinks</FluentLink></FluentCard>
-    </div>
+        <FluentGridItem Xs="12" Sm="6" Md="4"><FluentCard><FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["MappingReview"]</FluentText><FluentLink Href="@($"/projects/{ProjectId}/inventory?view=Mappings&side={Side}&state=Queue")"><FluentCounterBadge Count="@data.ReviewCount" ShowZero="true" Color="BadgeColor.Warning" aria-label="@($"{Text["MappingReview"]}: {data.ReviewCount}")" /></FluentLink></FluentCard></FluentGridItem>
+        <FluentGridItem Xs="12" Sm="6" Md="4"><FluentCard><FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["PendingLinks"]</FluentText><FluentLink Href="@($"/projects/{ProjectId}/inventory?view=PendingLinks&side={Side}")"><FluentCounterBadge Count="@data.PendingLinks" ShowZero="true" Color="BadgeColor.Warning" aria-label="@($"{Text["PendingLinks"]}: {data.PendingLinks}")" /></FluentLink></FluentCard></FluentGridItem>
+    </FluentGrid>
     @if (data.Units.Count > 0)
     {
         <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["InventoryDatesCoverage"]</FluentText>
@@ -35,9 +37,9 @@
         {
             var scope = System.Text.Json.JsonSerializer.Deserialize<CollectionScope>(unit.ScopeJson, ContractJson.Options)!;
             <FluentCard><strong>@unit.Environment · @Text[$"Section_{unit.Capability}"]</strong>
-                <p>@Text[$"ScopeKind_{scope.Kind}"] : @scope.Value · @Text[unit.Status.ToString()]</p>
+                <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text[$"ScopeKind_{scope.Kind}"] : @scope.Value · <StatusBadge Status="unit.Status" /></FluentText>
                 <FluentLink Href="@InventoryLink(new(Side, unit.EnvironmentId, Run: unit.RunId, Section: unit.SectionId))">@unit.Date.ToString("u") · @Text["SectionObjects"]</FluentLink>
-                <FluentButton OnClick="@(() => _proof = new(ProofKind.Section, unit.SectionId))">@Text["Provenance"]</FluentButton>
+                <OpenButton OnClick="@(() => _proof = new(ProofKind.Section, unit.SectionId))" Label="@($"{Text["Provenance"]} : {unit.Environment}, {Text[$"Section_{unit.Capability}"]}")" />
             </FluentCard>
         }
         <FluentLink Href="@DiscoveryLink">@Text["Coverage"]</FluentLink>

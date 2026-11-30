@@ -1,10 +1,14 @@
-<header class="page-heading">
-    <div class="page-identity">
-        <FluentText As="TextTag.H1" Size="TextSize.Size800" Weight="TextWeight.Semibold" Block="true">@Title</FluentText>
-        @if (Metadata is not null) { <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalS)" Margin="@Margin.Top2">@Metadata</FluentStack> }
-        @if (!string.IsNullOrEmpty(Description)) { <p>@Description</p> }
-    </div>
-    @Actions
+<header>
+    <FluentStack Wrap="true" HorizontalAlignment="HorizontalAlignment.SpaceBetween" VerticalAlignment="VerticalAlignment.Center"
+                 HorizontalGap="var(--spacingHorizontalXL)" VerticalGap="var(--spacingVerticalM)" Padding="@Padding.Bottom4">
+        <FluentStack Orientation="Orientation.Vertical" Width="min(100%, 48rem)" VerticalGap="var(--spacingVerticalS)">
+            <FluentText As="TextTag.H1" Size="TextSize.Size800" Weight="TextWeight.Semibold" Margin="@Margin.All0">@Title</FluentText>
+            @if (Metadata is not null) { <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalS)">@Metadata</FluentStack> }
+            @if (!string.IsNullOrEmpty(Description)) { <FluentLabelInfo InfoText="@Description">@Text["Description"]</FluentLabelInfo> }
+        </FluentStack>
+        @if (Actions is not null) { <FluentStack Width="auto" Wrap="true" VerticalAlignment="VerticalAlignment.Center">@Actions</FluentStack> }
+    </FluentStack>
+    <FluentDivider />
 </header>
 
 @code {

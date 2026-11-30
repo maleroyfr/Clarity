@@ -5,28 +5,28 @@
 <DetailPanel Title="@Text["Provenance"]" Error="@Error" Close="Close">
     @if (_detail?.Relation is { } relation)
     {
-        <p>@Text["ResolutionRule"] : @relation · @Text[$"Endpoint{_detail.From}"] → @Text[$"Endpoint{_detail.To}"]</p>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ResolutionRule"] : @relation · @Text[$"Endpoint{_detail.From}"] → @Text[$"Endpoint{_detail.To}"]</FluentText>
     }
     @foreach (var decision in _detail?.Decisions ?? [])
     {
         <FluentCard><FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text[decision.State.ToString()] · @Text[decision.Rule.ToString()]</FluentText>
-            <p>@decision.Date.ToString("g") · @(decision.Author?.ObjectId.ToString() ?? Text["Automatic"].Value)</p>
-            <p>@(decision.Author.HasValue ? decision.Reason : Text[decision.Reason].Value)</p>
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@decision.Date.ToString("g") · @(decision.Author?.ObjectId.ToString() ?? Text["Automatic"].Value)</FluentText>
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@(decision.Author.HasValue ? decision.Reason : Text[decision.Reason].Value)</FluentText>
         </FluentCard>
     }
     @foreach (var source in _detail?.Sources ?? [])
     {
         <FluentCard>
             <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@source.Source · @Text[source.Result.ToString()]</FluentText>
-            <p>@Text["CollectionChannel"] : @Text[source.Channel] · @source.Producer @source.Version</p>
-            <p>@Text[source.Side.ToString()] : @source.Environment · @source.Observed.ToString("u")</p>
-            <p>@Text["Section"] : @source.Capability · @Text["Scope"] : @source.Scope.Kind · @source.Scope.Value</p>
-            <p>@Text["CoveredFields"] : @string.Join(", ", source.Fields)</p>
-            <p>@Text["CoveredRelations"] : @string.Join(", ", source.Relations)</p>
-            @foreach (var module in source.Modules) { <p>@module.Key @module.Value</p> }
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["CollectionChannel"] : @Text[source.Channel] · @source.Producer @source.Version</FluentText>
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text[source.Side.ToString()] : @source.Environment · @source.Observed.ToString("u")</FluentText>
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["Section"] : @source.Capability · @Text["Scope"] : @source.Scope.Kind · @source.Scope.Value</FluentText>
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["CoveredFields"] : @string.Join(", ", source.Fields)</FluentText>
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["CoveredRelations"] : @string.Join(", ", source.Relations)</FluentText>
+            @foreach (var module in source.Modules) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@module.Key @module.Value</FluentText> }
             @if (source.FileName is not null)
             {
-                <p>@Text["ResultFile"] : @source.FileName · @source.Uploaded?.ToString("u") · @Text["Uploader"] : @source.Uploader?.ObjectId</p>
+                <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ResultFile"] : @source.FileName · @source.Uploaded?.ToString("u") · @Text["Uploader"] : @source.Uploader?.ObjectId</FluentText>
             }
         </FluentCard>
     }

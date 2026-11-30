@@ -1,0 +1,36 @@
+@implements IDisposable
+@inject NavigationManager Navigation
+
+<FluentTabs Overflow="true" ActiveTabId="@TabId(Active)" ActiveTabIdChanged="Navigate"
+            Appearance="TabsAppearance.Subtle" Size="TabsSize.Small" aria-label="@Label">
+    @foreach (var item in Items)
+    {
+        <FluentTab Id="@TabId(item.Id)" Header="@item.Label">
+            @if (item.Id == Active)
+            {
+                <FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch"
+                             VerticalGap="var(--spacingVerticalL)" Padding="@Padding.Vertical4">
+                    @ChildContent
+                </FluentStack>
+            }
+        </FluentTab>
+    }
+</FluentTabs>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Tab> Items { get; set; } = [];
+    [Parameter, EditorRequired] public string Active { get; set; } = "";
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    private readonly string _prefix = $"section-{Guid.NewGuid():N}-";
+    private bool _disposed;
+    private string TabId(string id) => _prefix + id;
+    private void Navigate(string? id)
+    {
+        if (!RendererInfo.IsInteractive || _disposed || id == TabId(Active)) { return; }
+        var target = Items.FirstOrDefault(item => TabId(item.Id) == id);
+        if (target is not null) { Navigation.NavigateTo(target.Href); }
+    }
+    public void Dispose() => _disposed = true;
+    public sealed record Tab(string Id, string Label, string Href);
+}

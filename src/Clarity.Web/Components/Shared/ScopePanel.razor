@@ -6,19 +6,14 @@
 @inject NavigationManager Navigation
 
 <section aria-label="@Text["Scope"]">
+<FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch" VerticalGap="var(--spacingVerticalL)">
     <FluentText As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold" Block="true">@Text["Scope"] · @Text[Side.ToString()]</FluentText>
-    <nav aria-label="@Text["Scope"]"><FluentStack Wrap="true" HorizontalGap="var(--spacingHorizontalL)">
-        <SectionLink Href="@Link(null)" Active="@(View is not ("import" or "decisions" or "dependencies" or "review"))">@Text["Populations"]</SectionLink>
-        <SectionLink Href="@Link("import")" Active="@(View == "import")">@Text["ImportAssistant"]</SectionLink>
-        <SectionLink Href="@Link("decisions")" Active="@(View == "decisions")">@Text["ScopeDecisions"]</SectionLink>
-        <SectionLink Href="@Link("dependencies")" Active="@(View == "dependencies")">@Text["Dependencies"]</SectionLink>
-        <SectionLink Href="@Link("review")" Active="@(View == "review")">@Text["DecisionRegister"]</SectionLink>
-    </FluentStack></nav>
+    <SectionTabs Label="@Text["Scope"]" Active="@(View is "import" or "decisions" or "dependencies" or "review" ? View : "populations")" Items="@Tabs">
     @if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
-    @if (_message is not null) { <FluentMessageBar Intent="MessageBarIntent.Success" AllowDismiss="false">@_message</FluentMessageBar> }
+
     @if (_summary is { } summary)
     {
-        <p>@Text["Populations"] : @summary.Populations</p>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["Populations"] : @summary.Populations</FluentText>
         <ul aria-label="@Text["ScopeSummary"]">
             @foreach (var count in summary.Counts)
             { <li>@Text[$"ScopeDecision_{count.Value}"] · @(count.Wave ?? Text["NoWave"].Value) : @count.Count</li> }
@@ -27,15 +22,17 @@
     }
     @if (View == "decisions")
     {
-        <FluentSelect TOption="string" TValue="string" Label="@Text["ScopeDecisionFilter"]" Value="@_filter" ValueChanged="ChangeFilter">
+      <FormRow>
+        <FluentSelect Width="min(20rem, 100%)" Margin="@Margin.All0" TOption="string" TValue="string" Label="@Text["ScopeDecisionFilter"]" Value="@_filter" ValueChanged="ChangeFilter">
             <FluentOption TValue="string" Value="@("All")">@Text["All"]</FluentOption>
             @foreach (var value in Enum.GetValues<ScopeValue>()) { <FluentOption TValue="string" Value="@(value.ToString())">@Text[$"ScopeDecision_{value}"]</FluentOption> }
         </FluentSelect>
-        <FluentTextInput TextInputType="TextInputType.Search" Label="@Text["Search"]" @bind-Value="_search" />
-        <ClarityGrid @key="(ProjectId, Side, _filter, _search, _revision)" TGridItem="ScopeObjectRow" Search="@_search"
+        <FluentTextInput Width="min(20rem, 100%)" Margin="@Margin.All0" Name="scope-search" AutoComplete="off" TextInputType="TextInputType.Search" Label="@Text["Search"]" @bind-Value="_search" />
+      </FormRow>
+        <ClarityGrid @key="(ProjectId, Side, _filter, _search, _revision)" TGridItem="ScopeObjectRow" Search="@_search" MultiLine="true"
                      Load="@((p, ct) => Scope.DecisionsAsync(ProjectId, Side, _filter, p, ct))">
             <Columns>@ObjectColumns</Columns>
-            <EmptyContent><p>@Text["NoScopeDecisions"]</p></EmptyContent>
+            <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoScopeDecisions"]</FluentText></EmptyContent>
         </ClarityGrid>
     }
     else if (View == "dependencies")
@@ -51,154 +48,166 @@
         @if (View == "import")
         {
             <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["ImportAssistant"]</FluentText>
-            <p>@Text["ImportAssistantHint"]</p>
             @if (_canQualify && _environments.Count != 0)
             {
-                <FluentSelect TOption="ProjectEnvironment" TValue="Guid" Label="@Text["Environments"]" Items="_environments"
+              <FormLayout>
+                <FluentSelect Width="100%" Margin="@Margin.All0" TOption="ProjectEnvironment" TValue="Guid" Label="@Text["Environments"]" Items="_environments"
                               OptionText="@(e => e.ExternalId)" OptionValue="@(e => e.Id)" @bind-Value="_environment" />
-                <FluentTextInput Label="@Text["Name"]" @bind-Value="_name" />
-                <FluentSelect TOption="ImportIdentifier" TValue="ImportIdentifier" Label="@Text["ImportIdentifierLabel"]" Items="@(Enum.GetValues<ImportIdentifier>())"
-                              OptionText="@(value => Text[$"ImportIdentifier_{value}"])" @bind-Value="_identifier" />
+                <FluentTextInput Width="100%" Margin="@Margin.All0" Name="import-name" AutoComplete="off" Label="@Text["Name"]" @bind-Value="_name" />
+                <FluentSelect Width="100%" Margin="@Margin.All0" TOption="ImportIdentifier" TValue="ImportIdentifier" Label="@Text["ImportIdentifierLabel"]" Items="@(Enum.GetValues<ImportIdentifier>())"
+                              OptionText="@(value => Text[$"ImportIdentifier_{value}"])" @bind-Value="_identifier" LabelInfo="@LabelInfo.WithText(Text["ImportAssistantHint"])" />
                 @TypeSelect
-                <FluentTextArea Label="@Text["ImportValues"]" Height="10em" @bind-Value="_values" aria-describedby="import-hint" />
-                <p id="import-hint">@Text["ImportValuesHint"]</p>
+                <FluentTextArea Width="100%" Margin="@Margin.All0" Name="import-values" Label="@Text["ImportValues"]" Height="10em" @bind-Value="_values" aria-describedby="import-hint" />
+                <FluentText As="TextTag.Paragraph" Margin="@Margin.All0" id="import-hint">@Text["ImportValuesHint"]</FluentText>
                 <FluentButton OnClick="ImportAsync" Disabled="@(Busy || string.IsNullOrWhiteSpace(_name) || string.IsNullOrWhiteSpace(_values))">@Text["ResolveList"]</FluentButton>
+              </FormLayout>
             }
-            else if (!_canQualify) { <p>@Text["ScopeReadOnly"]</p> }
-            else { <p>@Text["NoSource"]</p> }
+            else if (!_canQualify) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ScopeReadOnly"]</FluentText> }
+            else { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoSource"]</FluentText> }
         }
         else if (_canQualify && _environments.Count != 0)
         {
             <FluentAccordion><FluentAccordionItem Header="@Text["CreatePopulation"]">
-                <FluentSelect TOption="ProjectEnvironment" TValue="Guid" Label="@Text["Environments"]" Items="_environments"
+              <FormLayout>
+                <FluentSelect Width="100%" Margin="@Margin.All0" TOption="ProjectEnvironment" TValue="Guid" Label="@Text["Environments"]" Items="_environments"
                               OptionText="@(e => e.ExternalId)" OptionValue="@(e => e.Id)" @bind-Value="_environment" />
-                <FluentTextInput Label="@Text["Name"]" @bind-Value="_name" />
-                <FluentSelect TOption="PopulationKind" TValue="PopulationKind" Label="@Text["Kind"]" Items="@(Enum.GetValues<PopulationKind>().Where(x => x != PopulationKind.ImportedList))"
+                <FluentTextInput Width="100%" Margin="@Margin.All0" Name="population-name" AutoComplete="off" Label="@Text["Name"]" @bind-Value="_name" />
+                <FluentSelect Width="100%" Margin="@Margin.All0" TOption="PopulationKind" TValue="PopulationKind" Label="@Text["Kind"]" Items="@(Enum.GetValues<PopulationKind>().Where(x => x != PopulationKind.ImportedList))"
                               OptionText="@(kind => Text[$"PopulationKind_{kind}"])" @bind-Value="_kind" />
                 @if (_kind == PopulationKind.Group)
                 {
-                    <FluentTextInput Label="@Text["GroupSearch"]" @bind-Value="_groupSearch" />
+                    <FluentTextInput Width="100%" Margin="@Margin.All0" Name="group-search" AutoComplete="off" Label="@Text["GroupSearch"]" @bind-Value="_groupSearch" />
                     <FluentButton OnClick="SearchGroupsAsync" Disabled="@Busy">@Text["SearchAction"]</FluentButton>
                     @if (_groups.Count != 0)
                     {
-                        <FluentSelect TOption="string" TValue="string" Label="@Text["PopulationGroup"]" @bind-Value="_root">
-                            <FluentOption TValue="string" Value="@string.Empty">—</FluentOption>
+                        <FluentSelect Width="100%" Margin="@Margin.All0" TOption="string" TValue="string" Label="@Text["PopulationGroup"]" @bind-Value="_root">
+                            <FluentOption TValue="string" Value="@string.Empty">@Text["Unknown"]</FluentOption>
                             @foreach (var g in _groups) { <FluentOption TValue="string" Value="@(g.ObjectId.ToString())">@g.Label</FluentOption> }
                         </FluentSelect>
                     }
                 }
-                else { <FluentTextInput Label="@Text[$"PopulationCriterion_{_kind}"]" @bind-Value="_criterion" /> }
+                else { <FluentTextInput Width="100%" Margin="@Margin.All0" Name="population-criterion" AutoComplete="off" Label="@Text[$"PopulationCriterion_{_kind}"]" @bind-Value="_criterion" /> }
                 @TypeSelect
-                <FluentSelect TOption="string" TValue="string" Label="@Text["Status"]" @bind-Value="_status">
+                <FluentSelect Width="100%" Margin="@Margin.All0" TOption="string" TValue="string" Label="@Text["Status"]" @bind-Value="_status">
                     <FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
                     @foreach (var status in Statuses) { <FluentOption TValue="string" Value="@status">@Text[status]</FluentOption> }
                 </FluentSelect>
                 <FluentButton OnClick="CreateAsync" Disabled="@(Busy || string.IsNullOrWhiteSpace(_name))">@Text["CreatePopulation"]</FluentButton>
+              </FormLayout>
             </FluentAccordionItem></FluentAccordion>
         }
-        <ClarityGrid @key="(ProjectId, Side, _revision)" TGridItem="PopulationRow" Load="@((p, ct) => Scope.PopulationsAsync(ProjectId, Side, p, ct))">
+        <ClarityGrid @key="(ProjectId, Side, _revision)" TGridItem="PopulationRow" MultiLine="true" Load="@((p, ct) => Scope.PopulationsAsync(ProjectId, Side, p, ct))">
             <Columns>
-                <TemplateColumn Title="@Text["Name"]" Context="r"><FluentButton OnClick="@(() => Open(r))">@r.Name</FluentButton><small>@r.Environment</small></TemplateColumn>
-                <TemplateColumn Title="@Text["Kind"]" Context="r">@Text[$"PopulationKind_{r.Kind}"]<small>@Criterion(r)</small></TemplateColumn>
-                <TemplateColumn Title="@Text["PopulationMembers"]" Context="r">@r.MemberCount
-                    @if (r.Unresolved != 0) { <small>@Text["UnresolvedEntries"] : @r.Unresolved</small> }</TemplateColumn>
-                <TemplateColumn Title="@Text["EvaluatedAt"]" Context="r">@r.EvaluatedAtUtc.ToString("u")</TemplateColumn>
-                <TemplateColumn Title="@Text["Actions"]" Context="r">
-                    @if (_canQualify) { <FluentButton OnClick="@(() => RefreshAsync(r.Id))" Disabled="@Busy">@Text["RefreshPopulation"]</FluentButton> }
+                <TemplateColumn Width="minmax(18rem,2fr)" Title="@Text["Name"]" Context="r">@r.Name<FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@r.Environment</FluentText></TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["Kind"]" Context="r">@Text[$"PopulationKind_{r.Kind}"]<FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@Criterion(r)</FluentText></TemplateColumn>
+                <TemplateColumn Width="8rem" Title="@Text["PopulationMembers"]" Context="r">@r.MemberCount
+                    @if (r.Unresolved != 0) { <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@Text["UnresolvedEntries"] : @r.Unresolved</FluentText> }</TemplateColumn>
+                <TemplateColumn Width="14rem" Title="@Text["EvaluatedAt"]" Context="r">@r.EvaluatedAtUtc.ToString("u")</TemplateColumn>
+                <TemplateColumn Width="5rem" Title="@Text["Actions"]" Context="r">
+                    <GridRowMenu Label="@Text["ClientActionsNamed", r.Name]">
+                        <FluentMenuItem OnClick="@(() => Open(r))">@Text["PopulationMembers"]</FluentMenuItem>
+                        @if (_canQualify) { <FluentMenuItem OnClick="@(() => RefreshAsync(r.Id))" Disabled="@Busy">@Text["RefreshPopulation"]</FluentMenuItem> }
+                    </GridRowMenu>
                 </TemplateColumn>
             </Columns>
-            <EmptyContent><p>@Text["NoPopulations"]</p></EmptyContent>
+            <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoPopulations"]</FluentText></EmptyContent>
         </ClarityGrid>
         @if (_population is { } population)
         {
             <FluentCard aria-label="@population.Name">
                 <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@population.Name · @Text[$"PopulationKind_{population.Kind}"]</FluentText>
-                <p>@Criterion(population) · @Text["PopulationMembers"] : @population.MemberCount · @population.EvaluatedAtUtc.ToString("u")</p>
+                <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Criterion(population) · @Text["PopulationMembers"] : @population.MemberCount · @population.EvaluatedAtUtc.ToString("u")</FluentText>
                 @if (population.Kind == PopulationKind.ImportedList)
                 {
                     <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold" Block="true">@Text["ImportEntries"]</FluentText>
-                    <FluentSelect TOption="string" TValue="string" Label="@Text["ImportResolutionFilter"]" @bind-Value="_resolution" @bind-Value:after="Reload">
+                    <FluentSelect Width="min(20rem, 100%)" TOption="string" TValue="string" Label="@Text["ImportResolutionFilter"]" @bind-Value="_resolution" @bind-Value:after="Reload">
                         <FluentOption TValue="string" Value="@("All")">@Text["All"]</FluentOption>
                         <FluentOption TValue="string" Value="@("Unresolved")">@Text["UnresolvedEntries"]</FluentOption>
                         @foreach (var value in Enum.GetValues<ImportResolution>()) { <FluentOption TValue="string" Value="@(value.ToString())">@Text[$"ImportResolution_{value}"]</FluentOption> }
                     </FluentSelect>
-                    <ClarityGrid @key="(population.Id, _resolution, _revision)" TGridItem="ImportEntryRow"
+                    <ClarityGrid @key="(population.Id, _resolution, _revision)" TGridItem="ImportEntryRow" MultiLine="true"
                                  Load="@((p, ct) => Scope.EntriesAsync(ProjectId, population.Id, _resolution, p, ct))">
                         <Columns>
-                            <PropertyColumn Property="@(e => e.Line)" Title="@Text["Line"]" />
-                            <TemplateColumn Title="@Text["ImportValues"]" Context="e">@e.Value</TemplateColumn>
-                            <TemplateColumn Title="@Text["Status"]" Context="e">@Text[$"ImportResolution_{e.Resolution}"]
-                                @if (e.CandidateCount > 1) { <small>@Text["Candidates"] : @e.CandidateCount</small> }</TemplateColumn>
-                            <TemplateColumn Title="@Text["RelatedObject"]" Context="e">
+                            <PropertyColumn Width="8rem" Property="@(e => e.Line)" Title="@Text["Line"]" />
+                            <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ImportValues"]" Context="e">@e.Value</TemplateColumn>
+                            <TemplateColumn Width="minmax(10rem,1fr)" Title="@Text["Status"]" Context="e">@Text[$"ImportResolution_{e.Resolution}"]
+                                @if (e.CandidateCount > 1) { <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@Text["Candidates"] : @e.CandidateCount</FluentText> }</TemplateColumn>
+                            <TemplateColumn Width="minmax(18rem,2fr)" Title="@Text["RelatedObject"]" Context="e">
                                 @if (e.ObjectId is { } id) { <FluentLink Href="@Sheet(id)">@(e.Label ?? id.ToString())</FluentLink> }
                             </TemplateColumn>
-                            <TemplateColumn Title="@Text["Actions"]" Context="e">
+                            <TemplateColumn Width="16rem" Title="@Text["Actions"]" Context="e">
                                 @if (_canQualify && e.Resolution is ImportResolution.Ambiguous or ImportResolution.Chosen)
                                 { <FluentButton OnClick="@(() => CandidatesAsync(e))" Disabled="@Busy">@Text["ChooseCandidate"]</FluentButton> }
                             </TemplateColumn>
                         </Columns>
-                        <EmptyContent><p>@Text["NoImportEntries"]</p></EmptyContent>
+                        <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoImportEntries"]</FluentText></EmptyContent>
                     </ClarityGrid>
                     @if (_entry is { } entry)
                     {
                         <DetailPanel Title="@($"{Text["ChooseCandidate"]} · {entry.Value}")" Error="@Error" Close="@(() => _entry = null)">
                             @foreach (var c in _candidates)
-                            { <p>@c.Label · @Text[$"ObjectType_{c.Type}"] <FluentButton OnClick="@(() => ChooseAsync(entry, c))" Disabled="@Busy">@Text["ChooseCandidate"]</FluentButton></p> }
-                            @if (_candidates.Count == 0) { <p>@Text["NoCandidates"]</p> }
+                            { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@c.Label · @Text[$"ObjectType_{c.Type}"] <FluentButton OnClick="@(() => ChooseAsync(entry, c))" Disabled="@Busy">@Text["ChooseCandidate"]</FluentButton></FluentText> }
+                            @if (_candidates.Count == 0) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoCandidates"]</FluentText> }
                         </DetailPanel>
                     }
                 }
                 <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold" Block="true">@Text["PopulationMembers"]</FluentText>
-                <FluentTextInput TextInputType="TextInputType.Search" Label="@Text["Search"]" @bind-Value="_search" />
-                <ClarityGrid @key="(population.Id, _search, _revision)" TGridItem="ScopeObjectRow" Search="@_search"
+                <FluentTextInput Width="min(20rem, 100%)" Name="population-search" AutoComplete="off" TextInputType="TextInputType.Search" Label="@Text["Search"]" @bind-Value="_search" />
+                <ClarityGrid @key="(population.Id, _search, _revision)" TGridItem="ScopeObjectRow" Search="@_search" MultiLine="true"
                              Load="@((p, ct) => Scope.MembersAsync(ProjectId, population.Id, p, ct))">
                     <Columns>
                         @if (_canQualify)
                         {
-                            <TemplateColumn Title="@Text["SelectObject"]" Context="r">
+                            <TemplateColumn Width="3rem" Title="@Text["SelectObject"]" Context="r">
                                 <FluentCheckbox AriaLabel="@($"{Text["SelectObject"]} : {r.DisplayName ?? r.ObjectId.ToString()}")" Disabled="@Busy"
                         Value="@_selected.Contains(r.ObjectId)" ValueChanged="@(selected => Select(r.ObjectId, selected))" />
                             </TemplateColumn>
                         }
                         @ObjectColumns
                     </Columns>
-                    <EmptyContent><p>@Text["NoPopulationMembers"]</p></EmptyContent>
+                    <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoPopulationMembers"]</FluentText></EmptyContent>
                 </ClarityGrid>
                 @if (_canQualify)
                 {
                     <FluentCard role="group" aria-label="@Text["BatchDecision"]">
+                      <FormLayout>
                         <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold">@Text["BatchDecision"]</FluentText>
-                        <FluentSelect TOption="ScopeValue" TValue="ScopeValue" Label="@Text["ScopeDecisionValue"]" Items="@(Enum.GetValues<ScopeValue>())"
-                                      OptionText="@(value => Text[$"ScopeDecision_{value}"])" @bind-Value="_value" @bind-Value:after="ResetBatch" />
-                        <FluentTextInput Label="@Text["MigrationWave"]" @bind-Value="_wave" @bind-Value:after="ResetBatch" />
-                        <FluentTextInput Label="@Text["Justification"]" @bind-Value="_reason" />
+                        <FluentRadioGroup Orientation="Orientation.Horizontal" Wrap="true" Width="100%" Margin="@Margin.All0" TValue="ScopeValue" Label="@Text["ScopeDecisionValue"]" Items="@(Enum.GetValues<ScopeValue>())"
+                                      RadioLabel="@(value => Text[$"ScopeDecision_{value}"])" @bind-Value="_value" @bind-Value:after="ResetBatch" />
+                        <FluentTextInput Width="100%" Margin="@Margin.All0" Name="decision-wave" AutoComplete="off" Label="@Text["MigrationWave"]" @bind-Value="_wave" @bind-Value:after="ResetBatch" />
+                        <FluentTextInput Width="100%" Margin="@Margin.All0" Name="decision-reason" AutoComplete="off" Label="@Text["Justification"]" @bind-Value="_reason" />
+                        <FormRow>
                         <FluentButton OnClick="@(() => PreviewAsync(true))" Disabled="@(Busy || population.MemberCount == 0)">@Text["PreviewPopulationDecision"]</FluentButton>
                         <FluentButton OnClick="@(() => PreviewAsync(false))" Disabled="@(Busy || _selected.Count == 0)">@Text["PreviewSelectionDecision"] (@_selected.Count)</FluentButton>
+                        </FormRow>
                         @if (_preview is { } preview)
                         {
                             <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">@Text["AffectedObjects"] : @preview.Result.Affected · @Text["UnchangedObjects"] : @preview.Result.Unchanged · @Text[$"ScopeDecision_{preview.Batch.Value}"]
-                                @if (preview.Batch.Wave is { Length: > 0 } wave) { <span> · @Text["MigrationWave"] : @wave</span> }
-                                @if (preview.Result.Reconfirmed != 0) { <span> · @Text["ReconfirmedObjects"] : @preview.Result.Reconfirmed</span> }</FluentMessageBar>
+                                @if (preview.Batch.Wave is { Length: > 0 } wave) { <FluentText As="TextTag.Span"> · @Text["MigrationWave"] : @wave</FluentText> }
+                                @if (preview.Result.Reconfirmed != 0) { <FluentText As="TextTag.Span"> · @Text["ReconfirmedObjects"] : @preview.Result.Reconfirmed</FluentText> }</FluentMessageBar>
                             <FluentButton OnClick="ApplyAsync" Disabled="@(Busy || preview.Result.Affected == 0 || string.IsNullOrWhiteSpace(_reason))">@Text["ConfirmDecisions"]</FluentButton>
                         }
+                      </FormLayout>
                     </FluentCard>
                 }
             </FluentCard>
         }
     }
+    </SectionTabs>
+</FluentStack>
 </section>
 @if (_history is { } history)
 {
     <DetailPanel Title="@($"{Text["ScopeHistory"]} · {history.DisplayName ?? history.ObjectId.ToString()}")" Close="@(() => _history = null)">
-        <ClarityGrid @key="history.ObjectId" TGridItem="ScopeHistoryRow" Load="@((p, ct) => Scope.HistoryAsync(ProjectId, history.ObjectId, p, ct))">
+        <ClarityGrid @key="history.ObjectId" TGridItem="ScopeHistoryRow" MultiLine="true" Load="@((p, ct) => Scope.HistoryAsync(ProjectId, history.ObjectId, p, ct))">
             <Columns>
-                <PropertyColumn Property="@(h => h.Number)" Title="@Text["SsoRevision"]" />
-                <TemplateColumn Title="@Text["Date"]" Context="h">@h.OccurredAtUtc.ToString("u")</TemplateColumn>
-                <TemplateColumn Title="@Text["SsoAuthor"]" Context="h">@h.ActorObjectId</TemplateColumn>
-                <TemplateColumn Title="@Text["ScopeDecisionValue"]" Context="h">@Text[$"ScopeDecision_{h.Value}"] · @(h.Wave ?? Text["NoWave"].Value)
-                    <small>@h.Population</small><p>@h.Reason</p></TemplateColumn>
+                <PropertyColumn Width="8rem" Property="@(h => h.Number)" Title="@Text["SsoRevision"]" />
+                <TemplateColumn Width="14rem" Title="@Text["Date"]" Context="h">@h.OccurredAtUtc.ToString("u")</TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["SsoAuthor"]" Context="h">@h.ActorObjectId</TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ScopeDecisionValue"]" Context="h">@Text[$"ScopeDecision_{h.Value}"] · @(h.Wave ?? Text["NoWave"].Value)
+                    <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@h.Population</FluentText><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@h.Reason</FluentText></TemplateColumn>
             </Columns>
-            <EmptyContent><p>@Text["NoScopeDecisions"]</p></EmptyContent>
+            <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoScopeDecisions"]</FluentText></EmptyContent>
         </ClarityGrid>
     </DetailPanel>
 }
@@ -207,6 +216,14 @@
     [Parameter] public Guid ProjectId { get; set; }
     [Parameter] public EnvironmentRole Side { get; set; }
     [Parameter] public string? View { get; set; }
+    private IReadOnlyList<SectionTabs.Tab> Tabs =>
+    [
+        new("populations", Text["Populations"], Link(null)),
+        new("import", Text["ImportAssistant"], Link("import")),
+        new("decisions", Text["ScopeDecisions"], Link("decisions")),
+        new("dependencies", Text["Dependencies"], Link("dependencies")),
+        new("review", Text["DecisionRegister"], Link("review"))
+    ];
     private static readonly string[] Statuses = ["Enabled", "Disabled", "Observed", "AbsentFromScope", "Unknown"];
     private static readonly string[] Types = ["user", "group", "device", "computer", "mailbox", "sharedMailbox", "site", "team", "application", "servicePrincipal"];
     private readonly HashSet<Guid> _selected = [];
@@ -223,33 +240,36 @@
     private ScopeValue _value;
     private string _name = "", _criterion = "", _groupSearch = "", _root = "", _type = "", _status = "", _values = "", _wave = "", _reason = "",
         _search = "", _filter = "All", _resolution = "All";
-    private string? _message;
+
     private bool _canQualify;
     private int _revision;
 
-    private RenderFragment TypeSelect => @<FluentSelect TOption="string" TValue="string" Label="@Text["ObjectType"]" @bind-Value="_type"><FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
+    private RenderFragment TypeSelect => @<FluentSelect Width="100%" Margin="@Margin.All0" TOption="string" TValue="string" Label="@Text["ObjectType"]" @bind-Value="_type"><FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
         @foreach (var type in Types) { <FluentOption TValue="string" Value="@type">@Text[$"ObjectType_{type}"]</FluentOption> }
     </FluentSelect>;
 
     private RenderFragment ObjectColumns => @<text>
-        <TemplateColumn Title="@Text["Name"]" TGridItem="ScopeObjectRow" Context="r"><FluentLink Href="@Sheet(r.ObjectId)">@(r.DisplayName ?? r.ObjectId.ToString())</FluentLink>
-            <small>@r.Upn · @Text[$"ObjectType_{r.Type}"] · @Text[r.Presence.ToString()]</small></TemplateColumn>
-        <TemplateColumn Title="@Text["ScopeDecisionValue"]" TGridItem="ScopeObjectRow" Context="r">
+        <TemplateColumn Width="minmax(18rem,2fr)" Title="@Text["Name"]" TGridItem="ScopeObjectRow" Context="r"><FluentLink Href="@Sheet(r.ObjectId)">@(r.DisplayName ?? r.ObjectId.ToString())</FluentLink>
+            <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@r.Upn · @Text[$"ObjectType_{r.Type}"] · @Text[r.Presence.ToString()]</FluentText></TemplateColumn>
+        <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ScopeDecisionValue"]" TGridItem="ScopeObjectRow" Context="r">
             @if (r.Value is { } value)
             {
-                <span>@Text[$"ScopeDecision_{value}"] · @(r.Wave ?? Text["NoWave"].Value)</span><small>@r.Population</small>
-                @if (r.NeedsReview) { <p role="note">@Text["ScopeNeedsReview"]</p> }
+                <FluentText As="TextTag.Span">@Text[$"ScopeDecision_{value}"] · @(r.Wave ?? Text["NoWave"].Value)</FluentText><FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@r.Population</FluentText>
+                @if (r.NeedsReview) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0" role="note">@Text["ScopeNeedsReview"]</FluentText> }
             }
-            else { <span>@Text["NoScopeDecision"]</span> }
+            else { <FluentText As="TextTag.Span">@Text["NoScopeDecision"]</FluentText> }
         </TemplateColumn>
-        <TemplateColumn Title="@Text["Actions"]" TGridItem="ScopeObjectRow" Context="r">
-            @if (r.DecisionId is not null) { <FluentButton OnClick="@(() => _history = r)">@Text["ScopeHistory"]</FluentButton> }
+        <TemplateColumn Width="5rem" Title="@Text["Actions"]" TGridItem="ScopeObjectRow" Context="r">
+            @if (r.DecisionId is not null)
+            {
+                <OpenButton OnClick="@(() => _history = r)" Label="@($"{Text["ScopeHistory"]} : {r.DisplayName ?? r.ObjectId.ToString()}")" />
+            }
         </TemplateColumn>
     </text>;
 
     protected override Task OnParametersSetAsync() => RunAsync(async () =>
     {
-        _message = null; _population = null; _history = null; _entry = null; ResetBatch(); _selected.Clear();
+        _population = null; _history = null; _entry = null; ResetBatch(); _selected.Clear();
         var project = await Foundation.GetProjectAsync(ProjectId);
         _canQualify = project.Status == ProjectStatus.Active && Authorization.Allows(project.WorkspaceId, WorkspaceOperation.Qualify);
         _environments = (await Foundation.ListEnvironmentsAsync(ProjectId)).Where(x => x.Role == Side && x.TargetState == TargetState.Existing).ToList();
@@ -297,7 +317,7 @@
     {
         _summary = await Scope.SummaryAsync(ProjectId, Side);
         var row = await Scope.GetPopulationAsync(ProjectId, id);
-        _revision++; _message = Messages["ChangesSaved"];
+        _revision++; await NotifySuccessAsync(Messages["ChangesSaved"]);
         Open(row);
     }
 

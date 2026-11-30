@@ -6,6 +6,7 @@ using Clarity.Web.Operations;
 using Microsoft.AspNetCore.Components;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Localization;
+using Microsoft.FluentUI.AspNetCore.Components;
 
 namespace Clarity.Web.Components.Shared;
 
@@ -13,10 +14,22 @@ public abstract class FoundationPage : ComponentBase
 {
     [Inject] protected ILogger<FoundationPage> Logger { get; set; } = default!;
     [Inject] protected IStringLocalizer<UiStrings> Messages { get; set; } = default!;
+    [Inject] private INotificationService Notifications { get; set; } = default!;
     protected string? Error { get; private set; }
     /// <summary>Safe hints attached to a contract error (profile column names, line/column/code triples, conflicting hosts).</summary>
     protected IReadOnlyList<string> ErrorDetails { get; private set; } = [];
     protected bool Busy { get; private set; }
+
+    protected Task NotifySuccessAsync(string message) => Notifications.ShowToastAsync(options =>
+    {
+        options.Intent = ToastIntent.Success;
+        options.Title = message;
+        options.ResultTiming = ToastResultTiming.Queued;
+        options.Lifetime = TimeSpan.FromSeconds(5);
+        options.PauseOnHover = true;
+        options.PauseOnWindowBlur = true;
+        options.Width = "min(24rem, 90vw)";
+    });
 
     protected async Task RunAsync(Func<Task> action)
     {

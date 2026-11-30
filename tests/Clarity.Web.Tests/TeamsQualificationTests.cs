@@ -52,7 +52,7 @@ public sealed class TeamsQualificationTests
         using var consultant = await app.CreatePersonaClientAsync("consultant");
         var discovery = WebUtility.HtmlDecode(await consultant.GetStringAsync($"/projects/{alpha}/discovery?view=Connections&producer=clarity.graph.teams",
             TestContext.Current.CancellationToken));
-        discovery.ShouldContain("Microsoft Graph — Teams (v1.0)");
+        discovery.ShouldContain("Microsoft Graph · Teams (v1.0)");
         var html = WebUtility.HtmlDecode(await consultant.GetStringAsync($"/projects/{alpha}/inventory?object={team.Id}", TestContext.Current.CancellationToken));
         html.ShouldContain("Qualification du périmètre des chats");
         html.ShouldContain("Qualification du périmètre de la téléphonie");

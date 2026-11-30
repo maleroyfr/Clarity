@@ -6,11 +6,9 @@
 @inject WorkspaceAuthorization Authorization
 
 <section aria-label="@Text["Comparison"]">
+<FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch" VerticalGap="var(--spacingVerticalL)">
     <FluentText As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold" Block="true">@Text["Comparison"] · @Text[Side.ToString()]</FluentText>
-    <nav aria-label="@Text["Comparison"]"><FluentStack Wrap="true" HorizontalGap="var(--spacingHorizontalL)">
-        <SectionLink Href="@Link(null)" Active="@(View != "target")">@Text["ComparisonRuns"]</SectionLink>
-        <SectionLink Href="@Link("target")" Active="@(View == "target")">@Text["SourceTargetComparison"]</SectionLink>
-    </FluentStack></nav>
+    <SectionTabs Label="@Text["Comparison"]" Active="@(View == "target" ? "target" : "runs")" Items="@Tabs">
     @if (View == "target")
     {
         <TargetComparisonPanel ProjectId="ProjectId" />
@@ -18,31 +16,33 @@
     else
     {
     @if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
-    @if (_message is not null) { <FluentMessageBar Intent="MessageBarIntent.Success" AllowDismiss="false">@_message</FluentMessageBar> }
+
     <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["ComparisonRuns"]</FluentText>
-    <p>@Text["ComparisonRunsHint"]</p>
+    <FluentLabelInfo InfoText="@($"{Text["ComparisonRunsHint"]} {Text["ComparisonRemovalHint"]}")">@Text["ComparisonMethod"]</FluentLabelInfo>
     @if (_canQualify && _environments.Count != 0)
     {
         <FluentCard role="group" aria-label="@Text["CompareRuns"]">
+          <FormLayout>
             <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold">@Text["CompareRuns"]</FluentText>
-            <FluentSelect TOption="ProjectEnvironment" TValue="Guid" Label="@Text["Environments"]" Items="_environments"
+            <FluentSelect Width="100%" Margin="@Margin.All0" TOption="ProjectEnvironment" TValue="Guid" Label="@Text["Environments"]" Items="_environments"
                           OptionText="@(e => e.ExternalId)" OptionValue="@(e => e.Id)" @bind-Value="_environment" @bind-Value:after="LoadRunsAsync" />
-            @if (_runs.Count < 2) { <p>@Text["NoComparableRuns"]</p> }
+            @if (_runs.Count < 2) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoComparableRuns"]</FluentText> }
             else
             {
-                <FluentSelect TOption="ComparableRun" TValue="Guid" Label="@Text["BaselineRun"]" Items="_runs"
+                <FluentSelect Width="100%" Margin="@Margin.All0" TOption="ComparableRun" TValue="Guid" Label="@Text["BaselineRun"]" Items="_runs"
                               OptionText="@(r => RunLabel(r))" OptionValue="@(r => r.Id)" @bind-Value="_baseline" />
-                <FluentSelect TOption="ComparableRun" TValue="Guid" Label="@Text["LaterRun"]" Items="_runs"
+                <FluentSelect Width="100%" Margin="@Margin.All0" TOption="ComparableRun" TValue="Guid" Label="@Text["LaterRun"]" Items="_runs"
                               OptionText="@(r => RunLabel(r))" OptionValue="@(r => r.Id)" @bind-Value="_later" />
                 <FluentButton OnClick="CompareAsync" Disabled="@Busy">@Text["CompareAction"]</FluentButton>
             }
+          </FormLayout>
         </FluentCard>
     }
-    else if (!_canQualify) { <p>@Text["ScopeReadOnly"]</p> }
-    @if (_comparisons.Count == 0) { <p>@Text["NoComparison"]</p> }
+    else if (!_canQualify) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ScopeReadOnly"]</FluentText> }
+    @if (_comparisons.Count == 0) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoComparison"]</FluentText> }
     else
     {
-        <FluentSelect TOption="Guid?" TValue="Guid?" Label="@Text["Comparison"]" Value="@_selected?.Id" ValueChanged="Choose">
+        <FluentSelect Width="min(36rem, 100%)" TOption="Guid?" TValue="Guid?" Label="@Text["Comparison"]" Value="@_selected?.Id" ValueChanged="Choose">
             @foreach (var c in _comparisons)
             { <FluentOption TValue="Guid?" Value="@c.Id">@c.Environment · @c.BaselineStartedAtUtc.ToString("u") → @c.LaterStartedAtUtc.ToString("u")</FluentOption> }
         </FluentSelect>
@@ -50,74 +50,77 @@
     @if (_selected is { } comparison)
     {
         <FluentCard aria-label="@Text["ComparisonTotals"]">
-            <p>@comparison.Environment · @Text["BaselineRun"] : @comparison.BaselineStartedAtUtc.ToString("u") · @Text["LaterRun"] : @comparison.LaterStartedAtUtc.ToString("u")
-                · @comparison.ComputedAtUtc.ToString("u") · @Text["SsoAuthor"] : @comparison.ActorObjectId</p>
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@comparison.Environment · @Text["BaselineRun"] : @comparison.BaselineStartedAtUtc.ToString("u") · @Text["LaterRun"] : @comparison.LaterStartedAtUtc.ToString("u")
+                · @comparison.ComputedAtUtc.ToString("u") · @Text["SsoAuthor"] : @comparison.ActorObjectId</FluentText>
             <ul aria-label="@Text["ComparisonTotals"]">
                 @foreach (var change in Enum.GetValues<RunChange>()) { <li>@Text[$"RunChange_{change}"] : @Count(comparison, change).ToString("N0")</li> }
                 <li>@Text["RelationsAdded"] : @comparison.RelationsAdded.ToString("N0") · @Text["RelationsRemoved"] : @comparison.RelationsRemoved.ToString("N0")
                     · @Text["RelationsUnknown"] : @comparison.RelationsUnknown.ToString("N0")</li>
             </ul>
-            <p>@Text["ComparisonRemovalHint"]</p>
-            <FluentDataGrid Class="scrollable-grid" TGridItem="ComparisonUnit" Items="@(comparison.Units.AsQueryable())" aria-label="@Text["ComparisonUnits"]">
-                <TemplateColumn Title="@Text["Sections"]" Context="unit">@unit.CapabilityId</TemplateColumn>
-                <TemplateColumn Title="@Text["Scope"]" Context="unit">@unit.ScopeKind · @unit.ScopeValue</TemplateColumn>
-                <TemplateColumn Title="@Text["ComparisonStatus"]" Context="unit">@Text[$"UnitComparison_{unit.Comparison}"]</TemplateColumn>
-                <TemplateColumn Title="@Text["Coverage"]" Context="unit">@Coverage(unit.BaselineCoverage) → @Coverage(unit.LaterCoverage)</TemplateColumn>
-                <TemplateColumn Title="@Text["ComparedObjects"]" Context="unit">@unit.BaselineObjects.ToString("N0") → @unit.LaterObjects.ToString("N0")</TemplateColumn>
-                <TemplateColumn Title="@Text["ComparedRelations"]" Context="unit">+@unit.RelationsAdded · −@unit.RelationsRemoved · ?@unit.RelationsUnknown</TemplateColumn>
+            <FluentDataGrid Class="scrollable-grid" TGridItem="ComparisonUnit" AutoFit="true" RowSize="DataGridRowSize.Medium" HeaderCellAsButtonWithMenu="true" Items="@(comparison.Units.AsQueryable())" aria-label="@Text["ComparisonUnits"]">
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["Sections"]" Context="unit">@unit.CapabilityId</TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["Scope"]" Context="unit">@unit.ScopeKind · @unit.ScopeValue</TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ComparisonStatus"]" Context="unit">@Text[$"UnitComparison_{unit.Comparison}"]</TemplateColumn>
+                <TemplateColumn Width="minmax(10rem,1fr)" Title="@Text["Coverage"]" Context="unit">@Coverage(unit.BaselineCoverage) → @Coverage(unit.LaterCoverage)</TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ComparedObjects"]" Context="unit">@unit.BaselineObjects.ToString("N0") → @unit.LaterObjects.ToString("N0")</TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ComparedRelations"]" Context="unit">+@unit.RelationsAdded · −@unit.RelationsRemoved · ?@unit.RelationsUnknown</TemplateColumn>
             </FluentDataGrid>
             <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["ComparisonChanges"]</FluentText>
-            <FluentSelect TOption="string" TValue="string" Label="@Text["ComparisonChange"]" @bind-Value="_change" @bind-Value:after="Reload">
+          <FormRow>
+            <FluentSelect Width="min(20rem, 100%)" Margin="@Margin.All0" TOption="string" TValue="string" Label="@Text["ComparisonChange"]" @bind-Value="_change" @bind-Value:after="Reload">
                 <FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
                 @foreach (var change in Enum.GetValues<RunChange>().Where(c => c != RunChange.Unchanged))
                 { <FluentOption TValue="string" Value="@(change.ToString())">@Text[$"RunChange_{change}"]</FluentOption> }
             </FluentSelect>
-            <FluentCheckbox @bind-Value="_reviewOnly" @bind-Value:after="Reload" Label="@Text["ReviewOnly"]" />
-            <FluentTextInput TextInputType="TextInputType.Search" Label="@Text["Search"]" @bind-Value="_search" />
+            <FluentTextInput Width="min(20rem, 100%)" Margin="@Margin.All0" Name="comparison-search" AutoComplete="off" TextInputType="TextInputType.Search" Label="@Text["Search"]" @bind-Value="_search" />
+            <FluentCheckbox Width="min(20rem, 100%)" Margin="@Margin.All0" @bind-Value="_reviewOnly" @bind-Value:after="Reload" Label="@Text["ReviewOnly"]" />
+          </FormRow>
             <ClarityGrid @key="(comparison.Id, _change, _reviewOnly, _search, _revision)" TGridItem="ComparisonItemRow" Search="@_search"
                          Load="@((p, ct) => Comparisons.ItemsAsync(ProjectId, comparison.Id, Change, _reviewOnly, p, ct))">
                 <Columns>
-                    <TemplateColumn Title="@Text["Name"]" Context="r"><FluentLink Href="@Sheet(r.ObjectId)">@(r.DisplayName ?? r.ObjectId.ToString())</FluentLink>
-                        <small>@Text[$"ObjectType_{r.Type}"]</small></TemplateColumn>
-                    <TemplateColumn Title="@Text["ComparisonChange"]" Context="r">@Text[$"RunChange_{r.Change}"]
-                        @if (r.Tombstone) { <small>@Text["SourceTombstone"]</small> }</TemplateColumn>
-                    <TemplateColumn Title="@Text["ChangedFields"]" Context="r">@r.ChangedFields</TemplateColumn>
-                    <TemplateColumn Title="@Text["DecisionsToReview"]" Context="r">
-                        @if (r.HasAffectedDecision) { <span>@Text["ReviewDecision"]</span> }
-                        else if (r.ScopeReview || r.MappingReview || r.AssessmentReview) { <small>@Text["ReviewIfDecided"]</small> }
-                        else { <span>—</span> }</TemplateColumn>
-                    <TemplateColumn Title="@Text["Actions"]" Context="r">
+                    <TemplateColumn Width="minmax(18rem,2fr)" Title="@Text["Name"]" Context="r"><FluentLink Href="@Sheet(r.ObjectId)">@(r.DisplayName ?? r.ObjectId.ToString())</FluentLink>
+                        <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@Text[$"ObjectType_{r.Type}"]</FluentText></TemplateColumn>
+                    <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ComparisonChange"]" Context="r">@Text[$"RunChange_{r.Change}"]
+                        @if (r.Tombstone) { <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@Text["SourceTombstone"]</FluentText> }</TemplateColumn>
+                    <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ChangedFields"]" Context="r">@r.ChangedFields</TemplateColumn>
+                    <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["DecisionsToReview"]" Context="r">
+                        @if (r.HasAffectedDecision) { <FluentText As="TextTag.Span">@Text["ReviewDecision"]</FluentText> }
+                        else if (r.ScopeReview || r.MappingReview || r.AssessmentReview) { <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@Text["ReviewIfDecided"]</FluentText> }
+                        else { <FluentText As="TextTag.Span">@Text["NotApplicable"]</FluentText> }</TemplateColumn>
+                    <TemplateColumn Width="16rem" Title="@Text["Actions"]" Context="r">
                         @if (r.Changes.Count != 0) { <FluentButton OnClick="@(() => _detail = r)">@Text["ChangeDetails"]</FluentButton> }</TemplateColumn>
                 </Columns>
-                <EmptyContent><p>@Text["NoComparisonItems"]</p></EmptyContent>
+                <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoComparisonItems"]</FluentText></EmptyContent>
             </ClarityGrid>
             <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["DecisionsToReview"]</FluentText>
-            <p>@Text["DecisionsToReviewHint"]</p>
+            <FluentLabelInfo InfoText="@Text["DecisionsToReviewHint"]">@Text["ReviewCriteria"]</FluentLabelInfo>
             <ClarityGrid @key="(comparison.Id, _revision)" TGridItem="ComparisonDecisionRow"
                          Load="@((p, ct) => Comparisons.DecisionsAsync(ProjectId, comparison.Id, p, ct))">
                 <Columns>
-                    <TemplateColumn Title="@Text["DecisionKind"]" Context="r">@Text[$"DecisionKind_{r.Kind}"]</TemplateColumn>
-                    <TemplateColumn Title="@Text["Name"]" Context="r"><FluentLink Href="@Sheet(r.ObjectId)">@(r.DisplayName ?? r.ObjectId.ToString())</FluentLink>
-                        <small>@Text[$"ObjectType_{r.Type}"]</small></TemplateColumn>
-                    <TemplateColumn Title="@Text["CurrentDecision"]" Context="r">@Text[r.Label]
-                        @if (r.Detail is { } detail) { <small>@(r.Kind == DecisionKind.Mapping ? Text[detail].Value : detail)</small> }</TemplateColumn>
-                    <TemplateColumn Title="@Text["ComparisonChange"]" Context="r">@Text[$"RunChange_{r.Change}"] <small>@r.ChangedFields</small></TemplateColumn>
+                    <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["DecisionKind"]" Context="r">@Text[$"DecisionKind_{r.Kind}"]</TemplateColumn>
+                    <TemplateColumn Width="minmax(18rem,2fr)" Title="@Text["Name"]" Context="r"><FluentLink Href="@Sheet(r.ObjectId)">@(r.DisplayName ?? r.ObjectId.ToString())</FluentLink>
+                        <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@Text[$"ObjectType_{r.Type}"]</FluentText></TemplateColumn>
+                    <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["CurrentDecision"]" Context="r">@Text[r.Label]
+                        @if (r.Detail is { } detail) { <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@(r.Kind == DecisionKind.Mapping ? Text[detail].Value : detail)</FluentText> }</TemplateColumn>
+                    <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ComparisonChange"]" Context="r">@Text[$"RunChange_{r.Change}"] <FluentText As="TextTag.Span" Size="TextSize.Size200" Block="true">@r.ChangedFields</FluentText></TemplateColumn>
                 </Columns>
-                <EmptyContent><p>@Text["NoDecisionToReview"]</p></EmptyContent>
+                <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoDecisionToReview"]</FluentText></EmptyContent>
             </ClarityGrid>
         </FluentCard>
     }
     }
+    </SectionTabs>
+</FluentStack>
 </section>
 @if (_detail is { } item)
 {
     <DetailPanel Title="@($"{Text["ChangeDetails"]} · {item.DisplayName ?? item.ObjectId.ToString()}")" Error="@Error" Close="@(() => _detail = null)">
-        <FluentDataGrid Class="scrollable-grid" TGridItem="FieldChange" Items="@(item.Changes.AsQueryable())" aria-label="@Text["ChangeDetails"]">
-            <TemplateColumn Title="@Text["Field"]" Context="change">@change.Field</TemplateColumn>
-            <TemplateColumn Title="@Text["ValueBefore"]" Context="change">@(change.Before ?? Text["NotCollected"].Value)</TemplateColumn>
-            <TemplateColumn Title="@Text["ValueAfter"]" Context="change">@(change.After ?? Text["NotCollected"].Value)</TemplateColumn>
+        <FluentDataGrid Class="scrollable-grid" TGridItem="FieldChange" MultiLine="true" AutoFit="true" RowSize="DataGridRowSize.Medium" HeaderCellAsButtonWithMenu="true" Items="@(item.Changes.AsQueryable())" aria-label="@Text["ChangeDetails"]">
+            <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["Field"]" Context="change">@change.Field</TemplateColumn>
+            <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ValueBefore"]" Context="change">@(change.Before ?? Text["NotCollected"].Value)</TemplateColumn>
+            <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ValueAfter"]" Context="change">@(change.After ?? Text["NotCollected"].Value)</TemplateColumn>
         </FluentDataGrid>
-        @if (item.Changes.Count < item.ChangedFields.Split(", ").Length) { <p>@Text["FieldsTruncated"]</p> }
+        @if (item.Changes.Count < item.ChangedFields.Split(", ").Length) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["FieldsTruncated"]</FluentText> }
     </DetailPanel>
 }
 
@@ -125,6 +128,11 @@
     [Parameter] public Guid ProjectId { get; set; }
     [Parameter] public EnvironmentRole Side { get; set; }
     [Parameter] public string? View { get; set; }
+    private IReadOnlyList<SectionTabs.Tab> Tabs =>
+    [
+        new("runs", Text["ComparisonRuns"], Link(null)),
+        new("target", Text["SourceTargetComparison"], Link("target"))
+    ];
     private IReadOnlyList<ProjectEnvironment> _environments = [];
     private IReadOnlyList<ComparableRun> _runs = [];
     private IReadOnlyList<ComparisonSummary> _comparisons = [];
@@ -132,7 +140,7 @@
     private ComparisonItemRow? _detail;
     private Guid _environment, _baseline, _later, _operation = Guid.NewGuid();
     private string _change = "", _search = "";
-    private string? _message;
+
     private bool _canQualify, _reviewOnly;
     private int _revision;
 
@@ -186,6 +194,6 @@
         _comparisons = await Comparisons.ComparisonsAsync(ProjectId, Side);
         _selected = _comparisons.FirstOrDefault(c => c.Id == id);
         _detail = null; _revision++;
-        _message = Messages["RunsCompared"];
+        await NotifySuccessAsync(Messages["RunsCompared"]);
     });
 }

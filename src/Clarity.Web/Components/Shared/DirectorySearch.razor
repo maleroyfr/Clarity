@@ -1,15 +1,8 @@
-<form role="search" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
-    <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Bottom" HorizontalGap="var(--spacingHorizontalS)" VerticalGap="var(--spacingVerticalS)">
-        <FluentTextInput Width="min(24rem, 100%)" Margin="@Margin.All0" TextInputType="TextInputType.Search" Label="@Text["Search"]" MaxLength="200" @bind-Value="_draft">
-            <StartTemplate><FluentIcon Value="@(new Icons.Regular.Size16.Search())" aria-hidden="true" /></StartTemplate>
-        </FluentTextInput>
-        <FluentButton Type="ButtonType.Submit">@Text["SearchAction"]</FluentButton>
-        @if (Value.Length != 0)
-        {
-            <FluentButton Appearance="ButtonAppearance.Subtle" OnClick="ClearAsync">@Text["ClearFilters"]</FluentButton>
-        }
-    </FluentStack>
-</form>
+<FluentTextInput Width="min(24rem, 100%)" Margin="@Margin.All0" Name="directory-search" AutoComplete="off"
+                 TextInputType="TextInputType.Search" Label="@Text["Search"]" MaxLength="200"
+                 Immediate="true" ImmediateDelay="350" @bind-Value="_draft" @bind-Value:after="SubmitAsync">
+    <StartTemplate><FluentIcon Value="@(new Icons.Regular.Size16.Search())" aria-hidden="true" /></StartTemplate>
+</FluentTextInput>
 
 @code {
     [Parameter] public string Value { get; set; } = "";
@@ -22,5 +15,4 @@
         if (_applied != Value) { _draft = Value; _applied = Value; }
     }
     private Task SubmitAsync() => ValueChanged.InvokeAsync(_draft.Trim());
-    private Task ClearAsync() { _draft = ""; return SubmitAsync(); }
 }

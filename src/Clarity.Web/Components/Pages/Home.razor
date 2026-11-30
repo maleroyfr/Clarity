@@ -8,7 +8,7 @@
 @inject NavigationManager Navigation
 
 <PageTitle>@Text["Home"] · Clarity</PageTitle>
-<PageHeading Title="@Text["Home"]" Description="@(Configured ? Text["HomeIntro"].Value : null)">
+<PageHeading Title="@Text["Home"]">
     <Actions>
         @if (Configured)
         {
@@ -23,22 +23,26 @@
 @if (!Configured)
 {
     <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false">@Text["SqlRequired"]</FluentMessageBar>
-    <section class="setup-guide" aria-labelledby="setup-heading">
-        <div>
+    <section aria-labelledby="setup-heading">
+<FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch" VerticalGap="var(--spacingVerticalL)">
+        <FluentGrid Spacing="4">
+        <FluentGridItem Xs="12" Md="8">
             <FluentText Id="setup-heading" As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold">@Text["SetupHeading"]</FluentText>
             <ol>
-                <li>@Text["SetupConnection"] <code>ConnectionStrings:Clarity</code>.</li>
+                <li>@Text["SetupConnection"] <FluentText Font="TextFont.Monospace"><code>ConnectionStrings:Clarity</code></FluentText>.</li>
                 <li>@Text["SetupMigration"]</li>
                 <li>@Text["SetupRestart"]</li>
             </ol>
             <FluentLink Href="https://github.com/maleroyfr/Clarity/blob/main/docs/local-development.md">@Text["LocalGuideLink"]</FluentLink>
-        </div>
-        <aside><FluentCard Appearance="CardAppearance.Filled" Shadow="CardShadow.None" Padding="@Padding.All4">
+        </FluentGridItem>
+        <FluentGridItem Xs="12" Md="4"><FluentCard Appearance="CardAppearance.Filled" Shadow="CardShadow.None" Padding="@Padding.All4">
             <FluentIcon Value="@(new Icons.Regular.Size24.FolderPeople())" Color="Color.Primary" aria-hidden="true" />
             <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["SetupAccessHeading"]</FluentText>
-            <p>@Text["SetupAccessHint"]</p>
-        </FluentCard></aside>
-    </section>
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["SetupAccessHint"]</FluentText>
+        </FluentCard></FluentGridItem>
+        </FluentGrid>
+    </FluentStack>
+</section>
 }
 else if (Error is not null)
 { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
@@ -47,15 +51,17 @@ else if (_home is null)
 else
 {
     <section aria-labelledby="recent-heading">
+<FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch" VerticalGap="var(--spacingVerticalL)">
         <FluentText As="TextTag.H2" Id="recent-heading" Size="TextSize.Size600" Weight="TextWeight.Semibold" Block="true" Margin="@Margin.Bottom3">@Text["RecentlyViewed"]</FluentText>
         @if (_home.Recent.Count == 0)
         { <FluentText>@Text["NoRecentProjects"]</FluentText> }
         else
         {
-            <div class="summary-cards">
+            <FluentGrid Spacing="4">
                 @foreach (var project in _home.Recent)
                 {
-                    <FluentCard Padding="@Padding.All4" @key="project.Id">
+                    <FluentGridItem Xs="12" Sm="6" Md="4" @key="project.Id">
+                    <FluentCard Padding="@Padding.All4">
                         <FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Start" VerticalGap="var(--spacingVerticalS)">
                             <FluentText Size="TextSize.Size200">@project.ClientName</FluentText>
                             <FluentLink Href="@($"/projects/{project.Id}")"><FluentText Size="TextSize.Size500" Weight="TextWeight.Semibold">@project.Name</FluentText></FluentLink>
@@ -64,11 +70,14 @@ else
                             { <FluentText>@Text["ScenarioNextStep"] : @Text["Step_Source"]</FluentText> }
                         </FluentStack>
                     </FluentCard>
+                    </FluentGridItem>
                 }
-            </div>
+            </FluentGrid>
         }
-    </section>
+    </FluentStack>
+</section>
     <section aria-labelledby="clients-heading">
+<FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch" VerticalGap="var(--spacingVerticalL)">
         <FluentText As="TextTag.H2" Id="clients-heading" Size="TextSize.Size600" Weight="TextWeight.Semibold" Block="true" Margin="@Margin.Bottom3">@Text["MyClients"]</FluentText>
         @if (_home.Clients.Count == 0)
         { <FluentText>@Text["NoMemberClients"]</FluentText> }
@@ -81,7 +90,8 @@ else
                 { <FluentAnchorButton Appearance="ButtonAppearance.Subtle" IconStart="@(new Icons.Regular.Size16.Add())" Href="@($"/clients/{client.Id}/projects?new=project")" aria-label="@Text["CreateProjectFor", client.Name]">@Text["NewProject"]</FluentAnchorButton> }
             </FluentStack>
         }
-    </section>
+    </FluentStack>
+</section>
 }
 
 @code {

@@ -1,10 +1,12 @@
-<section class="empty-state" aria-labelledby="@_titleId">
-    <FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Center">
+<section aria-labelledby="@_titleId">
+<FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch" VerticalGap="var(--spacingVerticalL)">
+    <FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Center" Padding="@Padding.All4" VerticalGap="var(--spacingVerticalM)">
         <FluentIcon Value="@(new Icons.Regular.Size32.Folder())" Color="Color.Primary" aria-hidden="true" />
         <FluentText As="TextTag.H2" Id="@_titleId" Size="TextSize.Size500" Weight="TextWeight.Semibold">@Title</FluentText>
         <FluentText Align="TextAlign.Center">@Description</FluentText>
         @ChildContent
     </FluentStack>
+</FluentStack>
 </section>
 
 @code {

@@ -2,49 +2,12 @@
 .skip-link:not(:focus) { clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 .masthead { --colorBrandBackground: #3a5f9e; }
 .masthead .wordmark { --colorBrandForegroundLink: var(--colorNeutralForegroundOnBrand); --colorBrandForegroundLinkHover: var(--colorNeutralForegroundOnBrand); }
-.masthead-search { width: min(15rem, 40vw); min-width: 0; }
 .account-details { overflow-wrap: anywhere; }
 .fluent-layout-item[area=nav].navigation-pane { background-color: var(--colorNeutralBackground4); border-inline-end: var(--strokeWidthThin) solid var(--colorNeutralStroke2); }
 .workspace { min-width: 0; }
-#main-content { display: grid; align-content: start; gap: var(--spacingVerticalXL); min-width: 0; max-width: 90rem; margin-inline: auto; padding: clamp(var(--spacingHorizontalL), 3vw, var(--spacingHorizontalXXXL)); }
 #main-content > *, .grid-container { min-width: 0; }
-#main-content h1[tabindex="-1"]:focus { outline: none; }
-.page-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacingVerticalM) var(--spacingHorizontalXL); padding-block-end: var(--spacingVerticalXL); border-block-end: var(--strokeWidthThin) solid var(--colorNeutralStroke2); }
-.page-identity { min-width: 0; overflow-wrap: anywhere; }
-.page-identity h1, .page-identity p { margin: 0; }
-.page-identity p { margin-block-start: var(--spacingVerticalS); }
-.page-identity p, .setup-guide p { color: var(--colorNeutralForeground2); max-width: 72ch; }
-.setup-guide, .scenario-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: var(--spacingVerticalXL) var(--spacingHorizontalXXXL); }
-.setup-guide { align-items: start; padding-block: var(--spacingVerticalL); }
-.setup-guide ol { padding-inline-start: var(--spacingHorizontalXL); }
-.setup-guide li + li { margin-block-start: var(--spacingVerticalM); }
 .data-region { min-width: 0; overflow: hidden; }
 .grid-container, .scrollable-grid { overflow-x: auto; }
-.client-directory .fluent-data-grid td[multiline=true] { align-content: center; padding-block: var(--spacingVerticalXS); padding-inline-end: var(--spacingHorizontalXS); }
 .client-directory .fluent-paginator { flex-wrap: wrap; row-gap: var(--spacingVerticalXS); }
-.grid-state, .empty-state { padding: var(--spacingVerticalL) var(--spacingHorizontalM); text-align: center; }
-.grid-state p, .step-list p, .scenario-summary p { margin: 0; }
-.grid-container small { display: block; margin-block-start: var(--spacingVerticalXXS); color: var(--colorNeutralForeground2); }
-.section-content { display: grid; gap: var(--spacingVerticalL); min-width: 0; padding-block: var(--spacingVerticalL); }
-.section-content > *, .section-content section { min-width: 0; }
-.section-content section > * + * { margin-block-start: var(--spacingVerticalM); }
-.section-content nav { padding-block-end: var(--spacingVerticalS); border-block-end: var(--strokeWidthThin) solid var(--colorNeutralStroke2); }
-#inventory-filters { margin-block-start: var(--spacingVerticalL); }
-.filter-form[hidden] { display: none; }
-.scenario-summary { align-items: center; }
-.step-list { margin: 0; padding-inline-start: var(--spacingHorizontalXXL); }
-.step-list li { padding: var(--spacingVerticalM) var(--spacingHorizontalS); border-block-end: var(--strokeWidthThin) solid var(--colorNeutralStroke2); }
-.step-list li::marker { color: var(--colorNeutralForeground3); font-weight: var(--fontWeightSemibold); }
-.filter-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); align-items: end; gap: var(--spacingHorizontalM); }
-.summary-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: var(--spacingHorizontalM); }
-.detail-drawer::part(dialog) { max-width: min(36rem, 100vw); }
-.drawer-content { border-block-start: var(--strokeWidthThin) solid var(--colorNeutralStroke2); }
-.drawer-content > p { margin: 0; }
-.detail-drawer form > fluent-button { justify-self: start; }
-.detail-drawer form, .discovery-form { display: grid; gap: var(--spacingVerticalM); }
 pre, code { white-space: pre-wrap; overflow-wrap: anywhere; }
 #blazor-error-ui { display: none; position: fixed; inset: auto 0 0; z-index: 100; }
-@media (max-width: 48rem) {
-    .page-heading { align-items: start; padding-block-end: var(--spacingVerticalM); }
-    .page-heading h1 { font-size: var(--fontSizeHero800); line-height: var(--lineHeightHero800); }
-}

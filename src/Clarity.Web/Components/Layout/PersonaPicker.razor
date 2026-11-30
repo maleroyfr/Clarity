@@ -1,12 +1,12 @@
 <form action="/development/persona" method="post">
     <AntiforgeryToken />
-    <FluentStack Orientation="Orientation.Vertical" VerticalGap="var(--spacingVerticalS)">
-        <FluentSelect TOption="string" TValue="string" Items="DevelopmentAuthenticationHandler.Personas.Keys"
+    <FormLayout>
+        <FluentSelect Width="100%" Margin="@Margin.All0" TOption="string" TValue="string" Items="DevelopmentAuthenticationHandler.Personas.Keys"
                       Label="@Text["ChoosePersona"]" OptionText="@(p => Text[$"Persona_{p}"])"
                       @bind-Value="_selection" />
         <input type="hidden" name="persona" value="@_selection" />
         <FluentButton Type="ButtonType.Submit">@Text["SwitchPersona"]</FluentButton>
-    </FluentStack>
+    </FormLayout>
 </form>
 
 @code {

@@ -7,39 +7,48 @@
 @inject NavigationManager Navigation
 
 <section aria-label="@Text["Inventory"]">
+<FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch" VerticalGap="var(--spacingVerticalL)">
     <FluentText As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold" Block="true">@Text["Inventory"] · @Text[Side.ToString()]</FluentText>
     @if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
     <FluentCard Appearance="CardAppearance.Filled" Shadow="CardShadow.None" Padding="@Padding.All4">
-    <form role="search" @onsubmit="Apply" @onsubmit:preventDefault>
-        <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Bottom" HorizontalGap="var(--spacingHorizontalS)" VerticalGap="var(--spacingVerticalS)">
-            <FluentTextInput Width="min(24rem, 100%)" Margin="@Margin.All0" TextInputType="TextInputType.Search" Label="@Text["InventorySearch"]" @bind-Value="_search">
+    <EditForm Model="@this" OnSubmit="Apply" role="search">
+        <FormRow>
+            <FluentTextInput Width="min(24rem, 100%)" Margin="@Margin.All0" Name="inventory-search" AutoComplete="off" TextInputType="TextInputType.Search" Label="@Text["InventorySearch"]"
+                             LabelInfo="@LabelInfo.WithText(Text["InventorySearchHint"])" @bind-Value="_search">
                 <StartTemplate><FluentIcon Value="@(new Icons.Regular.Size16.Search())" aria-hidden="true" /></StartTemplate>
             </FluentTextInput>
             <FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary">@Text["SearchAction"]</FluentButton>
             <FluentButton Type="ButtonType.Button" Appearance="ButtonAppearance.Subtle" IconStart="@(new Icons.Regular.Size16.Filter())"
                           aria-expanded="@(_filtersOpen ? "true" : "false")" aria-controls="inventory-filters" OnClick="@(() => _filtersOpen = !_filtersOpen)">
-                @Text["InventoryFilters"]@if (AppliedFilterCount > 0) { <span> (@AppliedFilterCount)</span> }
+                @Text["InventoryFilters"]@if (AppliedFilterCount > 0) { <FluentCounterBadge Count="@AppliedFilterCount" Margin="@Margin.Left2" /> }
             </FluentButton>
-        </FluentStack>
-        <div class="filter-form" hidden="@(!_filtersOpen)" id="inventory-filters">
-            <FluentSelect TOption="string" TValue="string" Label="@Text["CollectionEnvironment"]" @bind-Value="_environment">
+        </FormRow>
+        <div id="inventory-filters" hidden="@(!_filtersOpen)">
+        @if (_filtersOpen)
+        {
+        <FluentStack Orientation="Orientation.Vertical" Margin="@Margin.Top4">
+          <FormRow>
+            <FluentSelect Width="min(20rem, 100%)" Margin="@Margin.All0" TOption="string" TValue="string" Label="@Text["CollectionEnvironment"]" @bind-Value="_environment">
                 <FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
                 @foreach (var e in _environments) { <FluentOption TValue="string" Value="@(e.Id.ToString())">@e.ExternalId</FluentOption> }
             </FluentSelect>
-            <FluentSelect TOption="string" TValue="string" Label="@Text["ObjectType"]" @bind-Value="_type">
+            <FluentSelect Width="min(20rem, 100%)" Margin="@Margin.All0" TOption="string" TValue="string" Label="@Text["ObjectType"]" @bind-Value="_type">
                 <FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
                 @foreach (var t in _options.Types) { <FluentOption TValue="string" Value="@t">@TypeName(t)</FluentOption> }
             </FluentSelect>
-            <FluentTextInput Label="@Text["Domain"]" @bind-Value="_domain" />
-            <FluentTextInput Label="@Text["Site"]" @bind-Value="_site" />
-            <FluentSelect TOption="string" TValue="string" Label="@Text["Status"]" @bind-Value="_status">
+            <FluentTextInput Width="min(20rem, 100%)" Margin="@Margin.All0" Name="domain" AutoComplete="off" Label="@Text["Domain"]" @bind-Value="_domain" />
+            <FluentTextInput Width="min(20rem, 100%)" Margin="@Margin.All0" Name="site" AutoComplete="off" Label="@Text["Site"]" @bind-Value="_site" />
+            <FluentSelect Width="min(20rem, 100%)" Margin="@Margin.All0" TOption="string" TValue="string" Label="@Text["Status"]" @bind-Value="_status">
                 <FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
                 @foreach (var s in Statuses) { <FluentOption TValue="string" Value="@s">@Text[s]</FluentOption> }
             </FluentSelect>
-            <FluentTextInput Label="@Text["CollectionFilter"]" DataList="inventory-runs" @bind-Value="_run" />
+            <FluentTextInput Width="min(20rem, 100%)" Margin="@Margin.All0" Name="collection" AutoComplete="off" Label="@Text["CollectionFilter"]" DataList="inventory-runs" @bind-Value="_run" />
             <datalist id="inventory-runs">@foreach (var r in _options.RecentRuns) { <option value="@r.Id">@r.Date.ToString("g") · @r.Producer</option> }</datalist>
+          </FormRow>
+        </FluentStack>
+        }
         </div>
-    </form>
+    </EditForm>
     </FluentCard>
     @if (_filter is not null)
     {
@@ -51,44 +60,52 @@
         }
         <ClarityGrid TGridItem="InventoryRow" @key="(_filter, _appliedSearch, _revision)" Load="LoadAsync" Search="@_appliedSearch">
             <Columns>
-                <PropertyColumn Property="@(r => r.DisplayName)" Title="@Text["Name"]" Sortable="true" />
-                <TemplateColumn Title="@Text["ObjectType"]" SortBy="@TypeSort" Sortable="true" Context="r">@TypeName(r.Type)</TemplateColumn>
-                <PropertyColumn Property="@(r => r.Environment)" Title="@Text["CollectionEnvironment"]" />
-                <TemplateColumn Title="@Text["TechnicalId"]" Context="r">@r.TechnicalId</TemplateColumn>
-                <TemplateColumn Title="@Text["Status"]" Context="r">@Text[r.Presence.ToString()]</TemplateColumn>
+                <TemplateColumn Width="minmax(18rem,2fr)" Title="@Text["Name"]" SortBy="@NameSort" Sortable="true"
+                                Tooltip="true" TooltipText="@(r => Display(r.DisplayName))" Context="r">@Display(r.DisplayName)</TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ObjectType"]" SortBy="@TypeSort" Sortable="true" Context="r">@TypeName(r.Type)</TemplateColumn>
+                <PropertyColumn Width="minmax(12rem,1fr)" Property="@(r => r.Environment)" Title="@Text["CollectionEnvironment"]" />
+                <TemplateColumn Width="minmax(18rem,2fr)" Title="@Text["TechnicalId"]" Context="r">@r.TechnicalId</TemplateColumn>
+                <TemplateColumn Width="minmax(10rem,1fr)" Title="@Text["Status"]" Context="r"><FluentStack VerticalAlignment="VerticalAlignment.Center"><StatusBadge Status="r.Presence" /></FluentStack></TemplateColumn>
                 @if (_filter.Type is "user" or "group")
                 {
-                    <TemplateColumn Title="SMTP" Context="r">@Display(r.Smtp, r.SmtpReported)</TemplateColumn>
+                    <TemplateColumn Width="minmax(12rem,1fr)" Title="SMTP" Context="r">@Display(r.Smtp, r.SmtpReported)</TemplateColumn>
                 }
                 @if (_filter.Type == "user")
                 {
-                    <TemplateColumn Title="UPN" Context="r">@Display(r.Upn, r.UpnReported)</TemplateColumn>
+                    <TemplateColumn Width="minmax(12rem,1fr)" Title="UPN" Context="r">@Display(r.Upn, r.UpnReported)</TemplateColumn>
                 }
                 @if (_filter.Type is "device" or "computer")
                 {
-                    <TemplateColumn Title="@Text["OperatingSystem"]" Context="r">@JsonDisplay(r.OperatingSystem)</TemplateColumn>
+                    <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["OperatingSystem"]" Context="r">@JsonDisplay(r.OperatingSystem)</TemplateColumn>
                 }
                 @if (_filter.Type == "subscribedSku")
                 {
-                    <TemplateColumn Title="SKU" Context="r">@JsonDisplay(r.Sku)</TemplateColumn>
+                    <TemplateColumn Width="minmax(12rem,1fr)" Title="SKU" Context="r">@JsonDisplay(r.Sku)</TemplateColumn>
                 }
                 @if (_filter.Volume is { } volume)
                 {
-                    <TemplateColumn Title="@Text[volume]" Context="r">@r.VolumeValue</TemplateColumn>
+                    <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text[volume]" Context="r">@r.VolumeValue</TemplateColumn>
                 }
-                <PropertyColumn Property="@(r => r.LastObservedAtUtc)" Title="@Text["LastValidObservation"]" Sortable="true" />
-                <TemplateColumn Title="@Text["Actions"]" Context="r">
-                    <FluentLink Href="@Navigation.GetUriWithQueryParameter("object", r.Id)">@Text["ObjectSheet"]</FluentLink>
-                    @if (r.PresenceSectionId.HasValue) { <FluentButton OnClick="@(() => _proof = new(ProofKind.Section, r.PresenceSectionId.Value))">@Text["Provenance"]</FluentButton> }
+                <PropertyColumn Width="14rem" Property="@(r => r.LastObservedAtUtc)" Title="@Text["LastValidObservation"]" Sortable="true" />
+                <TemplateColumn Title="@Text["Actions"]" Context="r" Width="11rem">
+                    <FluentStack VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalS)">
+                        <FluentLink Href="@Navigation.GetUriWithQueryParameter("object", r.Id)">@Text["ObjectSheet"]</FluentLink>
+                        @if (r.PresenceSectionId.HasValue)
+                        {
+                            <OpenButton OnClick="@(() => _proof = new(ProofKind.Section, r.PresenceSectionId.Value))"
+                                        Label="@($"{Text["Provenance"]} : {r.DisplayName ?? r.TechnicalId ?? r.Id.ToString()}")" />
+                        }
+                    </FluentStack>
                 </TemplateColumn>
             </Columns>
-            <EmptyContent><p>@Text["NoResults"] <FluentLink Href="@($"/projects/{ProjectId}/discovery?side={Side}")">@Text["ViewCollections"]</FluentLink></p></EmptyContent>
+            <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoResults"] <FluentLink Href="@($"/projects/{ProjectId}/discovery?side={Side}")">@Text["ViewCollections"]</FluentLink></FluentText></EmptyContent>
         </ClarityGrid>
         @if (_canRebuild && _filter.Environment.HasValue)
         {
             <FluentButton OnClick="RebuildAsync" Disabled="Busy">@Text["RebuildInventory"]</FluentButton>
         }
     }
+</FluentStack>
 </section>
 @if (SelectedObject is { } selected)
 {
@@ -117,6 +134,7 @@
     [SupplyParameterFromQuery(Name = "object")] public Guid? SelectedObject { get; set; }
     private static readonly string[] Statuses = ["Observed", "AbsentFromScope", "Deleted", "Unknown", "Enabled", "Disabled"];
     private static readonly GridSort<InventoryRow> TypeSort = GridSort<InventoryRow>.ByAscending(r => r.Type);
+    private static readonly GridSort<InventoryRow> NameSort = GridSort<InventoryRow>.ByAscending(r => r.DisplayName);
     private string _search = "", _environment = "", _domain = "", _site = "", _type = "", _status = "", _run = "", _appliedSearch = "";
     private IReadOnlyList<ProjectEnvironment> _environments = [];
     private InventoryQueries.Options _options = new([], []);
