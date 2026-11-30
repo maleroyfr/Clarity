@@ -38,9 +38,10 @@ public sealed class ApplicationMapping(IDbContextFactory<ClarityDbContext> facto
                              on new { item.WorkspaceId, ObjectId = item.Id } equals new { key.WorkspaceId, key.ObjectId }
                          where environment.Kind == EnvironmentKind.M365Tenant && environment.TargetState == TargetState.Existing
                              && key.IsPrimary && key.Namespace == "microsoft.graph"
-                         select new ApplicationMappingCandidate(item.Id, item.DisplayName, environment.ExternalId, key.ExternalId);
+                         select new { item.Id, item.DisplayName, Environment = environment.ExternalId, TechnicalId = key.ExternalId };
         var count = await candidates.CountAsync(token);
-        var rows = await candidates.OrderBy(row => row.DisplayName).ThenBy(row => row.Id).Skip(page.Start).Take(page.Count).ToListAsync(token);
+        var rows = await candidates.OrderBy(row => row.DisplayName).ThenBy(row => row.Id).Skip(page.Start).Take(page.Count)
+            .Select(row => new ApplicationMappingCandidate(row.Id, row.DisplayName, row.Environment, row.TechnicalId)).ToListAsync(token);
         return new(rows, count);
     }
 
