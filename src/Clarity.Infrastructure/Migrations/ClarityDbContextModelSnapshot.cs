@@ -16,7 +16,7 @@ partial class ClarityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261130205024_ApplicationUsage";
+    public override string LastMigrationId => "20261130214753_AlignApplicationUsageIdentityCollation";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -100,7 +100,8 @@ partial class ClarityDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("AppId")
                     .HasMaxLength(36)
                     .IsUnicode(false)
-                    .HasColumnType("varchar(36)");
+                    .HasColumnType("varchar(36)")
+                    .UseCollation("Latin1_General_100_BIN2");
 
                 b.Property<long?>("FailedEvents")
                     .HasColumnType("bigint");

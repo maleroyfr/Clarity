@@ -232,7 +232,8 @@ public sealed class ApplicationUsageService(IDbContextFactory<ClarityDbContext> 
                        equals new { item.WorkspaceId, item.Id }
                    where key.WorkspaceId == snapshot.WorkspaceId && key.EnvironmentId == snapshot.EnvironmentId
                        && key.Namespace == "appId" && key.ValidUntilUtc == null && item.Presence != InventoryPresence.Deleted
-                       && item.Type == key.Type && (key.Type == "application" || key.Type == "servicePrincipal")
+                       && (key.Type == "application" && item.Type == "application"
+                           || key.Type == "servicePrincipal" && item.Type == "servicePrincipal")
                    select new { key.NormalizedValue, key.Type, key.ObjectId };
         var total = await rows.CountAsync(ct);
         var unresolved = await rows.CountAsync(row => row.AppId == null || !keys.Any(key => key.NormalizedValue == row.AppId), ct);
@@ -251,7 +252,8 @@ public sealed class ApplicationUsageService(IDbContextFactory<ClarityDbContext> 
                               equals new { item.WorkspaceId, item.Id }
                           where key.WorkspaceId == snapshot.WorkspaceId && key.EnvironmentId == snapshot.EnvironmentId
                               && key.Namespace == "appId" && key.ValidUntilUtc == null && item.Presence != InventoryPresence.Deleted
-                              && item.Type == key.Type && (key.Type == "application" || key.Type == "servicePrincipal")
+                              && (key.Type == "application" && item.Type == "application"
+                                  || key.Type == "servicePrincipal" && item.Type == "servicePrincipal")
                               && appIds.Contains(key.NormalizedValue)
                           select new { key.NormalizedValue, key.Type, key.ObjectId }).Distinct().ToListAsync(ct);
         return rows.Select(row =>

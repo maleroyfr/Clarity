@@ -24,7 +24,7 @@ public sealed partial class ClarityDbContext
         var row = DiscoveryOwned<ApplicationUsageRow>(model);
         row.HasOne<ApplicationUsageSnapshot>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.SnapshotId })
             .OnDelete(DeleteBehavior.NoAction);
-        row.Property(x => x.AppId).HasMaxLength(36).IsUnicode(false);
+        row.Property(x => x.AppId).HasMaxLength(36).IsUnicode(false).UseCollation("Latin1_General_100_BIN2");
         row.Property(x => x.AppDisplayName).HasMaxLength(400);
         row.HasIndex(x => new { x.WorkspaceId, x.SnapshotId, x.Line }).IsUnique();
         row.HasIndex(x => new { x.WorkspaceId, x.SnapshotId, x.AppId });
