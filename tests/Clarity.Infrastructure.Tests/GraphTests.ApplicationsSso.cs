@@ -48,6 +48,95 @@ public sealed partial class GraphTests
         else { result.Relationships.ShouldBeEmpty(); }
     }
 
+    [Fact]
+    public async Task ApplicationConfigurationRetainsNormalizedReferencesButNeverRawUrisOrCredentials()
+    {
+        var result = await SsoAsync("applicationsSso.applications", request =>
+        {
+            request.RequestUri!.Query.ShouldContain("requiredResourceAccess");
+            request.RequestUri.Query.ShouldContain("web");
+            request.RequestUri.Query.ShouldNotContain("Credentials");
+            return Response($$"""
+                {"value":[{"id":"{{SsoApplication}}","appId":"{{SsoAppId}}","isFallbackPublicClient":false,
+                "identifierUris":["api://never-retain-identifier"],
+                "web":{"redirectUris":["https://example.invalid/path?secret=never-retain"],"homePageUrl":"never-retain"},
+                "spa":{"redirectUris":[]},"publicClient":null,
+                "appRoles":[{"id":"{{SsoResource}}","value":"Synthetic.Read","isEnabled":true,
+                  "allowedMemberTypes":["User","Application"],"description":"never-retain"}],
+                "api":{"oauth2PermissionScopes":[{"id":"{{SsoPrincipal}}","value":"Synthetic.Scope","isEnabled":true,
+                  "type":"User","adminConsentDescription":"never-retain"}]},
+                "requiredResourceAccess":[{"resourceAppId":"{{SsoAppId}}","resourceAccess":[
+                  {"id":"{{SsoPrincipal}}","type":"Scope"}]}],
+                "passwordCredentials":[{"secretText":"never-retain"}]}]}
+                """);
+        });
+        result.Result.Status.ShouldBe(CoverageStatus.Complete);
+        var fields = result.Objects.ShouldHaveSingleItem().Attributes;
+        fields["isFallbackPublicClient"].GetBoolean().ShouldBeFalse();
+        fields["identifierUriHashes"].EnumerateArray().ShouldHaveSingleItem().GetString()!.Length.ShouldBe(64);
+        fields["webRedirectUriHashes"].EnumerateArray().ShouldHaveSingleItem().GetString()!.Length.ShouldBe(64);
+        fields["spaRedirectUriHashes"].GetArrayLength().ShouldBe(0);
+        fields["publicClientRedirectUriHashes"].ValueKind.ShouldBe(JsonValueKind.Null);
+        fields["appRoleDefinitions"].EnumerateArray().ShouldHaveSingleItem().GetString()!.ShouldContain(SsoResource);
+        fields["exposedScopes"].EnumerateArray().ShouldHaveSingleItem().GetString()!.ShouldContain(SsoPrincipal);
+        fields["requestedPermissions"].EnumerateArray().ShouldHaveSingleItem().GetString()
+            .ShouldBe(JsonSerializer.Serialize(new[] { SsoAppId, "Scope", SsoPrincipal }));
+        JsonSerializer.Serialize(result).ShouldNotContain("never-retain");
+    }
+
+    [Fact]
+    public async Task MalformedApplicationConfigurationIsPartialRatherThanEmptyEvidence()
+    {
+        var result = await SsoAsync("applicationsSso.applications", _ => Response($$$"""
+            {"value":[{"id":"{{{SsoResource}}}"},{"id":"{{{SsoApplication}}}",
+            "web":{"redirectUris":["https://example.invalid/?secret=never-retain",42]}}]}
+            """));
+        result.Result.Status.ShouldBe(CoverageStatus.Partial);
+        result.Result.Errors.ShouldHaveSingleItem().Code.ShouldBe("GraphDataUnavailable");
+        result.Objects.ShouldHaveSingleItem().Attributes.ShouldNotContainKey("webRedirectUriHashes");
+        JsonSerializer.Serialize(result).ShouldNotContain("never-retain");
+    }
+
+    [Fact]
+    public async Task ApplicationConfigurationSetsAreIndependentOfResponseOrder()
+    {
+        var first = await SsoAsync("applicationsSso.applications", _ => Response(Payload(false)));
+        var reordered = await SsoAsync("applicationsSso.applications", _ => Response(Payload(true)));
+        var before = first.Objects.ShouldHaveSingleItem().Attributes;
+        var after = reordered.Objects.ShouldHaveSingleItem().Attributes;
+        foreach (var field in new[] { "webRedirectUriHashes", "appRoleDefinitions", "requestedPermissions" })
+        { before[field].GetRawText().ShouldBe(after[field].GetRawText()); }
+
+        static string Payload(bool reverse)
+        {
+            var roles = new[]
+            {
+                new { id = SsoResource, value = "Read", isEnabled = true, allowedMemberTypes = new[] { "User", "Application" } },
+                new { id = SsoPrincipal, value = "Write", isEnabled = false, allowedMemberTypes = new[] { "User" } }
+            };
+            var permissions = new[]
+            {
+                new { id = SsoResource, type = "Role" },
+                new { id = SsoPrincipal, type = "Scope" }
+            };
+            return JsonSerializer.Serialize(new
+            {
+                value = new[]
+                {
+                    new
+                    {
+                        id = SsoApplication,
+                        web = new { redirectUris = reverse ? new[] { "https://two.example", "https://one.example" }
+                            : new[] { "https://one.example", "https://two.example" } },
+                        appRoles = reverse ? roles.Reverse().ToArray() : roles,
+                        requiredResourceAccess = new[] { new { resourceAppId = SsoAppId,
+                            resourceAccess = reverse ? permissions.Reverse().ToArray() : permissions } }
+                    }
+                }
+            });
+        }
+    }
+
     [Theory]
     [InlineData("User", "user")]
     [InlineData("Group", "group")]
@@ -71,6 +160,70 @@ public sealed partial class GraphTests
         result.Relationships.Where(e => e.RelationType == "appRoleAssignmentPrincipal").ShouldAllBe(e => e.To == new ExternalReference(expectedType, "microsoft.graph", SsoPrincipal));
         result.Relationships.Where(e => e.RelationType == "appRoleAssignmentResource").ShouldAllBe(e => e.To == new ExternalReference("servicePrincipal", "microsoft.graph", SsoResource));
         result.Relationships.ShouldNotContain(e => e.RelationType == "memberOf");
+    }
+
+    [Theory]
+    [InlineData("applicationsSso.applicationOwners", "applications", "application", "applicationOwner")]
+    [InlineData("applicationsSso.servicePrincipalOwners", "servicePrincipals", "servicePrincipal", "servicePrincipalOwner")]
+    public async Task OwnerReferencesPreserveTypesWithoutRetainingOwnerProperties(string capability, string path, string type, string relation)
+    {
+        var result = await SsoAsync(capability,
+            request =>
+            {
+                request.RequestUri!.PathAndQuery.ShouldBe($"/v1.0/{path}?$select=id");
+                return Response($$"""{"value":[{"id":"{{SsoResource}}"}]}""");
+            },
+            request =>
+            {
+                request.RequestUri!.PathAndQuery.ShouldBe($"/v1.0/{path}/{SsoResource}/owners?$select=id");
+                return Response($$$"""
+                    {"value":[{"@odata.type":"#microsoft.graph.user","id":"{{{SsoPrincipal}}}","userPrincipalName":"never-retain"},
+                    {"@odata.type":"#microsoft.graph.servicePrincipal","id":"{{{SsoApplication}}}"},
+                    {"@odata.type":"#microsoft.graph.futureType","id":"{{{SsoOtherResource}}}"}]}
+                    """);
+            });
+        result.Result.Status.ShouldBe(CoverageStatus.Partial);
+        result.Result.Errors.ShouldHaveSingleItem().Code.ShouldBe("SsoOwnerTypeUnknown");
+        result.Objects.ShouldBeEmpty();
+        result.Relationships.Count.ShouldBe(3);
+        result.Relationships.ShouldAllBe(x => x.RelationType == relation && x.From == new ExternalReference(type, "microsoft.graph", SsoResource));
+        result.Relationships.ShouldContain(x => x.To == new ExternalReference("user", "microsoft.graph", SsoPrincipal));
+        result.Relationships.ShouldContain(x => x.To == new ExternalReference("servicePrincipal", "microsoft.graph", SsoApplication));
+        result.Relationships.ShouldContain(x => x.To == new ExternalReference("directoryObject", "microsoft.graph", SsoOtherResource));
+        JsonSerializer.Serialize(result).ShouldNotContain("never-retain");
+    }
+
+    [Fact]
+    public async Task DelegatedGrantsStayDistinctFromRequestedPermissionsAndExplicitAssignments()
+    {
+        var result = await SsoAsync("applicationsSso.delegatedGrants", request =>
+        {
+            request.RequestUri!.PathAndQuery.ShouldBe("/v1.0/oauth2PermissionGrants?$select=id,clientId,resourceId,principalId,consentType,scope");
+            return Response($$$"""
+                {"value":[{"id":"synthetic-grant-1","clientId":"{{{SsoResource}}}","resourceId":"{{{SsoApplication}}}",
+                  "principalId":"{{{SsoPrincipal}}}","consentType":"Principal","scope":"User.Read Group.Read User.Read",
+                  "unrelated":"never-retain"},
+                 {"id":"synthetic-grant-2","clientId":"{{{SsoResource}}}","resourceId":"{{{SsoApplication}}}",
+                  "principalId":null,"consentType":"AllPrincipals","scope":""}]}
+                """);
+        });
+        result.Result.Status.ShouldBe(CoverageStatus.Complete);
+        result.Objects.Count.ShouldBe(2);
+        var grant = result.Objects.Single(x => x.ExternalId == "synthetic-grant-1");
+        grant.Type.ShouldBe("oauth2PermissionGrant");
+        grant.Attributes["scopes"].EnumerateArray().Select(x => x.GetString()).ShouldBe(["Group.Read", "User.Read"]);
+        result.Relationships.Count.ShouldBe(5);
+        result.Relationships.ShouldContain(x => x.RelationType == "delegatedGrantPrincipal"
+            && x.To == new ExternalReference("user", "microsoft.graph", SsoPrincipal));
+        result.Relationships.ShouldNotContain(x => x.RelationType == "appRoleAssignmentPrincipal");
+        JsonSerializer.Serialize(result).ShouldNotContain("never-retain");
+
+        var inconsistent = await SsoAsync("applicationsSso.delegatedGrants", _ => Response($$"""
+            {"value":[{"id":"synthetic-grant-3","clientId":"{{SsoResource}}","resourceId":"{{SsoApplication}}",
+              "principalId":null,"consentType":"Principal","scope":"User.Read"}]}
+            """));
+        inconsistent.Result.Status.ShouldBe(CoverageStatus.Partial);
+        inconsistent.Result.Errors.ShouldHaveSingleItem().Code.ShouldBe("SsoGrantConsentTypeUnknown");
     }
 
     [Fact]
@@ -109,9 +262,10 @@ public sealed partial class GraphTests
         using var http = new SyntheticGraph(_ => Organization(),
             r => { r.RequestUri!.Query.ShouldContain("signInAudience"); return Response("""{"value":[]}"""); },
             r => { r.RequestUri!.Query.ShouldContain("preferredSingleSignOnMode"); return Response("never-retain", HttpStatusCode.Forbidden); },
-            _ => Response("""{"value":[]}"""),
+            _ => Response("""{"value":[]}"""), _ => Response("""{"value":[]}"""), _ => Response("""{"value":[]}"""), _ => Response("""{"value":[]}"""),
             _ => Organization(), _ => Response("""{"value":[]}"""), _ => Response("""{"value":[]}"""), _ => SsoParents(SsoResource),
-            r => { r.RequestUri!.AbsolutePath.ShouldEndWith("/appRoleAssignedTo"); return Response("never-retain", HttpStatusCode.Forbidden); });
+            r => { r.RequestUri!.AbsolutePath.ShouldEndWith("/appRoleAssignedTo"); return Response("never-retain", HttpStatusCode.Forbidden); },
+            _ => Response("""{"value":[]}"""), _ => Response("""{"value":[]}"""), _ => Response("""{"value":[]}"""));
         var service = new GraphDiscoveryService(fixture.Factory, fixture.Access, fixture.Scope, Catalog, new SyntheticSessions(http.Transport));
         var connection = await service.ConnectAsync(fixture.Project.Id, environment.Id, "Synthetic apps", producerId: ApplicationsSsoCollector.ProducerId);
         var other = await fixture.OtherWorkspaceAsync();
@@ -125,10 +279,14 @@ public sealed partial class GraphTests
         checks["applicationsSso.servicePrincipals"].Code.ShouldBe("MissingPermission");
         checks["applicationsSso.appRoleAssignments"].Available.ShouldBeFalse();
         checks["applicationsSso.appRoleAssignments"].Code.ShouldBe("SsoAssignmentsNotTested");
-        checks.Values.ShouldAllBe(x => x.Permissions.SequenceEqual(new[] { "Application.Read.All" }));
+        checks["applicationsSso.applicationOwners"].Code.ShouldBe("SsoOwnersNotTested");
+        checks["applicationsSso.servicePrincipalOwners"].Code.ShouldBe("SsoOwnersNotTested");
+        checks["applicationsSso.delegatedGrants"].Permissions.ShouldBe(["Directory.Read.All"]);
+        checks.Values.Where(x => x.CapabilityId != "applicationsSso.delegatedGrants")
+            .ShouldAllBe(x => x.Permissions.SequenceEqual(new[] { "Application.Read.All" }));
         checks = (await service.TestAsync(fixture.Project.Id, environment.Id, connection)).ToDictionary(x => x.CapabilityId);
         checks["applicationsSso.appRoleAssignments"].Code.ShouldBe("MissingPermission");
-        http.Calls.ShouldBe(9);
+        http.Calls.ShouldBe(15);
     }
 
     [SqlFact]
@@ -139,7 +297,11 @@ public sealed partial class GraphTests
         using var http = new SyntheticGraph(
             _ => Organization(), _ => SsoMetadata("saml"), _ => SsoParents(SsoResource),
             _ => Response($$"""{"value":[{{SsoAssignment("synthetic-role", "User")}}]}"""),
-            _ => Organization(), _ => Response($$"""{"value":[{"id":"{{SsoApplication}}","appId":"{{SsoAppId.ToUpperInvariant()}}","displayName":"Synthetic registration"}]}"""),
+            _ => Organization(), _ => Response($$$"""
+                {"value":[{"id":"{{{SsoApplication}}}","appId":"{{{SsoAppId.ToUpperInvariant()}}}","displayName":"Synthetic registration",
+                "web":{"redirectUris":["https://example.invalid/?secret=never-retain"]},
+                "passwordCredentials":[{"secretText":"never-retain"}]}]}
+                """),
             _ => Organization(), _ => Response($$"""{"value":[{"id":"{{SsoPrincipal}}"}],"@odata.deltaLink":"https://graph.microsoft.com/v1.0/users/delta?$deltatoken=synthetic"}"""),
             _ => Organization(), _ => SsoMetadata("saml"),
             _ => Organization(), _ => SsoMetadata("oidc", next: true), _ => Response("never-retain", HttpStatusCode.Forbidden),
@@ -169,6 +331,11 @@ public sealed partial class GraphTests
         var applicationLink = await db.InventoryRelationships.AsNoTracking().SingleAsync(x => x.RelationType == "servicePrincipalForApplication");
         applicationLink.ToMethod.ShouldBe(EndpointResolution.Alternate);
         applicationLink.FromObjectId.ShouldNotBe(applicationLink.ToObjectId);
+        var uriEvidence = await db.CurrentValues.AsNoTracking().SingleAsync(x =>
+            x.ObjectId == applicationLink.ToObjectId && x.Field == "webRedirectUriHashes");
+        uriEvidence.ValueJson.ShouldNotContain("never-retain");
+        using var uriDocument = JsonDocument.Parse(uriEvidence.ValueJson);
+        uriDocument.RootElement.GetArrayLength().ShouldBe(1);
         (await db.InventoryRelationships.AsNoTracking().SingleAsync(x => x.RelationType == "appRoleAssignmentPrincipal")).ToMethod.ShouldBe(EndpointResolution.Primary);
         var subject = applicationLink.FromObjectId!.Value;
         var observation = await db.ObjectObservations.SingleAsync(x => x.ObjectId == subject);

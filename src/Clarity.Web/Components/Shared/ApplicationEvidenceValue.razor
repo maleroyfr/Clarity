@@ -1,0 +1,84 @@
+@using System.Text.Json
+@inherits FoundationPage
+
+@if (_unknown)
+{
+    <FluentText>@Text["Unknown"]</FluentText>
+}
+else if (_items.Count == 0)
+{
+    <FluentText>@Text["ExplicitEmpty"]</FluentText>
+}
+else
+{
+    <ul>
+        @foreach (var item in _items)
+        {
+            <li><FluentText>@foreach (var chunk in item.Chunk(16)) { @(new string(chunk))<wbr /> }</FluentText></li>
+        }
+    </ul>
+}
+
+@code {
+    [Parameter] public required string Field { get; set; }
+    [Parameter] public required string Json { get; set; }
+    private bool _unknown;
+    private IReadOnlyList<string> _items = [];
+
+    public static bool Supports(string field) => field is "identifierUriHashes" or "webRedirectUriHashes" or "spaRedirectUriHashes"
+        or "publicClientRedirectUriHashes" or "appRoleDefinitions" or "exposedScopes" or "requestedPermissions" or "scopes";
+
+    protected override void OnParametersSet()
+    {
+        using var document = JsonDocument.Parse(Json);
+        _unknown = document.RootElement.ValueKind == JsonValueKind.Null;
+        if (_unknown) { _items = []; return; }
+        if (document.RootElement.ValueKind != JsonValueKind.Array)
+        { _items = [$"{Text["ApplicationEvidenceInvalid"]} {Json}"]; return; }
+        _items = document.RootElement.EnumerateArray().Select(value =>
+        {
+            if (value.ValueKind != JsonValueKind.String) { return $"{Text["ApplicationEvidenceInvalid"]} {value}"; }
+            var raw = value.GetString()!;
+            return Field is "appRoleDefinitions" or "exposedScopes" or "requestedPermissions" ? Format(raw) : raw;
+        }).ToArray();
+    }
+
+    private string Format(string raw)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(raw);
+            var value = document.RootElement;
+            if (value.ValueKind != JsonValueKind.Array) { return Invalid(); }
+            if (Field == "requestedPermissions" && value.GetArrayLength() == 3
+                && value[0].ValueKind == JsonValueKind.String && value[1].ValueKind == JsonValueKind.String
+                && value[2].ValueKind == JsonValueKind.String)
+            {
+                var kind = value[1].GetString() switch
+                {
+                    "Role" => Text["ApplicationPermissionRole"],
+                    "Scope" => Text["ApplicationPermissionScope"],
+                    _ => null
+                };
+                if (kind is null) { return Invalid(); }
+                return $"{Text["ApplicationPermissionResource"]} {value[0].GetString()} · {kind} {value[2].GetString()}";
+            }
+            if (value.GetArrayLength() == 4 && value[0].ValueKind == JsonValueKind.String
+                && value[1].ValueKind is JsonValueKind.String or JsonValueKind.Null
+                && value[2].ValueKind is JsonValueKind.True or JsonValueKind.False
+                && (Field == "appRoleDefinitions" && value[3].ValueKind == JsonValueKind.Array
+                    || Field == "exposedScopes" && value[3].ValueKind == JsonValueKind.String))
+            {
+                var label = value[1].ValueKind == JsonValueKind.String ? value[1].GetString() : Text["Unknown"].Value;
+                var state = Text[value[2].GetBoolean() ? "Enabled" : "Disabled"];
+                var detail = Field == "appRoleDefinitions" && value[3].ValueKind == JsonValueKind.Array
+                    ? string.Join(", ", value[3].EnumerateArray().Select(x => x.ToString())) : value[3].ToString();
+                return $"{label} · {value[0].GetString()} · {state} · {detail}";
+            }
+            return Invalid();
+        }
+        catch (JsonException) { return Invalid(); }
+
+        string Invalid() => $"{Text["ApplicationEvidenceInvalid"]} {raw}";
+    }
+}

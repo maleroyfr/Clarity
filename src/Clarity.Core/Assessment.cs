@@ -2,7 +2,7 @@ namespace Clarity.Core;
 
 public enum AssessmentKind { SsoDependency, TeamsChatScope, TeamsTelephonyScope }
 public enum SsoDependencyValue { Unknown, Required, NotRequired }
-public enum SsoProtocol { Unknown, Saml, OpenIdConnect, Password, Other }
+public enum SsoProtocol { Unknown, Saml, OpenIdConnect, Password, Other, ClientCredentials, ManagedIdentity }
 public enum QualificationScopeValue { Unknown, Included, Excluded }
 
 public sealed class Assessment : WorkspaceEntity

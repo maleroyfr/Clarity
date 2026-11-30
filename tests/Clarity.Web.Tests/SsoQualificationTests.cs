@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Clarity.Core;
 using Clarity.Web.Security;
 using Shouldly;
@@ -28,6 +29,7 @@ public sealed class SsoQualificationTests
             DisplayName = "Synthetic SSO portal"
         };
         var author = DevelopmentAuthenticationHandler.Personas["consultant"];
+        var observationId = Guid.NewGuid();
         await using (var db = app.CreateUnscopedContext())
         {
             db.AddRange(environment, item,
@@ -39,6 +41,22 @@ public sealed class SsoQualificationTests
                     Type = item.Type,
                     Namespace = "microsoft.graph",
                     ExternalId = "20000000-0000-0000-0000-000000000002"
+                },
+                new CurrentValue
+                {
+                    WorkspaceId = workspace,
+                    ObjectId = item.Id,
+                    ObservationId = observationId,
+                    Field = "appRoleDefinitions",
+                    ValueJson = JsonSerializer.Serialize(new[] { "[\"30000000-0000-0000-0000-000000000003\",\"Synthetic.Read\",true,[\"User\"]]" })
+                },
+                new CurrentValue
+                {
+                    WorkspaceId = workspace,
+                    ObjectId = item.Id,
+                    ObservationId = observationId,
+                    Field = "requestedPermissions",
+                    ValueJson = JsonSerializer.Serialize(new[] { "[\"40000000-0000-0000-0000-000000000004\",\"Scope\",\"50000000-0000-0000-0000-000000000005\"]" })
                 },
                 new Assessment
                 {
@@ -60,9 +78,16 @@ public sealed class SsoQualificationTests
         using var consultant = await app.CreatePersonaClientAsync("consultant");
         var html = WebUtility.HtmlDecode(await consultant.GetStringAsync($"/projects/{alpha}/inventory?object={item.Id}", TestContext.Current.CancellationToken));
         html.ShouldContain("Qualification des dépendances SSO");
+        html.ShouldContain("Type d’identité : À déterminer");
+        html.ShouldContain("Rôles d’application déclarés");
+        html.ShouldContain("Synthetic.Read");
+        html.ShouldContain("Autorisations demandées (non accordées)");
+        html.ShouldContain("Déléguée");
         html.ShouldContain("distinct des observations Microsoft Graph");
         html.ShouldContain("Il ne prouve ni un SSO opérationnel ni un accès effectif");
         html.ShouldContain("Justification (1 à 1 000 caractères)");
+        html.ShouldContain("OAuth 2.0 : identité applicative");
+        html.ShouldContain("Identité managée");
         html.ShouldContain("Synthetic federation dependency");
         html.ShouldContain(author.ToString());
         html.ShouldContain(environment.ExternalId);

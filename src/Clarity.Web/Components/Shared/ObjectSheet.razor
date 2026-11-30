@@ -15,17 +15,22 @@ else
         @if (_sheet is { } sheet)
         {
             <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text[sheet.Side.ToString()] · @sheet.Environment · @sheet.Type · @Text[sheet.Presence.ToString()]</FluentText>
+            @if (sheet.Type is "application" or "servicePrincipal" && sheet.Keys.Any(k => k.Namespace == "microsoft.graph"))
+            {
+                <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ApplicationIdentityKind"] : @Text[$"ApplicationIdentity_{IdentityKind(sheet)}"]</FluentText>
+            }
             <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["InternalObjectId"] : <FluentText Font="TextFont.Monospace"><code>@sheet.Id</code></FluentText></FluentText>
             @foreach (var k in sheet.Keys) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@k.Namespace : <FluentText Font="TextFont.Monospace"><code>@k.ExternalId</code></FluentText></FluentText> }
             @if (sheet.PresenceSection.HasValue) { <OpenButton OnClick="@(() => Show(ProofKind.Section, sheet.PresenceSection.Value))" Label="@($"{Text["PresenceProof"]} : {sheet.Name}")" /> }
             <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["CurrentProperties"]</FluentText>
             <FluentGrid Spacing="3">@foreach (var f in sheet.Fields)
                 {
-                    <FluentGridItem Xs="12" Sm="4"><FluentText Weight="TextWeight.Semibold">@f.Name</FluentText></FluentGridItem>
+                    <FluentGridItem Xs="12" Sm="4"><FluentText Weight="TextWeight.Semibold">@FieldName(f.Name)</FluentText></FluentGridItem>
                     <FluentGridItem Xs="12" Sm="8"><FluentStack Orientation="Orientation.Vertical" VerticalGap="var(--spacingVerticalS)">
-                        <FluentText>@Value(f.Json)</FluentText>
+                        @if (ApplicationEvidenceValue.Supports(f.Name)) { <ApplicationEvidenceValue Field="@f.Name" Json="@f.Json" /> }
+                        else { <FluentText>@Value(f.Json)</FluentText> }
                         @if (f.Conflicting) { <strong>@Text["ConflictingValues"]</strong> }
-                        <OpenButton OnClick="@(() => Show(ProofKind.Observation, f.ObservationId))" Label="@($"{Text["Provenance"]} : {f.Name}")" />
+                        <OpenButton OnClick="@(() => Show(ProofKind.Observation, f.ObservationId))" Label="@($"{Text["Provenance"]} : {FieldName(f.Name)}")" />
                     </FluentStack></FluentGridItem>
                 }</FluentGrid>
             @if (sheet.Associations.Count > 0)
@@ -81,7 +86,15 @@ else
                 <Columns><PropertyColumn Width="14rem" Property="@(o => o.ObservedAtUtc)" Title="@Text["Date"]" Sortable="true" />
                     <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["Section"]" Context="o">@o.Capability · @Text[o.Coverage.ToString()]</TemplateColumn>
                     <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["CurrentProperties"]" Context="o">
-                        <FluentAccordion><FluentAccordionItem Header="@o.Producer">@foreach (var f in o.Attributes) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@f.Key : @Value(f.Value.GetRawText())</FluentText> }</FluentAccordionItem></FluentAccordion>
+                        <FluentAccordion><FluentAccordionItem Header="@o.Producer">@foreach (var f in o.Attributes)
+                        {
+                            @if (ApplicationEvidenceValue.Supports(f.Key))
+                            {
+                                <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@FieldName(f.Key)</FluentText>
+                                <ApplicationEvidenceValue Field="@f.Key" Json="@f.Value.GetRawText()" />
+                            }
+                            else { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@FieldName(f.Key) : @Value(f.Value.GetRawText())</FluentText> }
+                        }</FluentAccordionItem></FluentAccordion>
                     </TemplateColumn>
                     <TemplateColumn Title="@Text["Actions"]" Context="o" Width="5rem"><OpenButton OnClick="@(() => Show(ProofKind.Observation, o.Id))" Label="@($"{Text["Provenance"]} : {o.Capability}, {o.ObservedAtUtc:u}")" /></TemplateColumn>
                 </Columns><EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoInventory"]</FluentText></EmptyContent>
@@ -110,4 +123,20 @@ else
     private string Link(Guid id) => Navigation.GetUriWithQueryParameter("object", id);
     private Task PathsAsync(bool reverse) => RunAsync(async () => _paths = await Graph.MembershipsAsync(ProjectId, ObjectId, reverse));
     private string Value(string json) => json is "null" or "\"\"" or "[]" ? Text["ExplicitEmpty"] : JsonSerializer.Deserialize<JsonElement>(json).ToString();
+    private string FieldName(string field) => Text[$"Field_{field}"] is { ResourceNotFound: false } label ? label.Value : field;
+    private static ApplicationIdentityKind IdentityKind(ObjectSheetData sheet)
+    {
+        var type = Field("servicePrincipalType");
+        var owner = Guid.TryParse(Field("appOwnerOrganizationId"), out var ownerId) ? ownerId : (Guid?)null;
+        var environment = Guid.TryParse(sheet.Environment, out var environmentId) ? environmentId : (Guid?)null;
+        return ApplicationIdentity.Classify(sheet.Type, type, owner, environment);
+
+        string? Field(string name)
+        {
+            var field = sheet.Fields.SingleOrDefault(x => x.Name == name);
+            if (field is null || field.Conflicting) { return null; }
+            using var value = JsonDocument.Parse(field.Json);
+            return value.RootElement.ValueKind == JsonValueKind.String ? value.RootElement.GetString() : null;
+        }
+    }
 }

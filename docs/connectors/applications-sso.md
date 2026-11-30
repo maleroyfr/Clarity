@@ -1,4 +1,4 @@
-# Applications and SSO collector 1.0.0
+# Applications and SSO collector 1.0.0, catalog 1.1.0
 
 This Lot 4 family adds Graph metadata, explicit app-role assignments and a
 consultant SSO qualification on application/service-principal object sheets.
@@ -19,18 +19,21 @@ An administrator grants **application**, not delegated, permissions:
 | Operation | Least required read-only application permission |
 | --- | --- |
 | Verify the actual tenant using `GET /v1.0/organization?$select=id` | `Organization.Read.All` |
-| All three applications/SSO sections below | `Application.Read.All` |
+| Registrations, service principals, explicit app-role assignments and owners | `Application.Read.All` |
+| Delegated permission grants, only when that section is selected | `Directory.Read.All` |
 
-Neither `Directory.Read.All`, `AppRoleAssignment.ReadWrite.All` nor any write
-grant is requested by this family. Users/groups may remain unresolved without
-separate Entra collection permissions; those permissions are not prerequisites
-for retaining typed assignment references. The collector's `.default` token
-reflects actual administrator consent; adding a Connection does not grant consent.
+`Directory.Read.All` is a broad read permission and is needed only for the
+separately selected delegated-grant section. It must be explicitly reviewed and
+consented; it is not required for the other sections. No write permission is
+requested. Users and groups may remain unresolved without separate Entra
+collection permissions; those permissions are not prerequisites for retaining
+typed references. The collector's `.default` token reflects actual administrator
+consent; adding a Connection or selecting a section does not grant consent.
 
 Discovery access tests read each section's exact selected metadata, then one
-sample resource's assignment navigation. An empty parent sample is explicitly
-*not tested* for assignments, not successful assignment access. A successful
-sample cannot certify all resources. A tenant mismatch prevents collection.
+sample resource's assignment or owner navigation. An empty parent sample is
+explicitly *not tested* for that navigation. A successful sample cannot certify
+all resources. A tenant mismatch prevents collection.
 
 ## Exact endpoint and coverage matrix
 
@@ -40,9 +43,12 @@ follows Graph-provided `@odata.nextLink` within the bounded v1.0 transport.
 
 | Stable section | Actual initial endpoints | Canonical observations and relationships |
 | --- | --- | --- |
-| `applicationsSso.applications` | `/v1.0/applications?$select=id,displayName,appId,signInAudience` | `application`, primary `microsoft.graph` object ID; reported client `appId` is an alternate reference |
-| `applicationsSso.servicePrincipals` | `/v1.0/servicePrincipals?$select=id,displayName,appId,servicePrincipalType,accountEnabled,appRoleAssignmentRequired,preferredSingleSignOnMode` | `servicePrincipal`, its own primary `microsoft.graph` object ID; `servicePrincipalForApplication` points to typed `application` / `appId` |
+| `applicationsSso.applications` | `/v1.0/applications?$select=id,displayName,appId,signInAudience,isFallbackPublicClient,identifierUris,web,spa,publicClient,appRoles,api,requiredResourceAccess` | `application`, primary `microsoft.graph` object ID; reported client `appId` is an alternate reference; selected configuration is normalized as described below |
+| `applicationsSso.servicePrincipals` | `/v1.0/servicePrincipals?$select=id,displayName,appId,servicePrincipalType,appOwnerOrganizationId,applicationTemplateId,accountEnabled,appRoleAssignmentRequired,preferredSingleSignOnMode` | `servicePrincipal`, its own primary `microsoft.graph` object ID; `servicePrincipalForApplication` points to typed `application` / `appId` |
 | `applicationsSso.appRoleAssignments` | `/v1.0/servicePrincipals?$select=id`, then `/v1.0/servicePrincipals/{id}/appRoleAssignedTo?$select=id,appRoleId,principalId,principalType,resourceId,createdDateTime` | `appRoleAssignment` with opaque assignment ID and listed fields; `appRoleAssignmentPrincipal` points to the typed principal; `appRoleAssignmentResource` points to the resource service principal |
+| `applicationsSso.applicationOwners` | `/v1.0/applications?$select=id`, then `/v1.0/applications/{id}/owners?$select=id` | `applicationOwner` to a user, service principal, or unresolved directory object |
+| `applicationsSso.servicePrincipalOwners` | `/v1.0/servicePrincipals?$select=id`, then `/v1.0/servicePrincipals/{id}/owners?$select=id` | `servicePrincipalOwner` to a user, service principal, or unresolved directory object |
+| `applicationsSso.delegatedGrants` | `/v1.0/oauth2PermissionGrants?$select=id,clientId,resourceId,principalId,consentType,scope` | `oauth2PermissionGrant` with explicit client, resource, optional user and normalized scope names; links to those objects remain typed and may be unresolved |
 
 Role-assignment nodes preserve multiple assignments between the same endpoints.
 `User`, `Group`, and `ServicePrincipal` map to distinct canonical types. Unknown
@@ -50,8 +56,24 @@ or null principal type retains `directoryObject` plus the original reported valu
 and makes the section Partial. Missing/invalid mandatory IDs reject that row;
 a resource ID different from the parent produces a sanitized section error.
 The all-zero `appRoleId` is preserved as a default assignment, not interpreted as
-an unknown ID. Role definitions/names and requested permissions are not collected.
-No group expansion or transitive access relationship is generated.
+an unknown ID. No group expansion or transitive access relationship is generated.
+
+Application role and exposed OAuth scope evidence retains only stable IDs, values,
+enabled state and role member types or scope type. Requested permissions retain
+resource appId, role/scope kind and permission ID; these are requests, not grants.
+Sets are normalized and sorted, so a response-order change is not a configuration
+change. Display names, descriptions and unrelated manifest fields are discarded.
+Identifier and platform-specific redirect URI values are retained only as
+SHA-256 hashes of the exact strings. These hashes help identify a change, but
+cannot recreate or display the original URI; a consultant must obtain and review
+the target values independently. Missing and null fields remain unknown rather
+than becoming empty arrays.
+
+Owner endpoints retain only IDs and directory-object types, not user properties.
+Unknown types make the section partial. Delegated grants are separate from
+requested permissions and application app-role assignments. An all-principals
+grant is not expanded into individual users; a missing or contradictory consent
+type makes the section partial. These observations do not prove effective access.
 
 GUID-valued IDs are normalized; assignment IDs remain opaque. Application object
 ID, service-principal object ID and client appId are never interchangeable.
@@ -65,10 +87,11 @@ It does not acquire this family's richer SSO coverage or permissions checks.
 Missing metadata is not synthesized. Explicit null remains null, notably for
 `preferredSingleSignOnMode`: older SAML apps and OIDC apps can have no mode
 reported. `accountEnabled` and `appRoleAssignmentRequired` describe configuration,
-not successful sign-in. No `passwordCredentials`, `keyCredentials`, certificate
-data, tokens, SAML settings/payloads, URLs with query secrets, delegated OAuth
-grants, sign-in logs, conditional-access policies or content are selected or
-retained, even when unsolicited response fields contain them.
+not successful sign-in. The selected platform properties can contain URLs in
+transit; only the redirect hashes are retained. No raw URLs, `passwordCredentials`,
+`keyCredentials`, certificate data, tokens, SAML settings/payloads, sign-in logs,
+conditional-access policies or content are retained,
+even when unsolicited response fields contain them.
 
 ## Publication and incomplete coverage
 
@@ -124,6 +147,13 @@ review: this is not an automated access assessment. Manual qualifications never
 enter Graph coverage counters, current Graph property projections, association
 validation or effective-access calculations.
 
+The qualification mode also distinguishes OAuth client credentials and managed
+identities from interactive SSO. A managed identity belongs to its Azure resource;
+the mode does not imply it can be cloned as an app registration. Configuration
+fields, ownership and grants added above do not yet participate in automatic
+decision review. Unsupported federation or provisioning settings require
+separate evidence and consultant review.
+
 Apply the additive `SsoAssessments` migration explicitly; existing data is not
 rewritten. It includes composite workspace/project/environment/object/proof
 foreign keys, global EF filtering and SQL filter/block predicates. Azure deployment
@@ -157,5 +187,8 @@ Keep all real tenant data and credentials out of this public repository.
 Official API references:
 [applications](https://learn.microsoft.com/graph/api/application-list?view=graph-rest-1.0),
 [service principals](https://learn.microsoft.com/graph/api/serviceprincipal-list?view=graph-rest-1.0),
+[application owners](https://learn.microsoft.com/graph/api/application-list-owners?view=graph-rest-1.0),
+[service-principal owners](https://learn.microsoft.com/graph/api/serviceprincipal-list-owners?view=graph-rest-1.0),
+[delegated grants](https://learn.microsoft.com/graph/api/oauth2permissiongrant-list?view=graph-rest-1.0),
 [SSO mode semantics](https://learn.microsoft.com/graph/api/resources/serviceprincipal?view=graph-rest-1.0),
 [resource app-role assignments](https://learn.microsoft.com/graph/api/serviceprincipal-list-approleassignedto?view=graph-rest-1.0).
