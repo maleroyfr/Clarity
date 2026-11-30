@@ -21,6 +21,18 @@ internal sealed record ProjectedSection(SectionRun Section, Guid ExternalRunId, 
             && capability.Relations.ToHashSet(StringComparer.Ordinal).SetEquals(result.CoveredRelations);
     }
 
+    public bool IsRelationshipExhaustive(DiscoveryCatalog catalog)
+    {
+        if (Section.Coverage != CoverageStatus.Complete
+            || !catalog.Sections.TryGetValue(Section.CapabilityId, out var capability)) { return false; }
+        var result = JsonSerializer.Deserialize<SectionResult>(Section.ResultJson, ContractJson.Options)!;
+        var warningsAreInformational = result.Warnings.Count == 0
+            || Producer == ApplicationsSsoCollector.ProducerId && result.Scope.Kind == "tenant"
+                && result.Warnings.All(warning => warning.Code == "SsoMetadataOnly");
+        return warningsAreInformational && result.Errors.Count == 0
+            && capability.Relations.ToHashSet(StringComparer.Ordinal).SetEquals(result.CoveredRelations);
+    }
+
     internal static Task<List<ProjectedSection>> LoadAsync(ClarityDbContext db, Guid workspace, Guid environment, CancellationToken token) =>
         (from s in db.SectionRuns.AsNoTracking()
          join r in db.CollectionRuns on new { s.WorkspaceId, Id = s.RunId } equals new { r.WorkspaceId, r.Id }

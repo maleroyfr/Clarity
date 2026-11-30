@@ -27,6 +27,9 @@ public sealed class SsoDecisionBasisTests
         SsoDecisionBasis.Changes(recorded, Basis(new BasisValue("webRedirectUriHashes", "[\"a\",\"c\"]", false)))
             .ShouldBe([new BasisChange("webRedirectUriHashes", "[\"a\",\"b\"]", "[\"a\",\"c\"]")]);
         SsoDecisionBasis.RequiresReview(recorded, Basis(new BasisValue("webRedirectUriHashes", "[\"a\",\"c\"]", false))).ShouldBeTrue();
+        SsoDecisionBasis.Changes(Basis(new BasisValue("relationship:appRoleAssignmentResource", "[\"role\"]", false)),
+            Basis(new BasisValue("relationship:appRoleAssignmentResource", "[]", false)))
+            .ShouldBe([new BasisChange("relationship:appRoleAssignmentResource", "[\"role\"]", "[]")]);
         var flagged = System.Text.Json.JsonSerializer.Serialize(new[]
         {
             new BasisChange("webRedirectUriHashes", "[\"a\",\"b\"]", "[\"a\",\"c\"]")

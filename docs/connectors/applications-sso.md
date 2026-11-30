@@ -141,7 +141,9 @@ Stale revisions or metadata fingerprints reject the mutation atomically.
 A version-2 decision basis includes appId, audience, service-principal type,
 enabled state, assignment requirement, configured SSO mode, recreation-relevant
 application configuration and supported owner, assignment and grant relations.
-Only fields and relations from complete, warning-free sections are compared.
+Only fields and relations from complete sections without data-quality warnings
+are compared. The `SsoMetadataOnly` caution remains visible but does not prevent
+comparison of the explicitly collected configuration and relationship sets.
 Equivalent refreshes, display-name changes, missing or partial evidence, and
 conflicting values do not create a review or clear an existing one without
 complete evidence of reversion. A newly available field requires the

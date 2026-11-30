@@ -397,8 +397,10 @@ public sealed partial class GraphTests
         (await db.InventoryRelationships.ToListAsync()).ShouldAllBe(x => x.Origin == RelationshipOrigin.Observed);
         await CollectAsync(connection, sections);
         (await db.InventoryObjects.AsNoTracking().SingleAsync(x => x.Id == subject)).Presence.ShouldBe(InventoryPresence.Observed);
-        (await db.InventoryRelationships.AsNoTracking().SingleAsync(x => x.RelationType == "appRoleAssignmentPrincipal")).IsCurrent.ShouldBeTrue();
-        (await qualifications.ReadAsync(fixture.Project.Id, subject)).Current!.Revision.ShouldBe(2);
+        (await db.InventoryRelationships.AsNoTracking().SingleAsync(x => x.RelationType == "appRoleAssignmentPrincipal")).IsCurrent.ShouldBeFalse();
+        var assignmentChange = await qualifications.ReadAsync(fixture.Project.Id, subject);
+        assignmentChange.Current!.Revision.ShouldBe(2);
+        assignmentChange.NeedsReview.ShouldBeTrue();
 
         var other = await fixture.OtherWorkspaceAsync();
         var outsider = new SsoQualificationService(other.Factory, other.Access, other.Scope);

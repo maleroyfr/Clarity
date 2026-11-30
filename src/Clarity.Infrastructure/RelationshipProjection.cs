@@ -27,7 +27,7 @@ internal static class RelationshipProjection
         var aliases = (await db.AlternateKeyPeriods.AsNoTracking().Where(x => x.WorkspaceId == workspace && x.EnvironmentId == environment)
             .ToListAsync(token)).ToLookup(x => (x.Namespace, AlternateKeyProjection.Normalize(x.Namespace, x.OriginalValue)));
         var sections = (await ProjectedSection.LoadAsync(db, workspace, environment, token)).ToDictionary(x => x.Section.Id);
-        var exhaustive = sections.Values.Where(x => x.IsExhaustive(catalog)).ToLookup(x => x.Stream);
+        var exhaustive = sections.Values.Where(x => x.IsRelationshipExhaustive(catalog)).ToLookup(x => x.Stream);
         var desired = new Dictionary<Guid, InventoryRelationship>();
         var desiredSupports = new Dictionary<Guid, Guid>();
 
@@ -43,7 +43,7 @@ internal static class RelationshipProjection
                 var last = stream.First();
                 using var properties = JsonDocument.Parse(last.Row.PropertiesJson);
                 return !(properties.RootElement.TryGetProperty("deleted", out var removed) && removed.ValueKind == JsonValueKind.True)
-                    && !(last.Source.IsExhaustive(catalog) && exhaustive[last.Source.Stream].Any(s => s.Started > last.Source.Completed));
+                    && !(last.Source.IsRelationshipExhaustive(catalog) && exhaustive[last.Source.Stream].Any(s => s.Started > last.Source.Completed));
             });
             var edge = new InventoryRelationship
             {

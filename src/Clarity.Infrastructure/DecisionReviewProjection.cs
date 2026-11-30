@@ -49,7 +49,7 @@ internal static class DecisionReviewProjection
         foreach (var chunk in objectIds.Chunk(500))
         {
             var items = await db.InventoryObjects.AsNoTracking().Where(i => i.WorkspaceId == workspace && chunk.Contains(i.Id))
-                .Select(i => new { i.Id, i.Presence }).ToListAsync(token);
+                .Select(i => new { i.Id, i.Presence, i.EnvironmentId, i.Type }).ToListAsync(token);
             var values = await db.CurrentValues.AsNoTracking().Where(v => v.WorkspaceId == workspace && chunk.Contains(v.ObjectId) && Fields.Contains(v.Field))
                 .Select(v => new
                 {
@@ -68,9 +68,6 @@ internal static class DecisionReviewProjection
                 .ToLookup(v => v.ObjectId, v => new BasisValue(v.Field, v.ValueJson, v.Conflicting));
             foreach (var item in items)
             { result[item.Id] = new(item.Presence, allValues[item.Id].ToList(), ssoValues[item.Id].ToList()); }
-        }
-        foreach (var chunk in objectIds.Chunk(500))
-        {
             var links = await (from edge in db.InventoryRelationships.AsNoTracking()
                                join support in db.RelationshipSupports.AsNoTracking()
                                    on new { edge.WorkspaceId, RelationshipId = edge.Id } equals new { support.WorkspaceId, support.RelationshipId }
@@ -90,18 +87,49 @@ internal static class DecisionReviewProjection
                                    section.Coverage,
                                    section.ResultJson
                                }).ToListAsync(token);
-            foreach (var group in links.Where(link => ComparableRelation(link.Coverage, link.ResultJson, link.RelationType))
-                         .SelectMany(link => new[] { (Id: link.FromObjectId, Link: link), (Id: link.ToObjectId, Link: link) })
-                         .Where(item => item.Id.HasValue && chunk.Contains(item.Id.Value))
-                         .GroupBy(item => (Id: item.Id!.Value, item.Link.RelationType)))
+            var linked = links.Where(link => ComparableRelation(link.Coverage, link.ResultJson, link.RelationType))
+                .SelectMany(link => new[] { (Id: link.FromObjectId, Link: link), (Id: link.ToObjectId, Link: link) })
+                .Where(item => item.Id.HasValue && chunk.Contains(item.Id.Value))
+                .GroupBy(item => (Id: item.Id!.Value, item.Link.RelationType))
+                .ToDictionary(group => group.Key, group => group.Select(item =>
+                    JsonSerializer.Serialize(new[] { item.Link.RelationType, item.Link.FromJson, item.Link.ToJson }))
+                    .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray());
+            var environments = items.Select(item => item.EnvironmentId).Distinct().ToArray();
+            var sections = await (from section in db.SectionRuns.AsNoTracking()
+                                  join run in db.CollectionRuns.AsNoTracking()
+                                      on new { section.WorkspaceId, Id = section.RunId } equals new { run.WorkspaceId, run.Id }
+                                  where section.WorkspaceId == workspace && environments.Contains(run.EnvironmentId)
+                                      && section.PublishedAtUtc != null && section.Coverage == CoverageStatus.Complete
+                                      && run.Channel == CollectionChannel.Graph && run.ProducerId == ApplicationsSsoCollector.ProducerId
+                                  select new
+                                  {
+                                      run.EnvironmentId,
+                                      run.ProducerVersion,
+                                      run.ConnectionId,
+                                      run.StartedAtUtc,
+                                      run.CompletedAtUtc,
+                                      run.ExternalRunId,
+                                      section.CapabilityId,
+                                      section.ScopeHash,
+                                      section.ResultJson
+                                  }).ToListAsync(token);
+            var comparableRelations = sections.GroupBy(section => (section.EnvironmentId, section.ProducerVersion,
+                    section.ConnectionId, section.CapabilityId, section.ScopeHash))
+                .Select(group => group.OrderByDescending(section => section.StartedAtUtc)
+                    .ThenByDescending(section => section.CompletedAtUtc).ThenByDescending(section => section.ExternalRunId).First())
+                .SelectMany(section => CoveredSsoRelations(section.ResultJson).Select(relation => (section.EnvironmentId, relation)))
+                .ToHashSet();
+            foreach (var item in items)
             {
-                if (!result.TryGetValue(group.Key.Id, out var fact)) { continue; }
-                var canonical = group.Select(item => JsonSerializer.Serialize(new[] { item.Link.RelationType, item.Link.FromJson, item.Link.ToJson }))
-                    .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
-                result[group.Key.Id] = fact with
+                if (!result.TryGetValue(item.Id, out var fact)) { continue; }
+                var additions = new List<BasisValue>();
+                foreach (var relation in SsoApplicableRelations(item.Type))
                 {
-                    SsoValues = [.. fact.SsoValues, new("relationship:" + group.Key.RelationType, JsonSerializer.Serialize(canonical), false)]
-                };
+                    if (!comparableRelations.Contains((item.EnvironmentId, relation))) { continue; }
+                    var canonical = linked.GetValueOrDefault((item.Id, relation)) ?? [];
+                    additions.Add(new("relationship:" + relation, JsonSerializer.Serialize(canonical), false));
+                }
+                if (additions.Count != 0) { result[item.Id] = fact with { SsoValues = [.. fact.SsoValues, .. additions] }; }
             }
         }
         return result;
@@ -110,15 +138,39 @@ internal static class DecisionReviewProjection
         {
             if (coverage != CoverageStatus.Complete) { return false; }
             var proof = JsonSerializer.Deserialize<SectionResult>(resultJson, ContractJson.Options);
-            return proof is { Warnings.Count: 0, Errors.Count: 0 } && proof.CoveredFields.Contains(field, StringComparer.Ordinal);
+            return HasComparableSsoCaution(proof) && proof!.Scope.Kind == "tenant" && proof.CoveredFields.Contains(field, StringComparer.Ordinal);
         }
 
         static bool ComparableRelation(CoverageStatus coverage, string resultJson, string relation)
         {
             if (coverage != CoverageStatus.Complete) { return false; }
             var proof = JsonSerializer.Deserialize<SectionResult>(resultJson, ContractJson.Options);
-            return proof is { Warnings.Count: 0, Errors.Count: 0 } && proof.CoveredRelations.Contains(relation, StringComparer.Ordinal);
+            return HasComparableSsoCaution(proof) && proof!.Scope.Kind == "tenant" && proof.CoveredRelations.Contains(relation, StringComparer.Ordinal);
         }
+
+        static IEnumerable<string> CoveredSsoRelations(string resultJson)
+        {
+            var proof = JsonSerializer.Deserialize<SectionResult>(resultJson, ContractJson.Options);
+            if (!HasComparableSsoCaution(proof) || proof!.Scope.Kind != "tenant") { yield break; }
+            foreach (var relation in proof.CoveredRelations)
+            {
+                if (SsoDecisionBasis.Relations.Contains(relation, StringComparer.Ordinal)) { yield return relation; }
+            }
+        }
+
+        static bool HasComparableSsoCaution(SectionResult? proof) => proof is { Errors.Count: 0 }
+            && proof.Warnings.All(warning => warning.Code == "SsoMetadataOnly");
+
+        static IReadOnlyList<string> SsoApplicableRelations(string type) => type switch
+        {
+            "application" => ["servicePrincipalForApplication", "applicationOwner"],
+            "servicePrincipal" =>
+            [
+                "servicePrincipalForApplication", "appRoleAssignmentPrincipal", "appRoleAssignmentResource",
+                "servicePrincipalOwner", "delegatedGrantClient", "delegatedGrantResource"
+            ],
+            _ => []
+        };
     }
 
     /// <summary>Recomputes review flags of every recorded scope decision and latest assessment on these objects; returns the flagged count.</summary>
