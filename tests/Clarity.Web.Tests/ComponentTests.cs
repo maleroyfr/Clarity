@@ -104,6 +104,41 @@ public class ComponentTests : BunitContext
     }
 
     [Fact]
+    public async Task Grid_ignores_failures_from_a_superseded_load()
+    {
+        var superseded = new TaskCompletionSource<PageResult<ClientWorkspace>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        Task<PageResult<ClientWorkspace>> Load(PageRequest request, CancellationToken cancellationToken)
+        {
+            if (Interlocked.Increment(ref calls) > 1)
+            {
+                return Task.FromResult(new PageResult<ClientWorkspace>([new ClientWorkspace { Name = "Synthetic" }], 1));
+            }
+            // SQL providers report a cancelled command with their own token or as a provider exception.
+            cancellationToken.Register(() => superseded.TrySetException(new TaskCanceledException()));
+            return superseded.Task;
+        }
+        RenderFragment columns = builder =>
+        {
+            builder.OpenComponent<PropertyColumn<ClientWorkspace, string>>(0);
+            builder.AddAttribute(1, "Property", (System.Linq.Expressions.Expression<Func<ClientWorkspace, string>>)(item => item.Name));
+            builder.AddAttribute(2, "Title", "Nom");
+            builder.CloseComponent();
+        };
+        var component = Render<ClarityGrid<ClientWorkspace>>(parameters => parameters.Add(x => x.Load, Load).Add(x => x.Columns, columns));
+        component.WaitForAssertion(() => calls.ShouldBe(1));
+
+        // A parent re-render while the first page is loading makes the grid start a new load and cancel the first.
+        component.Render(parameters => parameters.Add(x => x.Load, Load).Add(x => x.Columns, columns));
+        component.WaitForAssertion(() => superseded.Task.IsFaulted.ShouldBeTrue());
+        await component.InvokeAsync(() => { });
+        await component.InvokeAsync(() => { });
+
+        component.FindAll("fluent-message-bar[intent='error']").ShouldBeEmpty();
+        component.WaitForAssertion(() => component.Markup.ShouldContain("Synthetic"));
+    }
+
+    [Fact]
     public void Report_preview_shows_recognized_columns_rejected_rows_origin_and_declared_limits_in_french()
     {
         var tenant = Guid.NewGuid().ToString();

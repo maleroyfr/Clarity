@@ -27,9 +27,17 @@
     private async ValueTask<GridItemsProviderResult<TGridItem>> ProvideAsync(GridItemsProviderRequest<TGridItem> request)
     {
         var sort = request.GetSortByProperties().FirstOrDefault();
-        var result = await Load(new(request.StartIndex, request.Count ?? 20, Search, sort.Direction == DataGridSortDirection.Descending,
-            sort.PropertyName), request.CancellationToken);
-        return GridItemsProviderResult.From(result.Items.ToArray(), result.TotalCount);
+        try
+        {
+            var result = await Load(new(request.StartIndex, request.Count ?? 20, Search, sort.Direction == DataGridSortDirection.Descending,
+                sort.PropertyName), request.CancellationToken);
+            return GridItemsProviderResult.From(result.Items.ToArray(), result.TotalCount);
+        }
+        catch (Exception exception) when (request.CancellationToken.IsCancellationRequested)
+        {
+            // The grid only ignores cancellations carrying its own token; SQL providers report superseded loads differently.
+            throw new OperationCanceledException(null, exception, request.CancellationToken);
+        }
     }
 
     private bool HandleError(Exception exception)
