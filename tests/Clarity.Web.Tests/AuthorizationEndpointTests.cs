@@ -78,6 +78,24 @@ public class AuthorizationEndpointTests
     }
 
     [Fact]
+    public async Task Header_client_search_filters_the_authorized_directory_and_shares_its_query()
+    {
+        await using var app = new FoundationApplication();
+        await app.SeedAsync();
+        using var reader = await app.CreatePersonaClientAsync("reader");
+        var ct = TestContext.Current.CancellationToken;
+        var parser = new AngleSharp.Html.Parser.HtmlParser();
+
+        var found = parser.ParseDocument(await reader.GetStringAsync("/?q=Alpha", ct));
+        found.QuerySelector("form[action='/'][method='get'] [name='q']").ShouldNotBeNull();
+        found.QuerySelector("main tbody")!.TextContent.ShouldContain("Synthetic Alpha");
+        found.QuerySelector("main fluent-text-input[value='Alpha']").ShouldNotBeNull();
+        var excluded = parser.ParseDocument(await reader.GetStringAsync("/?q=Beta", ct));
+        excluded.QuerySelector("main")!.TextContent.ShouldNotContain("Synthetic Alpha");
+        excluded.QuerySelector("main")!.TextContent.ShouldNotContain("Synthetic Beta");
+    }
+
+    [Fact]
     public async Task Inventory_deep_links_reveal_selected_filters_and_shortcuts_only_for_the_authorized_project()
     {
         await using var app = new FoundationApplication();

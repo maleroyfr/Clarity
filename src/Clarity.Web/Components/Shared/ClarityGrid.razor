@@ -12,7 +12,7 @@
             <ErrorContent><FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Text["Error"] <FluentButton Appearance="ButtonAppearance.Subtle" OnClick="RefreshAsync">@Text["Reload"]</FluentButton></FluentMessageBar></ErrorContent>
         </FluentDataGrid>
     </div>
-    <FluentPaginator State="_pagination" aria-label="@Text["Page"]" />
+    <FluentPaginator State="_pagination" Padding="@Padding.Horizontal3" aria-label="@Text["Page"]" />
 </FluentCard>
 
 @code {

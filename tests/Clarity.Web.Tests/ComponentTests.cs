@@ -1,7 +1,9 @@
+using System.Security.Claims;
 using Bunit;
 using Clarity.Contracts;
 using Clarity.Core;
 using Clarity.Infrastructure;
+using Clarity.Web.Components.Layout;
 using Clarity.Web.Components.Shared;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +21,27 @@ public class ComponentTests : BunitContext
         Services.AddFluentUIComponents();
         Services.AddSingleton<IFluentLocalizer, FluentUiLocalizer>();
         JSInterop.Mode = JSRuntimeMode.Loose;
+    }
+
+    [Fact]
+    public void Profile_uses_account_claims_without_exposing_development_actions()
+    {
+        var user = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim("name", "Taylor Example"), new Claim("preferred_username", "alias"), new Claim("email", "taylor@example.invalid")], "test"));
+        var profile = Render<AccountMenu>(p => p.Add(x => x.User, user));
+        profile.Find("button[aria-haspopup='dialog']").GetAttribute("aria-label").ShouldNotBeNull().ShouldContain("Taylor Example");
+        var details = profile.FindComponent<FluentProfilePopover>().Instance;
+        details.EMail.ShouldBe("taylor@example.invalid");
+        details.ImageInitials.ShouldBe("TE");
+        profile.FindAll("form[action='/development/persona']").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Profile_without_name_or_email_has_a_localized_account_label()
+    {
+        var profile = Render<AccountMenu>(p => p.Add(x => x.User, new ClaimsPrincipal(new ClaimsIdentity([], "test"))));
+        profile.Find("button[aria-haspopup='dialog']").GetAttribute("aria-label").ShouldNotBeNull().ShouldContain("Compte connecté");
+        profile.FindAll("img").ShouldBeEmpty();
     }
 
     [Fact]

@@ -3,10 +3,10 @@
         <TitleTemplate><FluentText Id="@_titleId" As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold">@Title</FluentText></TitleTemplate>
         <TitleActionTemplate><FluentButton Appearance="ButtonAppearance.Subtle" IconOnly="true" IconStart="@(new Icons.Regular.Size20.Dismiss())" aria-label="@Text["Close"]" Title="@Text["Close"]" OnClick="DismissAsync" /></TitleActionTemplate>
         <ChildContent>
-            <div class="drawer-content">
+            <FluentStack Orientation="Orientation.Vertical" VerticalGap="var(--spacingVerticalL)" Class="drawer-content" Padding="@Padding.Top4">
                 @if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
                 @ChildContent
-            </div>
+            </FluentStack>
         </ChildContent>
     </FluentDialogBody>
 </FluentDialog>

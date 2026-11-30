@@ -25,16 +25,16 @@
             </ol>
             <FluentLink Href="https://github.com/maleroyfr/Clarity/blob/main/docs/local-development.md">@Text["LocalGuideLink"]</FluentLink>
         </div>
-        <aside>
+        <aside><FluentCard Appearance="CardAppearance.Filled" Shadow="CardShadow.None" Padding="@Padding.All4">
             <FluentIcon Value="@(new Icons.Regular.Size24.FolderPeople())" Color="Color.Primary" aria-hidden="true" />
             <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["SetupAccessHeading"]</FluentText>
             <p>@Text["SetupAccessHint"]</p>
-        </aside>
+        </FluentCard></aside>
     </section>
 }
 else
 {
-    <DirectorySearch @bind-Value="_search" />
+    <DirectorySearch Value="@_search" ValueChanged="ChangeSearch" />
     <ClarityGrid TGridItem="ClientWorkspace" @key="_search" Load="LoadAsync" Search="@_search" @ref="_grid">
         <Columns>
             <PropertyColumn Property="@(x => x.Name)" Title="@Text["Name"]" Sortable="true" />
@@ -85,7 +85,11 @@ else
 
 @code {
     private bool Configured => !Environment.IsDevelopment() || !string.IsNullOrWhiteSpace(Configuration.GetConnectionString("Clarity"));
-    private string _search = "", _name = "", _tenantId = "", _objectId = "";
+    [SupplyParameterFromQuery(Name = "q")] private string? Query { get; set; }
+    [Inject] private NavigationManager Navigation { get; set; } = default!;
+    private string _search => Query is { Length: > 200 } ? Query[..200].Trim() : Query?.Trim() ?? "";
+    private void ChangeSearch(string value) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("q", value.Length == 0 ? null : value));
+    private string _name = "", _tenantId = "", _objectId = "";
     private bool _create;
     private Guid _operationId = Guid.NewGuid();
     private ClientWorkspace? _archive, _memberWorkspace;

@@ -39,14 +39,31 @@ Production requires Entra configuration and SQL; missing configuration does not
 fall back to a fake identity. Business labels are neutral French resources with
 `fr-FR` request culture.
 
-The Interactive Server layout follows the system light/dark preference through
-`IThemeService`. Leave the Fluent JS initializer, `use-reboot`, the app's scoped
-CSS bundle (which imports the library bundle), and `FluentProviders` in place.
+The header uses the v5.1 `DesktopMobile` hamburger: it collapses the desktop
+navigation pane and opens a modal drawer on small screens. Client search runs
+against the authorized client directory and is omitted when SQL is unconfigured.
+The Fluent profile menu uses the signed-in user's claims or initials, never a
+remote photo lookup. Only Development/Testing offers the local persona switch.
+The application has a sign-in route but no sign-out route.
+
+The Fluent initializer restores the browser's theme preference (system by
+default); the header menu sets light, dark or system via `IThemeService`. The
+first-paint script reads Fluent's saved mode only to match the browser canvas
+before the initializer runs. There is no second preference store. Leave
+`use-reboot`, the app's scoped CSS bundle (which imports the library bundle),
+and `FluentProviders` in place.
 Choose Fluent UI Blazor v5 components for controls, navigation and feedback;
 reserve HTML for semantics and native browser contracts. Use Fluent design tokens
 for layout overrides. Check APIs with the Fluent UI Blazor skill and MCP, then
 confirm against the installed package: the skill also covers v4, and the server
 can document a different v5 minor version.
+
+Use the built-in spacing helpers and common styles before adding CSS. Keep
+application CSS for composition (responsive columns, readable widths, overflow),
+the Clarity masthead color, focus targets and disconnected/reconnect states.
+Let Fluent style its own grid cells, row states, inputs and buttons. Local
+setup is an operator checklist, not a wizard: the browser cannot configure
+SQL, apply migrations or grant itself access.
 
 The navigation rail separates application destinations from English reference
 guides. An authorized project adds direct links to its collections, matching

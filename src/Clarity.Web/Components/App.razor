@@ -4,7 +4,9 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <BasePath />
+    <script src="@Assets["first-paint.js"]"></script>
     <ResourcePreloader />
     <link rel="stylesheet" href="@Assets["Clarity.Web.styles.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
@@ -15,6 +17,7 @@
 <body use-reboot>
     <Routes @rendermode="InteractiveServer" />
     <ReconnectModal />
+    <script type="module" src="@Assets["Components/Layout/MainLayout.razor.js"]"></script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
 

@@ -61,7 +61,15 @@
   <data name="Scope" xml:space="preserve"><value>Périmètre</value></data>
   <data name="Comparison" xml:space="preserve"><value>Comparaison</value></data>
   <data name="Exports" xml:space="preserve"><value>Exports</value></data>
-  <data name="Tagline" xml:space="preserve"><value>Préparer la migration, comprendre l'existant.</value></data>
+  <data name="ClientSearch" xml:space="preserve"><value>Rechercher un client</value></data>
+  <data name="ClientSearchHint" xml:space="preserve"><value>Nom du client…</value></data>
+  <data name="ChoosePersona" xml:space="preserve"><value>Identité à utiliser</value></data>
+  <data name="SignedInAccount" xml:space="preserve"><value>Compte connecté</value></data>
+  <data name="ProfileOf" xml:space="preserve"><value>Profil : {0}</value></data>
+  <data name="ThemePreference" xml:space="preserve"><value>Choisir le thème</value></data>
+  <data name="Theme_System" xml:space="preserve"><value>Utiliser le thème du système</value></data>
+  <data name="Theme_Light" xml:space="preserve"><value>Clair</value></data>
+  <data name="Theme_Dark" xml:space="preserve"><value>Sombre</value></data>
   <data name="ClientIntro" xml:space="preserve"><value>Retrouvez vos espaces clients et leurs dossiers d'inventaire.</value></data>
   <data name="Search" xml:space="preserve"><value>Rechercher par nom</value></data>
   <data name="SearchAction" xml:space="preserve"><value>Rechercher</value></data>

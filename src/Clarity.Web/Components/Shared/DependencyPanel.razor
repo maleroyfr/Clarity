@@ -41,7 +41,7 @@ else
             <li>@Text["UnresolvedLinks"] : @analysis.UnresolvedLinks.ToString("N0")</li>
         </ul>
         <p>@Text["DependencyVolumeHint"]</p>
-        <FluentDataGrid TGridItem="DependencyFamilyCoverage" Items="@(analysis.Coverage.AsQueryable())" aria-label="@Text["AnalysisCoverage"]">
+        <FluentDataGrid Class="scrollable-grid" TGridItem="DependencyFamilyCoverage" Items="@(analysis.Coverage.AsQueryable())" aria-label="@Text["AnalysisCoverage"]">
             <TemplateColumn Title="@Text["DependencyFamily"]" Context="coverage">@Text[$"DependencyFamily_{coverage.Family}"]</TemplateColumn>
             <TemplateColumn Title="@Text["DependencyResources"]" Context="coverage">@{ var count = analysis.Families.FirstOrDefault(f => f.Family == coverage.Family); }
                 @(count?.Resources ?? 0) · @Text["DependencyClassification_Shared"] : @(count?.Shared ?? 0)</TemplateColumn>

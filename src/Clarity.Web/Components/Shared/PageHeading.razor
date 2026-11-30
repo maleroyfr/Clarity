@@ -1,10 +1,10 @@
 <header class="page-heading">
     <div class="page-identity">
         <FluentText As="TextTag.H1" Size="TextSize.Size800" Weight="TextWeight.Semibold" Block="true">@Title</FluentText>
-        @if (Metadata is not null) { <div class="heading-meta">@Metadata</div> }
+        @if (Metadata is not null) { <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalS)" Margin="@Margin.Top2">@Metadata</FluentStack> }
         @if (!string.IsNullOrEmpty(Description)) { <p>@Description</p> }
     </div>
-    @if (Actions is not null) { <div class="heading-actions">@Actions</div> }
+    @Actions
 </header>
 
 @code {

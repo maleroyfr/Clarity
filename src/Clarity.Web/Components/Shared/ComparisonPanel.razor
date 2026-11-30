@@ -58,7 +58,7 @@
                     · @Text["RelationsUnknown"] : @comparison.RelationsUnknown.ToString("N0")</li>
             </ul>
             <p>@Text["ComparisonRemovalHint"]</p>
-            <FluentDataGrid TGridItem="ComparisonUnit" Items="@(comparison.Units.AsQueryable())" aria-label="@Text["ComparisonUnits"]">
+            <FluentDataGrid Class="scrollable-grid" TGridItem="ComparisonUnit" Items="@(comparison.Units.AsQueryable())" aria-label="@Text["ComparisonUnits"]">
                 <TemplateColumn Title="@Text["Sections"]" Context="unit">@unit.CapabilityId</TemplateColumn>
                 <TemplateColumn Title="@Text["Scope"]" Context="unit">@unit.ScopeKind · @unit.ScopeValue</TemplateColumn>
                 <TemplateColumn Title="@Text["ComparisonStatus"]" Context="unit">@Text[$"UnitComparison_{unit.Comparison}"]</TemplateColumn>
@@ -112,7 +112,7 @@
 @if (_detail is { } item)
 {
     <DetailPanel Title="@($"{Text["ChangeDetails"]} · {item.DisplayName ?? item.ObjectId.ToString()}")" Error="@Error" Close="@(() => _detail = null)">
-        <FluentDataGrid TGridItem="FieldChange" Items="@(item.Changes.AsQueryable())" aria-label="@Text["ChangeDetails"]">
+        <FluentDataGrid Class="scrollable-grid" TGridItem="FieldChange" Items="@(item.Changes.AsQueryable())" aria-label="@Text["ChangeDetails"]">
             <TemplateColumn Title="@Text["Field"]" Context="change">@change.Field</TemplateColumn>
             <TemplateColumn Title="@Text["ValueBefore"]" Context="change">@(change.Before ?? Text["NotCollected"].Value)</TemplateColumn>
             <TemplateColumn Title="@Text["ValueAfter"]" Context="change">@(change.After ?? Text["NotCollected"].Value)</TemplateColumn>

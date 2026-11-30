@@ -1,24 +1,42 @@
 @inherits LayoutComponentBase
 @using Microsoft.AspNetCore.Components.Sections
 @inject IWebHostEnvironment Environment
-@inject IThemeService ThemeService
+@inject IConfiguration Configuration
 
 <a class="skip-link" href="#main-content" @onclick="FocusMainAsync" @onclick:preventDefault>@Text["SkipNavigation"]</a>
-<FluentLayout NavigationDeferredLoading="true">
-    <FluentLayoutItem Area="LayoutArea.Header" Class="masthead" role="banner" Padding="@Padding.Horizontal4">
-        <FluentStack VerticalAlignment="VerticalAlignment.Center" Height="100%" HorizontalGap="var(--spacingHorizontalL)">
-            <FluentLayoutHamburger IconTitle="@Text["Navigation"]" PanelHeader="@Text["Navigation"]" />
-            <FluentLink Href="/" Class="wordmark"><span class="brand-lockup"><FluentIcon Value="@(new Icons.Regular.Size24.Layer())" aria-hidden="true" /><FluentText Size="TextSize.Size500" Weight="TextWeight.Semibold">Clarity</FluentText></span></FluentLink>
-            <span class="brand-description">@Text["Tagline"]</span>
+<FluentLayout Id="app-layout" NavigationDeferredLoading="true">
+    <FluentLayoutItem Area="LayoutArea.Header" Height="44px" Class="masthead" Style="@CommonStyles.BrandBackground" role="banner" Padding="@Padding.Horizontal2">
+        <FluentStack VerticalAlignment="VerticalAlignment.Center" Height="100%" HorizontalGap="var(--spacingHorizontalXS)">
+            <clarity-navigation>
+                <FluentLayoutHamburger Id="navigation-toggle" Display="HamburgerDisplay.DesktopMobile" Margin="@Margin.Horizontal2"
+                                       IconTitle="@Text["Navigation"]" PanelHeader="@Text["Navigation"]" />
+            </clarity-navigation>
+            <FluentLink Href="/" Class="wordmark" Margin="@Margin.Horizontal2"><FluentStack Width="auto" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalXS)">
+                <FluentIcon Value="@(new Icons.Regular.Size24.Layer())" aria-hidden="true" /><FluentText Size="TextSize.Size500" Weight="TextWeight.Semibold">Clarity</FluentText>
+            </FluentStack></FluentLink>
             <FluentSpacer />
-            <AuthorizeView><Authorized>
-                @if (IsLocal) { <PersonaPicker Current="@context.User.Identity?.Name" /> }
-                else { <FluentText Truncate="true">@context.User.Identity?.Name</FluentText> }
-            </Authorized></AuthorizeView>
+            <AuthorizeView>
+                @if (!Environment.IsDevelopment() || !string.IsNullOrWhiteSpace(Configuration.GetConnectionString("Clarity")))
+                {
+                    <form class="masthead-search" action="/" method="get" role="search" aria-label="@Text["ClientSearch"]">
+                        <FluentTextInput Name="q" TextInputType="TextInputType.Search" Width="100%" MaxLength="200" AriaLabel="@Text["ClientSearch"]" Placeholder="@Text["ClientSearchHint"]">
+                            <StartTemplate><FluentIcon Value="@(new Icons.Regular.Size16.Search())" aria-hidden="true" /></StartTemplate>
+                        </FluentTextInput>
+                    </form>
+                }
+            </AuthorizeView>
+            <FluentAnchorButton Href="https://github.com/maleroyfr/Clarity/blob/main/docs/local-development.md" Appearance="ButtonAppearance.Transparent"
+                                IconStart="@(new Icons.Regular.Size20.BookOpen().WithColor(SystemColors.Neutral.ForegroundOnBrand))"
+                                IconOnly="true" Title="@Text["LocalGuideLink"]" aria-label="@Text["LocalGuideLink"]" hidden-when="xs" />
+            <ThemePicker />
+            <AuthorizeView>
+                <Authorized><AccountMenu User="@context.User" Local="IsLocal" /></Authorized>
+                <NotAuthorized><FluentLink Class="wordmark" Href="/authentication/login" ForceLoad="true">@Text["SignIn"]</FluentLink></NotAuthorized>
+            </AuthorizeView>
         </FluentStack>
     </FluentLayoutItem>
-    <FluentLayoutItem Area="LayoutArea.Navigation" Width="248px" Class="navigation-pane">
-        <FluentNav aria-label="@Text["Navigation"]" UseIcons="true">
+    <FluentLayoutItem Id="workspace-navigation" Area="LayoutArea.Navigation" Width="248px" Class="navigation-pane">
+        <FluentNav aria-label="@Text["Navigation"]" UseIcons="true" Padding="@Padding.Bottom3">
             <FluentNavSectionHeader Title="@Text["WorkspaceNavigation"]" />
             <FluentNavItem Href="/" Match="NavLinkMatch.All" IconRest="@(new Icons.Regular.Size20.FolderPeople())">
                 @Text["Clients"]
@@ -31,7 +49,7 @@
             <FluentNavItem Href="https://github.com/maleroyfr/Clarity/blob/main/docs/discovery.md" IconRest="@(new Icons.Regular.Size20.DocumentSearch())">@Text["DiscoveryGuideLink"]</FluentNavItem>
         </FluentNav>
     </FluentLayoutItem>
-    <FluentLayoutItem Area="LayoutArea.Content" Class="workspace">
+    <FluentLayoutItem Area="LayoutArea.Content" Class="workspace" Style="@CommonStyles.NeutralBackground">
         <main id="main-content" tabindex="-1" @ref="_main">
             @Body
         </main>
@@ -48,9 +66,4 @@
     private ElementReference _main;
     private async Task FocusMainAsync() => await _main.FocusAsync();
     private bool IsLocal => Environment.IsDevelopment() || Environment.IsEnvironment("Testing");
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender) { await ThemeService.SetThemeAsync(ThemeMode.System); }
-    }
 }

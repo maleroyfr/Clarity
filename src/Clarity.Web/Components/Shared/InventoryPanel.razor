@@ -9,9 +9,10 @@
 <section aria-label="@Text["Inventory"]">
     <FluentText As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold" Block="true">@Text["Inventory"] · @Text[Side.ToString()]</FluentText>
     @if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
-    <form class="inventory-search" role="search" @onsubmit="Apply" @onsubmit:preventDefault>
-        <div class="search-tools">
-            <FluentTextInput TextInputType="TextInputType.Search" Label="@Text["InventorySearch"]" @bind-Value="_search">
+    <FluentCard Appearance="CardAppearance.Filled" Shadow="CardShadow.None" Padding="@Padding.All4">
+    <form role="search" @onsubmit="Apply" @onsubmit:preventDefault>
+        <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Bottom" HorizontalGap="var(--spacingHorizontalS)" VerticalGap="var(--spacingVerticalS)">
+            <FluentTextInput Width="min(24rem, 100%)" Margin="@Margin.All0" TextInputType="TextInputType.Search" Label="@Text["InventorySearch"]" @bind-Value="_search">
                 <StartTemplate><FluentIcon Value="@(new Icons.Regular.Size16.Search())" aria-hidden="true" /></StartTemplate>
             </FluentTextInput>
             <FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary">@Text["SearchAction"]</FluentButton>
@@ -19,7 +20,7 @@
                           aria-expanded="@(_filtersOpen ? "true" : "false")" aria-controls="inventory-filters" OnClick="@(() => _filtersOpen = !_filtersOpen)">
                 @Text["InventoryFilters"]@if (AppliedFilterCount > 0) { <span> (@AppliedFilterCount)</span> }
             </FluentButton>
-        </div>
+        </FluentStack>
         <div class="filter-form" hidden="@(!_filtersOpen)" id="inventory-filters">
             <FluentSelect TOption="string" TValue="string" Label="@Text["CollectionEnvironment"]" @bind-Value="_environment">
                 <FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
@@ -39,6 +40,7 @@
             <datalist id="inventory-runs">@foreach (var r in _options.RecentRuns) { <option value="@r.Id">@r.Date.ToString("g") · @r.Producer</option> }</datalist>
         </div>
     </form>
+    </FluentCard>
     @if (_filter is not null)
     {
         @if (Population == true || Unresolved == true || Conflicts == true || Volume != null || SectionId.HasValue)

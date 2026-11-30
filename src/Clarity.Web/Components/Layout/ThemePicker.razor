@@ -1,0 +1,34 @@
+@inject IThemeService Themes
+
+<FluentMenu>
+    <FluentMenuButton Id="theme-picker" IconOnly="true" Appearance="ButtonAppearance.Transparent"
+                      Color="@SystemColors.Neutral.ForegroundOnBrand"
+                      IconStart="@(new Icons.Regular.Size20.DarkTheme().WithColor(SystemColors.Neutral.ForegroundOnBrand))"
+                      Title="@Text["ThemePreference"]" aria-label="@Text["ThemePreference"]" />
+    <FluentMenuList>
+        @foreach (var mode in Modes)
+        {
+            <FluentMenuItem Role="MenuItemRole.Radio" Checked="@(mode == _mode)" CheckedChanged="@(selected => selected == true ? SetModeAsync(mode) : Task.CompletedTask)">@Text[$"Theme_{mode}"]</FluentMenuItem>
+        }
+    </FluentMenuList>
+</FluentMenu>
+
+@code {
+    private static readonly ThemeMode[] Modes = [ThemeMode.System, ThemeMode.Light, ThemeMode.Dark];
+    private ThemeMode _mode = ThemeMode.System;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && await Themes.GetThemeSettingsAsync() is { } settings)
+        {
+            _mode = settings.Mode;
+            StateHasChanged();
+        }
+    }
+
+    private async Task SetModeAsync(ThemeMode mode)
+    {
+        await Themes.SetThemeAsync(mode);
+        _mode = mode;
+    }
+}

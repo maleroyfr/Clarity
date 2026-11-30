@@ -1,0 +1,20 @@
+@using System.Security.Claims
+
+<FluentProfileMenu Id="account-menu" Title="@Text["ProfileOf", DisplayName]" ImageInitials="@Initials" ImageSize="AvatarSize.Size28">
+    <FluentProfilePopover Class="account-details" HeaderLabel="@Text[Local ? "LocalPersona" : "SignedInAccount"]"
+                          FullName="@DisplayName" EMail="@Email" ImageInitials="@Initials" Width="min(20rem, 90vw)"
+                          FooterTemplate="@(Local ? LocalAccountActions : null)" />
+</FluentProfileMenu>
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+    [Parameter] public bool Local { get; set; }
+    private string? Email => User.FindFirstValue(ClaimTypes.Email) ?? User.FindFirstValue("email");
+    private string DisplayName => Local && User.Identity?.Name is { } persona && DevelopmentAuthenticationHandler.Personas.ContainsKey(persona)
+        ? Text[$"Persona_{persona}"]
+        : new[] { User.FindFirstValue("name"), User.Identity?.Name, User.FindFirstValue("preferred_username"), Email }
+            .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name)) ?? Text["SignedInAccount"];
+    private string Initials => string.Concat(DisplayName.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        .Where(word => char.IsLetterOrDigit(word, 0)).Take(2).Select(word => System.Globalization.StringInfo.GetNextTextElement(word).ToUpperInvariant()));
+    private RenderFragment LocalAccountActions => @<PersonaPicker Current="@User.Identity?.Name" />;
+}

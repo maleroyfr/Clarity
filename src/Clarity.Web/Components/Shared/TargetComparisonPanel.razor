@@ -16,7 +16,7 @@
     @if (_rules.Count == 0) { <p>@Text["NoTargetMappingRule"]</p> }
     else
     {
-        <FluentDataGrid TGridItem="TargetMappingRule" Items="@(_rules.AsQueryable())" aria-label="@Text["TargetMappingRules"]">
+        <FluentDataGrid Class="scrollable-grid" TGridItem="TargetMappingRule" Items="@(_rules.AsQueryable())" aria-label="@Text["TargetMappingRules"]">
             <TemplateColumn Title="@Text["ObjectType"]" Context="rule">@Text[$"ObjectType_{rule.ObjectType}"]</TemplateColumn>
             <TemplateColumn Title="@Text["TargetRuleKindLabel"]" Context="rule">@Text[$"TargetRuleKind_{rule.Kind}"]</TemplateColumn>
             <TemplateColumn Title="@Text["SourceField"]" Context="rule">@rule.SourceField</TemplateColumn>
@@ -88,7 +88,7 @@
                 <li>@Text["TargetCollisions"] : @comparison.Collisions.ToString("N0")</li>
             </ul>
             <p>@Text["TargetAbsenceHint"]</p>
-            <FluentDataGrid TGridItem="TargetCoverageRow" Items="@(comparison.Coverage.AsQueryable())" aria-label="@Text["Coverage"]">
+            <FluentDataGrid Class="scrollable-grid" TGridItem="TargetCoverageRow" Items="@(comparison.Coverage.AsQueryable())" aria-label="@Text["Coverage"]">
                 <TemplateColumn Title="@Text["Environments"]" Context="row">@Text[row.Side.ToString()]</TemplateColumn>
                 <TemplateColumn Title="@Text["ObjectType"]" Context="row">@Text[$"ObjectType_{row.Type}"]</TemplateColumn>
                 <TemplateColumn Title="@Text["ComparedObjects"]" Context="row">@row.Objects.ToString("N0")</TemplateColumn>

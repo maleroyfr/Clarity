@@ -1,6 +1,6 @@
 <form role="search" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
-    <div class="search-tools">
-        <FluentTextInput TextInputType="TextInputType.Search" Label="@Text["Search"]" MaxLength="200" @bind-Value="_draft">
+    <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Bottom" HorizontalGap="var(--spacingHorizontalS)" VerticalGap="var(--spacingVerticalS)">
+        <FluentTextInput Width="min(24rem, 100%)" Margin="@Margin.All0" TextInputType="TextInputType.Search" Label="@Text["Search"]" MaxLength="200" @bind-Value="_draft">
             <StartTemplate><FluentIcon Value="@(new Icons.Regular.Size16.Search())" aria-hidden="true" /></StartTemplate>
         </FluentTextInput>
         <FluentButton Type="ButtonType.Submit">@Text["SearchAction"]</FluentButton>
@@ -8,7 +8,7 @@
         {
             <FluentButton Appearance="ButtonAppearance.Subtle" OnClick="ClearAsync">@Text["ClearFilters"]</FluentButton>
         }
-    </div>
+    </FluentStack>
 </form>
 
 @code {
@@ -16,7 +16,11 @@
     [Parameter] public EventCallback<string> ValueChanged { get; set; }
     private string _draft = "";
 
-    protected override void OnInitialized() => _draft = Value;
+    private string? _applied;
+    protected override void OnParametersSet()
+    {
+        if (_applied != Value) { _draft = Value; _applied = Value; }
+    }
     private Task SubmitAsync() => ValueChanged.InvokeAsync(_draft.Trim());
     private Task ClearAsync() { _draft = ""; return SubmitAsync(); }
 }

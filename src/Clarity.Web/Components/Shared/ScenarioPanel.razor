@@ -10,29 +10,31 @@
         <FluentText As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold" Id="scenario-heading" Block="true">@Text["ScenarioWorkflow"] · @Text[data.Scenario.ToString()]</FluentText>
         <p>@Text[$"ScenarioGuide_{data.Scenario}"]</p>
         var completed = keySteps.Count(s => s.State == ScenarioStepState.Done);
+        <FluentCard Appearance="CardAppearance.Filled" Shadow="CardShadow.None" Padding="@Padding.All4">
         <div class="scenario-summary">
-            <div class="scenario-progress">
+            <FluentStack Orientation="Orientation.Vertical" VerticalGap="var(--spacingVerticalS)">
                 <FluentText Id="scenario-progress" Weight="TextWeight.Semibold">@Text["ScenarioProgress", completed, keySteps.Count]</FluentText>
                 @if (keySteps.Count > 0)
                 {
                     <FluentProgressBar Min="0" Max="@keySteps.Count" Value="@completed" aria-labelledby="scenario-progress" />
                 }
-            </div>
+            </FluentStack>
             @if (data.Next is { } next)
             {
-                <div class="scenario-next">
+                <FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Start" VerticalGap="var(--spacingVerticalS)">
                     <FluentText Weight="TextWeight.Semibold">@Text["ScenarioNextStep"]</FluentText>
                     <FluentLink Href="@StepLink(next)">@Text[$"Step_{next.Step}"]</FluentLink>
                     <p>@Text[next.HintKey]</p>
-                </div>
+                </FluentStack>
             }
-            else { <p class="scenario-next">@Text["ScenarioNoNextStep"]</p> }
+            else { <p>@Text["ScenarioNoNextStep"]</p> }
         </div>
+        </FluentCard>
         <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["ScenarioSteps"]</FluentText>
         <ol class="step-list" aria-label="@Text["ScenarioSteps"]">
             @foreach (var step in data.Steps)
             {
-                <li><div class="step-content">
+                <li><FluentStack Orientation="Orientation.Vertical" VerticalGap="var(--spacingVerticalS)">
                     <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalM)">
                         <FluentLink Href="@StepLink(step)">@Text[$"Step_{step.Step}"]</FluentLink>
                         <FluentBadge Appearance="BadgeAppearance.Tint" Color="@StepColor(step.State)" Content="@Text[$"StepState_{step.State}"]" />
@@ -46,7 +48,7 @@
                             { <FluentText role="listitem">@Text[$"StepCount_{count.Label}"] : @count.Value.ToString("N0")</FluentText> }
                         </FluentStack>
                     }
-                </div></li>
+                </FluentStack></li>
             }
         </ol>
         <p><small>@Text["ScenarioReadOnlyHint"]</small></p>
