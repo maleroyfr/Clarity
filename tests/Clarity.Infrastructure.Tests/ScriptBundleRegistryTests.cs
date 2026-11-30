@@ -66,6 +66,18 @@ public sealed class ScriptBundleRegistryTests
         }
     }
 
+    [Fact]
+    public void Graph_setup_is_a_separate_deterministic_bundle_with_only_the_reviewable_kit()
+    {
+        var kit = ScriptBundle.BuildGraphSetup();
+        kit.FileName.ShouldBe("Clarity.Graph.Setup.1.0.0.zip");
+        kit.Content.ShouldBe(ScriptBundle.BuildGraphSetup().Content);
+        Entries(kit.Content).ShouldBe([
+            "graphsetup/Clarity.GraphSetup.psm1", "graphsetup/Initialize-ClarityCollector.ps1",
+            "graphsetup/README.md", "graphsetup/Set-ClarityClientAccess.ps1"]);
+        ScriptBundle.Registry.Supports("clarity.graphsetup").ShouldBeFalse();
+    }
+
     private static CatalogProducer Producer(string id, string channel = "PowerShell", string readiness = "SyntheticValidated", bool preview = false) =>
         new(id, channel, "1.0.0", "v1", preview, readiness, readiness == "Planned" ? [] : ["Synthetic test fixture only"], ["Prerequisite"], ["Limit"]);
 

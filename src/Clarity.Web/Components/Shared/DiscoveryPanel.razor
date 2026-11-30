@@ -53,6 +53,23 @@
             @if (SelectedEnvironment.Kind == EnvironmentKind.M365Tenant && !ScriptProducerSelected)
             {
                 <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">@Text["ConnectionConsentHint"]</FluentMessageBar>
+                <FluentAccordion>
+                    <FluentAccordionItem Header="@Text["GraphSetupTitle"]">
+                        <FormLayout>
+                            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["GraphSetupHint"]</FluentText>
+                            <FormRow>
+                                <FluentAnchorButton Href="@($"/api/projects/{ProjectId}/discovery/{_environmentId}/graph/setup/bundle")" ForceLoad="true"
+                                                    IconStart="@(new Icons.Regular.Size20.ArrowDownload())">@Text["GraphSetupDownload"]</FluentAnchorButton>
+                                <FluentLink Href="https://shell.azure.com" Target="@LinkTarget.Blank" ReferrerPolicy="@LinkReferrerPolicy.NoReferrer">@Text["GraphSetupCloudShell"]</FluentLink>
+                            </FormRow>
+                            <FluentText As="TextTag.H3" Size="TextSize.Size400" Weight="TextWeight.Semibold" Block="true">@Text["GraphSetupOperator"]</FluentText>
+                            <CopyCommand Command="@OperatorSetupCommand" CopyLabel="@Text["GraphSetupCopyOperator"]" />
+                            <FluentText As="TextTag.H3" Size="TextSize.Size400" Weight="TextWeight.Semibold" Block="true">@Text["GraphSetupClient"]</FluentText>
+                            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["GraphSetupClientHint"]</FluentText>
+                            <CopyCommand Command="@ClientSetupCommand" CopyLabel="@Text["GraphSetupCopyClient"]" />
+                        </FormLayout>
+                    </FluentAccordionItem>
+                </FluentAccordion>
                 @if (_connection is null)
                 {
                     <FormLayout>
@@ -475,6 +492,8 @@
     private Task<PageResult<CoverageView>> LoadCoverageAsync(PageRequest page, CancellationToken ct) => Queries.CoverageAsync(ProjectId, _environmentId, page, ct);
     private string RequestUrl(Guid id, string kind) => $"/api/projects/{ProjectId}/discovery/requests/{id}/{kind}";
     private string BundleUrl(string producerId) => $"/api/projects/{ProjectId}/discovery/{_environmentId}/scripts/{Uri.EscapeDataString(producerId)}/bundle";
+    private const string OperatorSetupCommand = @".\graphsetup\Initialize-ClarityCollector.ps1 -OperatorTenantId 'OPERATOR_TENANT_GUID' -VaultName 'VAULT_NAME' -CertificateName 'CERTIFICATE_NAME' -DisplayName 'Clarity collector' -ReceiptPath '.\collector-receipt.json'";
+    private const string ClientSetupCommand = @".\graphsetup\Set-ClarityClientAccess.ps1 -TenantId 'CLIENT_TENANT_GUID' -OperatorTenantId 'OPERATOR_TENANT_GUID' -CollectorClientId 'COLLECTOR_APP_GUID' -GraphRoles 'Organization.Read.All'";
     private bool ScriptProducerSelected => _scriptProducers.Contains(_producer);
     private string[] ScopeKinds => _availableSections.Length == 0 ? [] : _availableSections.Select(id => Catalog.Sections[id].SupportedScopes)
         .Aggregate(Catalog.Sections[_availableSections[0]].SupportedScopes, (kinds, next) => kinds.Intersect(next).ToArray()).ToArray();

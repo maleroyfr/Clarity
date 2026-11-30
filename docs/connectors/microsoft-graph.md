@@ -8,13 +8,24 @@ canonical output explicit; it does not depend on an additional Graph SDK.
 Only the public `graph.microsoft.com` cloud and tenant-wide scope are supported.
 The catalog marks it `SyntheticValidated`, not live-tenant certified.
 
-An operator must register a separate, multi-tenant Entra application accepting
-accounts from other organizational directories. Upload the collector's public
-certificate to that registration. Each customer administrator grants application
-permissions to its service principal using the tenant-specific admin-consent
-flow. Consent to Clarity's interactive sign-in app is **not** collector consent.
+An operator registers one multi-tenant Entra collector application accepting
+accounts from other organizational directories and uploads its public
+certificate. Each customer administrator creates or reuses only the local
+service principal for that same application and grants the selected Graph
+application roles. Consent to Clarity's interactive sign-in app is **not**
+collector consent.
 Deployment identity, web sign-in application and collector application remain
 separate. No Azure deployment or consent is performed automatically.
+
+The versioned [Graph setup kit](../../scripts/graphsetup/README.md) is available
+from the Discovery Connections screen. Its operator and client commands preview
+by default and are run outside Clarity after review. The customer step adds
+individual app-role assignments and warns about existing extra grants; it never
+uses blanket `az ad app permission admin-consent`, which would grant every
+declared permission. Client setup requires delegated `Application.ReadWrite.All`
+and `AppRoleAssignment.ReadWrite.All` and an appropriate administrator role. These
+are setup-session privileges, not collector permissions. Review all prerequisites,
+receipt recovery and partial-operation limits in the kit before applying.
 
 The private, exportable certificate remains in Azure Key Vault. Grant the running
 service's managed identity certificate and backing-secret read access (for example
@@ -120,4 +131,4 @@ References:
 - [Paging](https://learn.microsoft.com/graph/paging)
 - [Throttling](https://learn.microsoft.com/graph/throttling)
 - [Group members and v1.0 limits](https://learn.microsoft.com/graph/api/group-list-members?view=graph-rest-1.0)
-- [Application admin consent](https://learn.microsoft.com/entra/identity-platform/v2-admin-consent)
+- [Assign an application role](https://learn.microsoft.com/graph/api/serviceprincipal-post-approleassignedto?view=graph-rest-1.0)

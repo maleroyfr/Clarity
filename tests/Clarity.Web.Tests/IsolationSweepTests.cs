@@ -58,6 +58,7 @@ public sealed partial class IsolationSweepTests
         new("GET", $"{Discovery}/{{environmentId:guid}}/coverage"),
         new("GET", $"{Discovery}/{{environmentId:guid}}/requests"),
         new("GET", $"{Discovery}/{{environmentId:guid}}/scripts/{{producerId}}/bundle"),
+        new("GET", $"{Discovery}/{{environmentId:guid}}/graph/setup/bundle", Tenant: true),
         new("GET", $"{Discovery}/{{environmentId:guid}}/connection", Tenant: true),
         new("POST", $"{Discovery}/{{environmentId:guid}}/connection", _ => JsonContent.Create(new ConnectionInput("Synthetic hostile connection")), Tenant: true),
         new("POST", $"{Discovery}/{{environmentId:guid}}/connection/{{connectionId:guid}}/test", Tenant: true),

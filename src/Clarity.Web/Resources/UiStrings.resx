@@ -201,7 +201,16 @@
   <data name="ViewCollections" xml:space="preserve">  <value>Voir les collectes</value></data>
   <data name="CollectionEnvironment" xml:space="preserve"><value>Environnement de collecte</value></data>
   <data name="NoCollectionEnvironment" xml:space="preserve"><value>Aucun environnement existant de ce côté</value></data>
-  <data name="ConnectionConsentHint" xml:space="preserve"><value>Cette connexion est réutilisable dans les dossiers autorisés du même client et tenant. Le consentement administrateur de chaque tenant doit viser l'application de collecte distincte de la connexion interactive. Organization.Read.All est nécessaire pour vérifier le tenant observé, en plus des droits de chaque section.</value></data>
+  <data name="ConnectionConsentHint" xml:space="preserve"><value>Cette connexion utilise l’application de collecte multitenant de l’opérateur, distincte de la connexion interactive. Chaque tenant client autorise les sections nécessaires. Organization.Read.All vérifie le tenant.</value></data>
+  <data name="GraphSetupTitle" xml:space="preserve"><value>Préparer l’application de collecte</value></data>
+  <data name="GraphSetupHint" xml:space="preserve"><value>Téléchargez et extrayez le kit, puis remplacez les paramètres. Les commandes prévisualisent les changements. La connexion peut demander un consentement administrateur, même en prévisualisation. Après contrôle, ajoutez -Apply pour les exécuter hors de Clarity.</value></data>
+  <data name="GraphSetupDownload" xml:space="preserve"><value>Télécharger le kit Graph 1.0.0</value></data>
+  <data name="GraphSetupCloudShell" xml:space="preserve"><value>Ouvrir Azure Cloud Shell (nouvel onglet)</value></data>
+  <data name="GraphSetupOperator" xml:space="preserve"><value>1. Initialiser chez l’opérateur</value></data>
+  <data name="GraphSetupClient" xml:space="preserve"><value>2. Autoriser dans le tenant client</value></data>
+  <data name="GraphSetupClientHint" xml:space="preserve"><value>Un administrateur ajoute les droits des sections choisies à Organization.Read.All. Les autorisations existantes ne sont pas supprimées.</value></data>
+  <data name="GraphSetupCopyOperator" xml:space="preserve"><value>Copier la commande d’initialisation opérateur</value></data>
+  <data name="GraphSetupCopyClient" xml:space="preserve"><value>Copier la commande d’autorisation du tenant client</value></data>
   <data name="DeclareConnection" xml:space="preserve">  <value>Configurer la connexion</value></data>
   <data name="LastAccessTest" xml:space="preserve"><value>Dernier test d'accès</value></data>
   <data name="TestSections" xml:space="preserve">  <value>Tester les accès</value></data>

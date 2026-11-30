@@ -1,12 +1,13 @@
 @inject IJSRuntime JS
 
 <FluentText As="TextTag.Pre" Font="TextFont.Monospace"><code>@Command</code></FluentText>
-<FormRow><FluentButton OnClick="CopyAsync" IconStart="@(new Icons.Regular.Size20.Copy())">@Text["CopyCommand"]</FluentButton></FormRow>
+<FormRow><FluentButton OnClick="CopyAsync" IconStart="@(new Icons.Regular.Size20.Copy())" aria-label="@(CopyLabel ?? Text["CopyCommand"].Value)">@Text["CopyCommand"]</FluentButton></FormRow>
 @if (_copied) { <FluentText role="status">@Text["CommandCopied"]</FluentText> }
 @if (_failed) { <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false" role="alert">@Text["CopyCommandFailed"]</FluentMessageBar> }
 
 @code {
     [Parameter, EditorRequired] public string Command { get; set; } = "";
+    [Parameter] public string? CopyLabel { get; set; }
     private bool _copied, _failed;
 
     private async Task CopyAsync()

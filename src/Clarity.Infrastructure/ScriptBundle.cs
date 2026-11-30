@@ -112,4 +112,27 @@ public static class ScriptBundle
     public static string? Command(string producerId) => Registry.Command(producerId);
 
     public static byte[] BuildAd() => Registry.Create("clarity.ad") ?? throw new InvalidOperationException("The AD script bundle is missing.");
+
+    public static ScriptBundleFile BuildGraphSetup()
+    {
+        var assembly = typeof(ScriptBundle).Assembly;
+        var files = new[] { "Clarity.GraphSetup.psm1", "Initialize-ClarityCollector.ps1", "README.md", "Set-ClarityClientAccess.ps1" };
+        var resources = assembly.GetManifestResourceNames().ToDictionary(x => x.Replace('\\', '/'), StringComparer.Ordinal);
+        using var output = new MemoryStream();
+        using (var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var file in files)
+            {
+                var name = $"graphsetup/{file}";
+                using var source = resources.TryGetValue($"Scripts/{name}", out var resource) ? assembly.GetManifestResourceStream(resource)
+                    : null;
+                if (source is null) { throw new InvalidOperationException("A Graph setup component is missing."); }
+                var entry = zip.CreateEntry(name);
+                entry.LastWriteTime = new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
+                using var destination = entry.Open();
+                source.CopyTo(destination);
+            }
+        }
+        return new(output.ToArray(), "Clarity.Graph.Setup.1.0.0.zip");
+    }
 }

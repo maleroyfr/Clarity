@@ -96,6 +96,22 @@ public sealed class ScriptRequestService(IDbContextFactory<ClarityDbContext> fac
         return bundle;
     }
 
+    public async Task<ScriptBundleFile> DownloadGraphSetupAsync(Guid projectId, Guid environmentId,
+        CancellationToken cancellationToken = default)
+    {
+        var project = await access.RequireAsync(projectId, WorkspaceOperation.Read, cancellationToken);
+        await using var db = await factory.CreateDbContextAsync(cancellationToken);
+        var environment = await ImportService.EnvironmentAsync(db, project, environmentId, cancellationToken);
+        if (environment.Kind != EnvironmentKind.M365Tenant)
+        {
+            throw new ArgumentException("Graph setup requires a Microsoft 365 tenant environment.", nameof(environmentId));
+        }
+        var bundle = ScriptBundle.BuildGraphSetup();
+        Audit(db, project.WorkspaceId, environment.Id, "GraphSetupBundleDownloaded");
+        await db.SaveChangesAsync(cancellationToken);
+        return bundle;
+    }
+
     /// <summary>
     /// Normalizes a resource scope for the producers that define one. Only <c>clarity.sharepoint</c> does: one SharePoint Online
     /// site collection URL, normalized like the report adapter, never an admin or personal (OneDrive) host.

@@ -12,6 +12,7 @@
     <!-- Every script family under scripts/<folder> is bundled by ScriptBundleRegistry; tests and sample files stay out. -->
     <EmbeddedResource Include="../../scripts/**/*.ps1;../../scripts/**/*.psm1;../../scripts/**/*.psd1"
                       Exclude="../../scripts/**/*.Tests.ps1" LogicalName="Scripts/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../scripts/graphsetup/README.md" LogicalName="Scripts/graphsetup/README.md" />
   </ItemGroup>
 
   <ItemGroup>

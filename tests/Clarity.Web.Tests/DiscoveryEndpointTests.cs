@@ -102,6 +102,41 @@ public sealed class DiscoveryEndpointTests
     }
 
     [Fact]
+    public async Task GraphSetupBundleRequiresTenantAccessAndIsAuditedForReadersAndManagers()
+    {
+        await using var app = new FoundationApplication();
+        var (alpha, beta) = await app.SeedAsync();
+        var tenant = await SeedTenantAsync(app, alpha, Guid.NewGuid().ToString());
+        using var manager = await app.CreatePersonaClientAsync("manager");
+        using var reader = await app.CreatePersonaClientAsync("reader");
+        using var admin = await app.CreatePersonaClientAsync("platform-admin");
+        var path = $"/api/projects/{alpha}/discovery/{tenant}/graph/setup/bundle";
+        foreach (var client in new[] { manager, reader })
+        {
+            using var response = await client.GetAsync(path, TestContext.Current.CancellationToken);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            response.Headers.CacheControl!.NoStore.ShouldBeTrue();
+            response.Content.Headers.ContentType!.MediaType.ShouldBe("application/zip");
+            response.Content.Headers.ContentDisposition!.ToString().ShouldContain("Clarity.Graph.Setup.1.0.0.zip");
+            (await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken)).ShouldBe(ScriptBundle.BuildGraphSetup().Content);
+        }
+        (await admin.GetAsync(path, TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await manager.GetAsync($"/api/projects/{beta}/discovery/{tenant}/graph/setup/bundle", TestContext.Current.CancellationToken))
+            .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        var page = WebUtility.HtmlDecode(await manager.GetStringAsync($"/projects/{alpha}/discovery", TestContext.Current.CancellationToken));
+        page.ShouldContain("Préparer l’application de collecte");
+        page.ShouldContain("Télécharger le kit Graph 1.0.0");
+        page.ShouldContain("Initialize-ClarityCollector.ps1");
+        page.ShouldContain("Set-ClarityClientAccess.ps1");
+        page.ShouldContain("Organization.Read.All");
+        var forest = await SeedEnvironmentAsync(app, alpha);
+        (await manager.GetAsync($"/api/projects/{alpha}/discovery/{forest}/graph/setup/bundle", TestContext.Current.CancellationToken))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        await using var db = app.CreateUnscopedContext();
+        (await db.AuditEvents.CountAsync(x => x.Action == "GraphSetupBundleDownloaded", TestContext.Current.CancellationToken)).ShouldBe(2);
+    }
+
+    [Fact]
     public async Task FrenchDiscoveryScreensShowRealActionsAndUnknownCoverageWithoutInventingData()
     {
         await using var app = new FoundationApplication();
