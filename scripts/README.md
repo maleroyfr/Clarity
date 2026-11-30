@@ -46,7 +46,9 @@ The producer is inferred from the requested sections: sections of different prod
 cannot be mixed, and an unknown, planned or ambiguous selection is rejected. Sections whose
 only supported scope is `tenant` are bound to the environment's tenant; other families get
 the scope selector (and the domain for `ou`) in the Discovery screen. The bundle is served
-only while the catalog version equals the version recorded in the request.
+directly from its collection screen and, for an existing request, only while the catalog
+version equals the version recorded in that request. The request also supplies its separate
+parameters file and a copyable command. Downloads reauthorize project access and are audited.
 
 `exchange/Collect-Exchange.ps1` and its module follow the same rules for the
 ExchangeOnlineManagement 3.x cmdlets; it never connects, and requires one

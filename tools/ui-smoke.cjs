@@ -93,13 +93,13 @@ async function checkDialog(kind, width, theme) {
   }
   const dimensions = await evaluate(`(() => {
     const element=${popup}, dialog=element.shadowRoot.querySelector('dialog[open]'), box=dialog.getBoundingClientRect(), style=getComputedStyle(dialog);
-    return {left:box.left,right:box.right,width:innerWidth,scrollWidth:document.documentElement.scrollWidth,
+    return {left:box.left,right:box.right,width:innerWidth,clientWidth:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth,
       dialogWidth:style.width,minWidth:style.minWidth,maxWidth:style.maxWidth,drawerWidth:style.getPropertyValue('--drawer-width'),inline:dialog.getAttribute('style')};
   })()`);
   console.log(JSON.stringify({dialog:kind,dimensions}));
   assert(dimensions.left >= -1 && dimensions.right <= width + 1, `${kind} dialog exceeds viewport`);
   assert(dimensions.right - dimensions.left <= 593, `${kind} dialog ignores the native medium width`);
-  assert.equal(dimensions.scrollWidth, width);
+  assert(dimensions.scrollWidth <= dimensions.clientWidth, `${kind} dialog causes horizontal overflow`);
   if (captures) {
     const { data } = await call('Page.captureScreenshot', { format: 'png' });
     fs.writeFileSync(path.join(captures, `dialog-${kind}-${width}-${theme}.png`), Buffer.from(data, 'base64'));
@@ -158,7 +158,8 @@ const measure = `(() => {
   const controls = [...main.querySelectorAll('fluent-text-input,fluent-select,fluent-textarea')].filter(visible);
   const unnamed = controls.filter(e=>!e.getAttribute('aria-label')&&!e.getAttribute('label')&&!e.querySelector('[slot=label]')).map(e=>e.localName);
   return {
-    title:document.title, url:location.pathname+location.search, width:innerWidth, documentWidth:document.documentElement.scrollWidth,
+    title:document.title, url:location.pathname+location.search, width:innerWidth, clientWidth:document.documentElement.clientWidth,
+    documentWidth:document.documentElement.scrollWidth,
     focus:document.activeElement?.localName, focusOutline:getComputedStyle(document.activeElement).outlineStyle,
     grids:main.querySelectorAll('.fluent-data-grid').length, cells:cells.length,
     firstColumnWidth:cells[0]?.getBoundingClientRect().width ?? 0,
@@ -209,7 +210,7 @@ const measure = `(() => {
         const label = `${persona} ${width} ${theme} ${route}`;
         console.log(JSON.stringify({ page: label, ...result }));
         assert.equal(result.url, route, `Unexpected navigation: ${label}`);
-        assert.equal(result.documentWidth, width, `Viewport overflow: ${label}`);
+        assert(result.documentWidth <= result.clientWidth, `Viewport overflow: ${label}`);
         assert.equal(result.invalidTabs, 0, `Tab selection hides all content: ${label}`);
         assert.equal(result.hiddenActivePanels, 0, `Selected tab content is not visible: ${label}`);
         assert.equal(result.misaligned, 0, `Non-native alignment: ${label}`);

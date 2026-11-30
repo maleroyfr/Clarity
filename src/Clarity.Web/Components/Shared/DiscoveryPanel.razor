@@ -126,7 +126,11 @@
                             <FluentTextInput Label="@ScriptText("ScopeValue", _producer)" @bind-Value="_scopeValue" Disabled="@(!_canCollect || Busy)" Width="100%" Margin="@Margin.All0" Name="collection-scope" AutoComplete="off" />
                             @if (_scopeKind == "ou") { <FluentTextInput Label="@Text["AdDomain"]" @bind-Value="_domain" Disabled="@(!_canCollect || Busy)" Width="100%" Margin="@Margin.All0" Name="ad-domain" AutoComplete="off" /> }
                         }
-                        <FluentButton Appearance="ButtonAppearance.Primary" OnClick="RequestAsync" Disabled="@(!_canCollect || Busy)">@ScriptText("CreateScriptRequest", _producer)</FluentButton>
+                        <FormRow>
+                            <FluentAnchorButton Href="@BundleUrl(_producer)" ForceLoad="true" IconStart="@(new Icons.Regular.Size20.ArrowDownload())"
+                                                aria-label="@ScriptText("DownloadScriptBundle", _producer)">@ScriptText("DownloadScriptBundle", _producer)</FluentAnchorButton>
+                            <FluentButton Appearance="ButtonAppearance.Primary" OnClick="RequestAsync" Disabled="@(!_canCollect || Busy)">@ScriptText("CreateScriptRequest", _producer)</FluentButton>
+                        </FormRow>
                     }
                   </FormLayout>
                 </FluentCard>
@@ -271,10 +275,18 @@
     <DetailPanel Title="@Text["ScriptDownloads"]" Close="@(() => _request = null)">
         <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@_request.Id · @_request.ScriptVersion</FluentText>
         <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["Scope"] : @ScopeValue(_request.ScopeJson)</FluentText>
-        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0"><FluentLink Href="@RequestUrl(_request.Id, "bundle")" download ForceLoad="true">@ScriptText("DownloadScriptBundle", _request.ProducerId)</FluentLink></FluentText>
-        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0"><FluentLink Href="@RequestUrl(_request.Id, "parameters")" download ForceLoad="true">@Text["DownloadParameters"]</FluentLink></FluentText>
+        <FormRow>
+            <FluentAnchorButton Href="@RequestUrl(_request.Id, "bundle")" ForceLoad="true" IconStart="@(new Icons.Regular.Size20.ArrowDownload())"
+                                aria-label="@ScriptText("DownloadScriptBundle", _request.ProducerId)">@ScriptText("DownloadScriptBundle", _request.ProducerId)</FluentAnchorButton>
+            <FluentAnchorButton Href="@RequestUrl(_request.Id, "parameters")" ForceLoad="true" IconStart="@(new Icons.Regular.Size20.ArrowDownload())"
+                                aria-label="@Text["DownloadParameters"]">@Text["DownloadParameters"]</FluentAnchorButton>
+        </FormRow>
         <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@ScriptText("ScriptCommandHint", _request.ProducerId)</FluentText>
-        <FluentText As="TextTag.Pre" Font="TextFont.Monospace"><FluentText Font="TextFont.Monospace"><code>@ScriptBundle.Command(_request.ProducerId)</code></FluentText></FluentText>
+        @if (ScriptBundle.Command(_request.ProducerId) is { } command)
+        {
+            <CopyCommand @key="_request.Id" Command="@command" />
+        }
+        else { <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false">@Text["ScriptCommandUnavailable"]</FluentMessageBar> }
         <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["SeparateMachineHint"]</FluentText>
     </DetailPanel>
 }
@@ -462,6 +474,7 @@
     private Task<PageResult<JobView>> LoadJobsAsync(PageRequest page, CancellationToken ct) => Queries.JobsAsync(ProjectId, page, ct);
     private Task<PageResult<CoverageView>> LoadCoverageAsync(PageRequest page, CancellationToken ct) => Queries.CoverageAsync(ProjectId, _environmentId, page, ct);
     private string RequestUrl(Guid id, string kind) => $"/api/projects/{ProjectId}/discovery/requests/{id}/{kind}";
+    private string BundleUrl(string producerId) => $"/api/projects/{ProjectId}/discovery/{_environmentId}/scripts/{Uri.EscapeDataString(producerId)}/bundle";
     private bool ScriptProducerSelected => _scriptProducers.Contains(_producer);
     private string[] ScopeKinds => _availableSections.Length == 0 ? [] : _availableSections.Select(id => Catalog.Sections[id].SupportedScopes)
         .Aggregate(Catalog.Sections[_availableSections[0]].SupportedScopes, (kinds, next) => kinds.Intersect(next).ToArray()).ToArray();

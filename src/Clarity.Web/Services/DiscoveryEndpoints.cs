@@ -35,6 +35,12 @@ public static class DiscoveryEndpoints
             service.LaunchAsync(projectId, environmentId, input.ConnectionId, input.OperationId, input.Scope, input.Sections, ct));
         api.MapPost("/{environmentId:guid}/requests", (Guid projectId, Guid environmentId, ScriptInput input, ScriptRequestService service, CancellationToken ct) =>
             service.CreateAsync(projectId, environmentId, input.OperationId, input.Scope, input.Sections, input.Domain, ct));
+        api.MapGet("/{environmentId:guid}/scripts/{producerId}/bundle", async (Guid projectId, Guid environmentId, string producerId,
+            ScriptRequestService service, CancellationToken ct) =>
+        {
+            var bundle = await service.DownloadCurrentBundleAsync(projectId, environmentId, producerId, ct);
+            return Results.File(bundle.Content, "application/zip", bundle.FileName);
+        });
         api.MapPost("/{environmentId:guid}/upload", (Guid projectId, Guid environmentId, HttpContext context, ImportService service, CancellationToken ct) =>
             service.UploadAsync(projectId, environmentId, context.Request.Body, "uploaded-result.zip", ct));
         api.MapPost("/{environmentId:guid}/reports/{profileId}/{version}", (Guid projectId, Guid environmentId, string profileId, string version,

@@ -82,6 +82,20 @@ public sealed class ScriptRequestService(IDbContextFactory<ClarityDbContext> fac
             ? ScriptBundle.Build(producer.Id, producer.Version) ?? throw new ConflictException() : throw new ConflictException();
     }
 
+    public async Task<ScriptBundleFile> DownloadCurrentBundleAsync(Guid projectId, Guid environmentId, string producerId,
+        CancellationToken cancellationToken = default)
+    {
+        var project = await access.RequireAsync(projectId, WorkspaceOperation.Read, cancellationToken);
+        await using var db = await factory.CreateDbContextAsync(cancellationToken);
+        var environment = await ImportService.EnvironmentAsync(db, project, environmentId, cancellationToken);
+        var producer = Producers(environment.Kind).SingleOrDefault(x => x.Id == producerId)
+            ?? throw new ArgumentException("The script producer is not available for this environment.", nameof(producerId));
+        var bundle = ScriptBundle.Build(producer.Id, producer.Version) ?? throw new ConflictException();
+        Audit(db, project.WorkspaceId, environment.Id, "ScriptBundleDownloaded");
+        await db.SaveChangesAsync(cancellationToken);
+        return bundle;
+    }
+
     /// <summary>
     /// Normalizes a resource scope for the producers that define one. Only <c>clarity.sharepoint</c> does: one SharePoint Online
     /// site collection URL, normalized like the report adapter, never an admin or personal (OneDrive) host.

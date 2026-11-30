@@ -1,0 +1,26 @@
+@inject IJSRuntime JS
+
+<FluentText As="TextTag.Pre" Font="TextFont.Monospace"><code>@Command</code></FluentText>
+<FormRow><FluentButton OnClick="CopyAsync" IconStart="@(new Icons.Regular.Size20.Copy())">@Text["CopyCommand"]</FluentButton></FormRow>
+@if (_copied) { <FluentText role="status">@Text["CommandCopied"]</FluentText> }
+@if (_failed) { <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false" role="alert">@Text["CopyCommandFailed"]</FluentMessageBar> }
+
+@code {
+    [Parameter, EditorRequired] public string Command { get; set; } = "";
+    private bool _copied, _failed;
+
+    private async Task CopyAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", Command);
+            _copied = true;
+            _failed = false;
+        }
+        catch (JSException)
+        {
+            _copied = false;
+            _failed = true;
+        }
+    }
+}

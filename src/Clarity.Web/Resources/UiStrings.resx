@@ -268,6 +268,10 @@
   <data name="SectionResults" xml:space="preserve"><value>Résultat et provenance</value></data>
   <data name="DownloadScriptBundle" xml:space="preserve"><value>Télécharger le ZIP du script AD 1.0.0</value></data>
   <data name="DownloadParameters" xml:space="preserve"><value>Télécharger parameters.json</value></data>
+  <data name="CopyCommand" xml:space="preserve"><value>Copier la commande</value></data>
+  <data name="CommandCopied" xml:space="preserve"><value>Commande copiée</value></data>
+  <data name="CopyCommandFailed" xml:space="preserve"><value>Copie impossible. Sélectionnez et copiez la commande.</value></data>
+  <data name="ScriptCommandUnavailable" xml:space="preserve"><value>Commande indisponible pour cette version du script.</value></data>
   <data name="ScriptCommandHint" xml:space="preserve"><value>Décompressez le script, placez parameters.json à la racine, puis exécutez dans PowerShell avec le module ActiveDirectory et vos droits de lecture :</value></data>
   <data name="SeparateMachineHint" xml:space="preserve"><value>Aucun module n'est installé automatiquement. Corrigez les prérequis indiqués par le script. Rapportez result.zip dans ce dossier depuis toute machine autorisée, prévisualisez puis confirmez l'intégration.</value></data>
   <data name="NewObjects" xml:space="preserve"><value>Nouvelles identités source</value></data>

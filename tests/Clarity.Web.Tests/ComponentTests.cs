@@ -8,6 +8,7 @@ using Clarity.Web.Components.Shared;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.FluentUI.AspNetCore.Components;
+using Microsoft.JSInterop;
 using Shouldly;
 
 namespace Clarity.Web.Tests;
@@ -83,6 +84,31 @@ public class ComponentTests : BunitContext
         component.FindComponent<FluentButton>().Instance.Tooltip.ShouldBe("Preuve : Synthetic user");
         await button.ClickAsync(new());
         opened.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Script_command_copies_the_visible_command()
+    {
+        const string command = @".\ad\Collect-AD.ps1 -ParameterFile .\parameters.json -OutputPath .\result.zip";
+        var component = Render<CopyCommand>(p => p.Add(x => x.Command, command));
+
+        await component.Find("fluent-button").ClickAsync(new());
+
+        JSInterop.Invocations["navigator.clipboard.writeText"].ShouldHaveSingleItem().Arguments[0].ShouldBe(command);
+        component.Find("[role='status']").TextContent.ShouldBe("Commande copiée");
+    }
+
+    [Fact]
+    public async Task Script_command_keeps_manual_copy_available_when_clipboard_access_fails()
+    {
+        const string command = "synthetic command";
+        JSInterop.SetupVoid("navigator.clipboard.writeText", command).SetException(new JSException("Clipboard unavailable"));
+        var component = Render<CopyCommand>(p => p.Add(x => x.Command, command));
+
+        await component.Find("fluent-button").ClickAsync(new());
+
+        component.Find("code").TextContent.ShouldBe(command);
+        System.Net.WebUtility.HtmlDecode(component.Markup).ShouldContain("Copie impossible. Sélectionnez et copiez la commande.");
     }
 
     [Fact]

@@ -57,6 +57,7 @@ public sealed partial class IsolationSweepTests
         new("GET", $"{Discovery}/{{environmentId:guid}}/runs"),
         new("GET", $"{Discovery}/{{environmentId:guid}}/coverage"),
         new("GET", $"{Discovery}/{{environmentId:guid}}/requests"),
+        new("GET", $"{Discovery}/{{environmentId:guid}}/scripts/{{producerId}}/bundle"),
         new("GET", $"{Discovery}/{{environmentId:guid}}/connection", Tenant: true),
         new("POST", $"{Discovery}/{{environmentId:guid}}/connection", _ => JsonContent.Create(new ConnectionInput("Synthetic hostile connection")), Tenant: true),
         new("POST", $"{Discovery}/{{environmentId:guid}}/connection/{{connectionId:guid}}/test", Tenant: true),
@@ -340,6 +341,7 @@ public sealed partial class IsolationSweepTests
         {
             "profileId" => "m365.mailboxUsageDetail",
             "version" => "1.0.0",
+            "producerId" => "clarity.ad",
             var name => ids[name].ToString()
         }) + route.Query;
         using var request = new HttpRequestMessage(new HttpMethod(route.Method), url) { Content = route.Body?.Invoke(ids) };
@@ -686,7 +688,7 @@ public sealed partial class IsolationSweepTests
         public string Key => $"{Method} {Pattern}";
 
         public string[] Slots => [.. RouteParameter().Matches(Pattern).Select(x => x.Groups[1].Value)
-            .Where(x => x is not ("projectId" or "workspaceId" or "profileId" or "version")).Concat(BodySlots ?? [])];
+            .Where(x => x is not ("projectId" or "workspaceId" or "profileId" or "version" or "producerId")).Concat(BodySlots ?? [])];
     }
 
     private sealed record SeededWorkspace(string Prefix, string Title, Guid Workspace, Guid Project, Guid Environment, Guid TenantEnvironment,

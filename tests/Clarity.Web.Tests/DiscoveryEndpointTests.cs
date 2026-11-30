@@ -72,6 +72,36 @@ public sealed class DiscoveryEndpointTests
     }
 
     [Fact]
+    public async Task CurrentScriptBundlesAreVersionedAndRequireAccessToTheirEnvironment()
+    {
+        await using var app = new FoundationApplication();
+        var (alpha, beta) = await app.SeedAsync();
+        var environment = await SeedEnvironmentAsync(app, alpha);
+        var tenant = await SeedTenantAsync(app, alpha, Guid.NewGuid().ToString());
+        using var manager = await app.CreatePersonaClientAsync("manager");
+        using var reader = await app.CreatePersonaClientAsync("reader");
+        var path = $"/api/projects/{alpha}/discovery/{environment}/scripts/clarity.ad/bundle";
+        foreach (var client in new[] { manager, reader })
+        {
+            using var response = await client.GetAsync(path, TestContext.Current.CancellationToken);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            response.Content.Headers.ContentType!.MediaType.ShouldBe("application/zip");
+            response.Content.Headers.ContentDisposition!.ToString().ShouldContain("Clarity.Discovery.AD.1.0.0.zip");
+            (await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken)).ShouldBe(ScriptBundle.BuildAd());
+        }
+
+        (await manager.GetAsync($"/api/projects/{beta}/discovery/{environment}/scripts/clarity.ad/bundle", TestContext.Current.CancellationToken))
+            .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await manager.GetAsync($"/api/projects/{alpha}/discovery/{Guid.NewGuid()}/scripts/clarity.ad/bundle", TestContext.Current.CancellationToken))
+            .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await manager.GetAsync($"/api/projects/{alpha}/discovery/{tenant}/scripts/clarity.ad/bundle", TestContext.Current.CancellationToken))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        await using var db = app.CreateUnscopedContext();
+        (await db.AuditEvents.CountAsync(x => x.Action == "ScriptBundleDownloaded", TestContext.Current.CancellationToken)).ShouldBe(2);
+    }
+
+    [Fact]
     public async Task FrenchDiscoveryScreensShowRealActionsAndUnknownCoverageWithoutInventingData()
     {
         await using var app = new FoundationApplication();
@@ -81,6 +111,7 @@ public sealed class DiscoveryEndpointTests
         var collections = WebUtility.HtmlDecode(await client.GetStringAsync($"/projects/{alpha}/discovery?view=Collections", TestContext.Current.CancellationToken));
         collections.ShouldContain("Connexions");
         collections.ShouldContain("Créer une demande de script AD");
+        collections.ShouldContain("Télécharger le ZIP du script AD 1.0.0");
         collections.ShouldContain("Demandes de scripts");
         collections.ShouldContain("Historique des résultats");
         collections.ShouldContain("Faites configurer SQL et le stockage Blob privé");
