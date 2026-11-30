@@ -79,7 +79,7 @@ public sealed class DiscoveryEndpointTests
                     ScopeJson = scopeJson,
                     ScopeHash = scopeHash,
                     ManifestJson = "{}",
-                    ContentHash = new string('a', 64),
+                    ContentHash = Convert.ToHexStringLower(SHA256.HashData(Guid.NewGuid().ToByteArray())),
                     State = CollectionRunState.Completed,
                     StartedAtUtc = started,
                     CompletedAtUtc = started.AddMinutes(1),
