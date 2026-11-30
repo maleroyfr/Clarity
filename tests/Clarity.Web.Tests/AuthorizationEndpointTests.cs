@@ -66,6 +66,9 @@ public class AuthorizationEndpointTests
         clients.QuerySelector("main")!.TextContent.ShouldContain("Synthetic Alpha");
         clients.QuerySelector("main")!.TextContent.ShouldNotContain("Synthetic Beta");
         clients.QuerySelector("main")!.TextContent.ShouldNotContain("Attribuer un accès");
+        var clientRow = clients.QuerySelectorAll("tbody tr").Single(x => x.TextContent.Contains("Synthetic Alpha", StringComparison.Ordinal));
+        clientRow.QuerySelector($"fluent-link[href='/clients/{workspace}/projects']")!.GetAttribute("aria-label").ShouldBe("Dossiers de Synthetic Alpha");
+        clientRow.QuerySelector("fluent-menu").ShouldBeNull();
         var projects = parser.ParseDocument(await reader.GetStringAsync($"/clients/{workspace}/projects", ct));
         projects.Title.ShouldNotBeNull().ShouldContain("Synthetic Alpha");
         var row = projects.QuerySelectorAll("tbody tr").Single(x => x.TextContent.Contains("Alpha audit", StringComparison.Ordinal));
@@ -235,7 +238,9 @@ public class AuthorizationEndpointTests
         using var admin = await app.CreatePersonaClientAsync("platform-admin");
         var clients = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(await admin.GetStringAsync("/clients", TestContext.Current.CancellationToken));
         var workspaceRow = clients.QuerySelectorAll("tbody tr").Single(row => row.TextContent.Contains("Synthetic Alpha", StringComparison.Ordinal));
-        workspaceRow.TextContent.ShouldContain("Attribuer un accès");
+        var menu = workspaceRow.QuerySelector("fluent-menu").ShouldNotBeNull();
+        menu.QuerySelector("[slot='trigger']")!.GetAttribute("aria-label").ShouldBe("Actions pour Synthetic Alpha");
+        menu.QuerySelectorAll("fluent-menu-item").Select(x => x.TextContent.Trim()).ShouldBe(["Attribuer un accès", "Archiver"]);
         workspaceRow.QuerySelector("fluent-link").ShouldBeNull();
         (await admin.GetAsync($"/api/projects/{alpha}", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         var input = new WorkspaceInput(Guid.NewGuid(), "Synthetic new client");

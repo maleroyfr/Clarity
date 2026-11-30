@@ -35,7 +35,7 @@ The selector provides manager, consultant and reader personas for a synthetic
 Alpha workspace, a Beta manager, and a platform administrator. Their fixed
 identities are in `DevelopmentAuthenticationHandler`; the handler does not seed
 those workspaces. To start from empty, select the platform administrator, create
-a client, then use **Attribuer un accès** with the synthetic tenant/object pair
+a client, then open its row's **Actions** menu and choose **Attribuer un accès** with the synthetic tenant/object pair
 of your chosen persona. Switch to that persona and create a dossier. The
 administrator needs explicit membership for inventory access too. Existing SQL
 memberships are honored for all local personas.

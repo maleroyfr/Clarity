@@ -20,6 +20,8 @@
 .setup-guide li + li { margin-block-start: var(--spacingVerticalM); }
 .data-region { min-width: 0; overflow: hidden; }
 .grid-container, .scrollable-grid { overflow-x: auto; }
+.client-directory .fluent-data-grid td[multiline=true] { align-content: center; padding-block: var(--spacingVerticalXS); padding-inline-end: var(--spacingHorizontalXS); }
+.client-directory .fluent-paginator { flex-wrap: wrap; row-gap: var(--spacingVerticalXS); }
 .grid-state, .empty-state { padding: var(--spacingVerticalL) var(--spacingHorizontalM); text-align: center; }
 .grid-state p, .step-list p, .scenario-summary p { margin: 0; }
 .grid-container small { display: block; margin-block-start: var(--spacingVerticalXXS); color: var(--colorNeutralForeground2); }

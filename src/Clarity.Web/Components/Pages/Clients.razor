@@ -20,26 +20,40 @@
 else
 {
     <DirectorySearch Value="@_search" ValueChanged="ChangeSearch" />
-    <ClarityGrid TGridItem="ClientWorkspace" @key="_search" Load="LoadAsync" Search="@_search" @ref="_grid">
-        <Columns>
-            <PropertyColumn Property="@(x => x.Name)" Title="@Text["Name"]" Sortable="true" />
-            <TemplateColumn Title="@Text["Status"]"><FluentBadge Appearance="BadgeAppearance.Tint" Color="@(context.Status == WorkspaceStatus.Active ? BadgeColor.Success : BadgeColor.Informative)" Content="@Text[context.Status.ToString()]" /></TemplateColumn>
-            <TemplateColumn Title="@Text["Actions"]">
-                <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalS)">
-                    @if (Authorization.Allows(context.Id, WorkspaceOperation.Read))
-                    { <FluentLink Href="@($"/clients/{context.Id}/projects")">@Text["Projects"]</FluentLink> }
-                    @if (context.Status == WorkspaceStatus.Active && (IsPlatformAdmin || Authorization.Allows(context.Id, WorkspaceOperation.ManageMembers)))
-                    { <FluentButton OnClick="@(() => _memberWorkspace = context)">@Text["ManageMembers"]</FluentButton> }
-                    @if (context.Status == WorkspaceStatus.Active && IsPlatformAdmin)
-                    { <FluentButton OnClick="@(() => _archive = context)">@Text["Archive"]</FluentButton> }
-                </FluentStack>
-            </TemplateColumn>
-        </Columns>
-        <EmptyContent>
-            @if (_search.Length == 0) { <EmptyState Title="@Text["NoClients"]" Description="@Text["NoClientsHint"]" /> }
-            else { <p>@Text["NoResults"]</p> }
-        </EmptyContent>
-    </ClarityGrid>
+    <div class="client-directory">
+        <ClarityGrid TGridItem="ClientWorkspace" @key="_search" Load="LoadAsync" Search="@_search" @ref="_grid"
+                     GridTemplateColumns="minmax(0, 1fr) clamp(4.25rem, 20%, 11rem) 7.5rem">
+            <Columns>
+                <PropertyColumn Property="@(x => x.Name)" Title="@Text["Name"]" Sortable="true" />
+                <TemplateColumn Title="@Text["Status"]">
+                    <FluentBadge Appearance="BadgeAppearance.Tint" Color="@(context.Status == WorkspaceStatus.Active ? BadgeColor.Success : BadgeColor.Informative)" Content="@Text[context.Status.ToString()]" />
+                </TemplateColumn>
+                <TemplateColumn Title="@Text["Actions"]">
+                    <FluentStack VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalS)">
+                        @if (Authorization.Allows(context.Id, WorkspaceOperation.Read))
+                        { <FluentLink Href="@($"/clients/{context.Id}/projects")" aria-label="@Text["ClientProjectsNamed", context.Name]">@Text["Projects"]</FluentLink> }
+                        @if (context.Status == WorkspaceStatus.Active && (IsPlatformAdmin || Authorization.Allows(context.Id, WorkspaceOperation.ManageMembers)))
+                        {
+                            <FluentMenu @key="context.Id">
+                                <FluentButton slot="@FluentSlot.Trigger" IconOnly="true" Appearance="ButtonAppearance.Subtle"
+                                              IconStart="@(new Icons.Regular.Size20.MoreHorizontal())"
+                                              Title="@Text["ClientActionsNamed", context.Name]" aria-label="@Text["ClientActionsNamed", context.Name]" />
+                                <FluentMenuList>
+                                    <FluentMenuItem OnClick="@(() => _memberWorkspace = context)">@Text["ManageMembers"]</FluentMenuItem>
+                                    @if (IsPlatformAdmin)
+                                    { <FluentMenuItem OnClick="@(() => _archive = context)">@Text["Archive"]</FluentMenuItem> }
+                                </FluentMenuList>
+                            </FluentMenu>
+                        }
+                    </FluentStack>
+                </TemplateColumn>
+            </Columns>
+            <EmptyContent>
+                @if (_search.Length == 0) { <EmptyState Title="@Text["NoClients"]" Description="@Text["NoClientsHint"]" /> }
+                else { <p>@Text["NoResults"]</p> }
+            </EmptyContent>
+        </ClarityGrid>
+    </div>
 }
 @if (Configured && IsPlatformAdmin && New == "client")
 {

@@ -6,7 +6,13 @@
   `.resx` resources with `fr-FR` as default. Keep Discovery and Microsoft names.
 - Use .NET 11, EF Core 11, Fluent UI Blazor v5 and central package versions.
   Nullable, analyzers and warnings-as-errors are enabled; keep formatting clean.
-- Use Fluent UI Blazor v5 components and theme tokens for UI; verify their APIs with the Fluent UI Blazor skill and MCP against the installed version.
+- Before implementing or fixing Fluent UI, consult both the relevant Fluent skill
+  and the Fluent UI Blazor MCP. Check the APIs against the installed package if
+  the documented versions differ. Use Fluent components and theme tokens; scope
+  any necessary custom CSS to the affected UI.
+- Verify the changed UI in a browser with representative data, roles and states
+  at narrow and desktop widths. Check alignment, wrapping, clipping and overflow,
+  accessible names, keyboard activation, dismissal and focus return.
 - Keep each commit focused on one verifiable journey and include the exact
   validation commands and results in its body. Never claim a skipped test passed.
 - Public repository: synthetic data only; no real client names, tenant IDs,
