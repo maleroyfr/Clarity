@@ -808,6 +808,10 @@
   <data name="NoWave" xml:space="preserve"><value>Sans vague</value></data>
   <data name="NoScopeDecisions" xml:space="preserve"><value>Aucune décision de périmètre enregistrée.</value></data>
   <data name="NoScopeDecision" xml:space="preserve"><value>Aucune décision : périmètre non qualifié</value></data>
+  <data name="ScopeUnqualified" xml:space="preserve"><value>À qualifier</value></data>
+  <data name="ScopeChartTitle" xml:space="preserve"><value>Décisions par vague, nombre d’objets</value></data>
+  <data name="ScopeChartHint" xml:space="preserve"><value>Inventaire actuel du côté et des environnements sélectionnés. Les objets supprimés sans décision sont exclus ; les décisions existantes restent visibles.</value></data>
+  <data name="NoScopeObjects" xml:space="preserve"><value>Aucun objet pour ces filtres.</value></data>
   <data name="ImportIdentifierLabel" xml:space="preserve"><value>Identifiant de rapprochement</value></data>
   <data name="ImportIdentifier_UserPrincipalName" xml:space="preserve"><value>UPN</value></data>
   <data name="ImportIdentifier_Smtp" xml:space="preserve"><value>Adresse SMTP</value></data>

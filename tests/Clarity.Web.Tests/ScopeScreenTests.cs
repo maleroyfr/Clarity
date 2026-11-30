@@ -1,5 +1,6 @@
 using System.Net;
 using Clarity.Core;
+using Clarity.Infrastructure;
 using Clarity.Web.Security;
 using Shouldly;
 
@@ -7,6 +8,73 @@ namespace Clarity.Web.Tests;
 
 public sealed class ScopeScreenTests
 {
+    [Fact]
+    public async Task DistributionCountsTheFullEligibleInventoryAndFiltersTheSameObjects()
+    {
+        await using var app = new FoundationApplication();
+        var (alpha, beta) = await app.SeedAsync();
+        var workspace = DevelopmentAuthenticationHandler.AlphaWorkspace;
+        var first = new ProjectEnvironment { WorkspaceId = workspace, ProjectId = alpha, Kind = EnvironmentKind.AdForest, ExternalId = "forest.example.test" };
+        var second = new ProjectEnvironment { WorkspaceId = workspace, ProjectId = alpha, Kind = EnvironmentKind.AdForest, ExternalId = "other.example.test" };
+        var items = Enumerable.Range(0, 28).Select(i => new InventoryObject
+        {
+            WorkspaceId = workspace,
+            EnvironmentId = first.Id,
+            Type = "user",
+            DisplayName = $"Synthetic {i:00}",
+            Presence = i >= 26 ? InventoryPresence.Deleted : InventoryPresence.Observed
+        }).ToArray();
+        var other = new InventoryObject { WorkspaceId = workspace, EnvironmentId = second.Id, Type = "user", DisplayName = "Other forest" };
+        var decisions = items.Take(25).Select(i => new ScopeDecision
+        {
+            WorkspaceId = workspace,
+            ProjectId = alpha,
+            EnvironmentId = first.Id,
+            ObjectId = i.Id,
+            Value = ScopeValue.Include,
+            Wave = "Wave 1",
+            Fingerprint = new string('a', 64),
+            Revision = 1
+        }).Append(new ScopeDecision
+        {
+            WorkspaceId = workspace,
+            ProjectId = alpha,
+            EnvironmentId = first.Id,
+            ObjectId = items[26].Id,
+            Value = ScopeValue.Exclude,
+            Wave = "Wave 2",
+            Fingerprint = new string('b', 64),
+            Revision = 1
+        }).ToArray();
+        await using (var db = app.CreateUnscopedContext())
+        {
+            db.AddRange(first, second, other);
+            db.AddRange(items);
+            db.AddRange(decisions);
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        var service = app.CreateScopeService("reader");
+        var token = TestContext.Current.CancellationToken;
+        var counts = await service.DistributionAsync(alpha, EnvironmentRole.Source, first.Id, "", token);
+        counts.ShouldContain(new ScopeDistributionCount(ScopeValue.Include, "Wave 1", 25));
+        counts.ShouldContain(new ScopeDistributionCount(null, null, 1));
+        counts.ShouldContain(new ScopeDistributionCount(ScopeValue.Exclude, "Wave 2", 1));
+        counts.Sum(x => x.Count).ShouldBe(27);
+        var included = await service.DistributionObjectsAsync(alpha, new(EnvironmentRole.Source, first.Id, "Include", "Wave 1"), new(), token);
+        included.TotalCount.ShouldBe(25);
+        included.Items.Count.ShouldBe(20);
+        var unqualified = await service.DistributionObjectsAsync(alpha, new(EnvironmentRole.Source, first.Id, "Unqualified", NoWave: true), new(), token);
+        unqualified.Items.Single().ObjectId.ShouldBe(items[25].Id);
+        var deleted = await service.DistributionObjectsAsync(alpha, new(EnvironmentRole.Source, first.Id, "Exclude", "Wave 2"),
+            new(Search: "wave 2"), token);
+        deleted.Items.Single().ObjectId.ShouldBe(items[26].Id);
+        (await service.DistributionAsync(alpha, EnvironmentRole.Source, first.Id, "wave 2", token))
+            .ShouldBe([new ScopeDistributionCount(ScopeValue.Exclude, "Wave 2", 1)]);
+        (await service.DistributionAsync(alpha, EnvironmentRole.Source, null, "", token)).Sum(x => x.Count).ShouldBe(28);
+        await Should.ThrowAsync<AccessDeniedException>(() => service.DistributionAsync(beta, EnvironmentRole.Source, null, "", token));
+        await Should.ThrowAsync<AccessDeniedException>(() => service.DistributionAsync(beta, EnvironmentRole.Source, first.Id, "", token));
+    }
+
     [Fact]
     public async Task ScopeScreenShowsFrenchSummaryAndControlsOnlyToAuthorizedConsultants()
     {

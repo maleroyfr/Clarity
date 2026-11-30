@@ -92,6 +92,19 @@ consultant confirms or changes it; unrelated objects are not flagged. Publicatio
 materializes these flags with the changed fields, and the **Registre des décisions**
 view reconfirms them; see [Decision history](decisions.md).
 
+The decision view also shows a distribution of objects by wave and current
+decision. Its denominator is the authorized inventory on the selected side and
+environment: non-deleted objects without a decision are **to qualify**, while
+recorded decisions remain visible even if their object is deleted. This avoids
+deriving unqualified counts by subtracting unrelated totals. Each object has
+one decision and one wave bucket, including **no wave**. The chart and table
+share the search, environment, decision and wave filters; choosing a segment
+sets the latter two filters and resets paging. The full numeric distribution is
+also listed without relying on color or hover. These counts do not establish
+migration readiness or evidence completeness. Numbered axis labels map to the
+complete wave names in the adjacent list; charts are grouped in batches of six
+waves to keep labels legible on narrow screens.
+
 ## Dependencies and shared resources
 
 **Calculer les dépendances** computes, for one environment and an optional wave,

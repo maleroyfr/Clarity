@@ -1,4 +1,5 @@
 @using Clarity.Infrastructure
+@using Microsoft.FluentUI.AspNetCore.Components.Charts
 @inherits FoundationPage
 @inject ScopeService Scope
 @inject FoundationService Foundation
@@ -23,16 +24,35 @@
     @if (View == "decisions")
     {
       <FormRow>
-        <FluentSelect Width="min(20rem, 100%)" Margin="@Margin.All0" TOption="string" TValue="string" Label="@Text["ScopeDecisionFilter"]" Value="@_filter" ValueChanged="ChangeFilter">
+        <FluentSelect Width="min(20rem, 100%)" Margin="@Margin.All0" TOption="string" TValue="string" Label="@Text["Environments"]" Value="@_scopeEnvironment" ValueChanged="ChangeScopeEnvironment">
             <FluentOption TValue="string" Value="@("All")">@Text["All"]</FluentOption>
+            @foreach (var environment in _environments) { <FluentOption TValue="string" Value="@environment.Id.ToString()">@environment.ExternalId</FluentOption> }
+        </FluentSelect>
+        <FluentSelect @key="(true, _filterSelectRevision)" @ref="_decisionSelect" Id="scope-decision-filter" Width="min(20rem, 100%)" Margin="@Margin.All0" TOption="string" TValue="string" Label="@Text["ScopeDecisionFilter"]" Value="@_filter" ValueChanged="ChangeFilter">
+            <FluentOption TValue="string" Value="@("All")">@Text["All"]</FluentOption>
+            <FluentOption TValue="string" Value="@("Unqualified")">@Text["ScopeUnqualified"]</FluentOption>
             @foreach (var value in Enum.GetValues<ScopeValue>()) { <FluentOption TValue="string" Value="@(value.ToString())">@Text[$"ScopeDecision_{value}"]</FluentOption> }
         </FluentSelect>
+        <FluentSelect @key="(false, _waveSelectRevision)" Width="min(20rem, 100%)" Margin="@Margin.All0" TOption="string" TValue="string" Label="@Text["MigrationWave"]" Value="@_waveFilter" ValueChanged="ChangeWaveFilter">
+            <FluentOption TValue="string" Value="@("All")">@Text["AllWaves"]</FluentOption>
+            <FluentOption TValue="string" Value="@("None")">@Text["NoWave"]</FluentOption>
+            @foreach (var wave in Waves) { <FluentOption TValue="string" Value="@WaveKey(wave)">@wave</FluentOption> }
+        </FluentSelect>
         <FluentTextInput Width="min(20rem, 100%)" Margin="@Margin.All0" Name="scope-search" AutoComplete="off" TextInputType="TextInputType.Search" Label="@Text["Search"]" @bind-Value="_search" />
+        @if (_filter != "All" || _waveFilter != "All")
+        {
+            <FluentText As="TextTag.Span">@Text["ActiveCategoryFilter"] : @DecisionLabel(_filter) · @WaveLabel(_waveFilter)</FluentText>
+            <FluentButton OnClick="ClearScopeFilters">@Text["ClearCategoryFilter"]</FluentButton>
+        }
       </FormRow>
-        <ClarityGrid @key="(ProjectId, Side, _filter, _search, _revision)" TGridItem="ScopeObjectRow" Search="@_search" MultiLine="true"
-                     Load="@((p, ct) => Scope.DecisionsAsync(ProjectId, Side, _filter, p, ct))">
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ScopeChartHint"]</FluentText>
+        <FilteredStackedCategoryChart @key="(ProjectId, Side, _scopeEnvironment, _search)" Title="@Text["ScopeChartTitle"]"
+            SelectedStack="@_waveFilter" SelectedSegment="@_filter"
+            Load="@((ct) => ScopeCategoriesAsync(SelectedEnvironment, _search, ct))" SelectedChanged="SelectScopeCategory" />
+        <ClarityGrid @key="(ProjectId, Side, _scopeEnvironment, _filter, _waveFilter, _search, _revision)" TGridItem="ScopeObjectRow" Search="@_search" MultiLine="true"
+                     Load="@((p, ct) => Scope.DistributionObjectsAsync(ProjectId, new(Side, SelectedEnvironment, _filter, SelectedWave, _waveFilter == "None"), p, ct))">
             <Columns>@ObjectColumns</Columns>
-            <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoScopeDecisions"]</FluentText></EmptyContent>
+            <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoScopeObjects"]</FluentText></EmptyContent>
         </ClarityGrid>
     }
     else if (View == "dependencies")
@@ -239,10 +259,15 @@
     private ImportIdentifier _identifier;
     private ScopeValue _value;
     private string _name = "", _criterion = "", _groupSearch = "", _root = "", _type = "", _status = "", _values = "", _wave = "", _reason = "",
-        _search = "", _filter = "All", _resolution = "All";
+        _search = "", _scopeEnvironment = "All", _filter = "All", _waveFilter = "All", _resolution = "All";
 
-    private bool _canQualify;
-    private int _revision;
+    private bool _canQualify, _focusDecisionFilter;
+    private int _revision, _filterSelectRevision, _waveSelectRevision;
+    private FluentSelect<string, string>? _decisionSelect;
+    private IReadOnlyList<string> Waves => _summary?.Counts.Select(count => count.Wave).OfType<string>()
+        .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray() ?? [];
+    private Guid? SelectedEnvironment => _scopeEnvironment == "All" ? null : Guid.Parse(_scopeEnvironment);
+    private string? SelectedWave => Waves.FirstOrDefault(wave => WaveKey(wave) == _waveFilter);
 
     private RenderFragment TypeSelect => @<FluentSelect Width="100%" Margin="@Margin.All0" TOption="string" TValue="string" Label="@Text["ObjectType"]" @bind-Value="_type"><FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
         @foreach (var type in Types) { <FluentOption TValue="string" Value="@type">@Text[$"ObjectType_{type}"]</FluentOption> }
@@ -277,13 +302,76 @@
         _summary = await Scope.SummaryAsync(ProjectId, Side);
     });
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusDecisionFilter && _decisionSelect is not null)
+        {
+            _focusDecisionFilter = false;
+            await _decisionSelect.FocusAsync(preventScroll: true);
+        }
+    }
+
     private string Link(string? view) => $"/projects/{ProjectId}/scope?side={Side}" + (view is null ? "" : $"&view={view}");
     private string Sheet(Guid id) => $"/projects/{ProjectId}/inventory?side={Side}&object={id}";
     private string Criterion(PopulationRow row) => row.Kind == PopulationKind.ImportedList
         ? Text[$"ImportIdentifier_{row.Identifier}"].Value
         : string.Join(" · ", new[] { row.Criterion, row.ObjectType is null ? null : Text[$"ObjectType_{row.ObjectType}"].Value,
             row.Status is null ? null : Text[row.Status].Value }.Where(x => !string.IsNullOrEmpty(x)));
+    private void ChangeScopeEnvironment(string value)
+    {
+        _scopeEnvironment = value;
+        _filter = "All"; _waveFilter = "All";
+        _filterSelectRevision++; _waveSelectRevision++; _revision++;
+    }
     private void ChangeFilter(string value) { _filter = value; _revision++; }
+    private void ChangeWaveFilter(string value) { _waveFilter = value; _revision++; }
+    private void SelectScopeCategory(StackedCategoryChart.Selection selection)
+    {
+        _waveFilter = selection.StackKey;
+        _filter = selection.SegmentKey;
+        _filterSelectRevision++; _waveSelectRevision++; _revision++;
+        _focusDecisionFilter = true;
+    }
+    private void ClearScopeFilters()
+    {
+        _filter = "All"; _waveFilter = "All";
+        _filterSelectRevision++; _waveSelectRevision++; _revision++;
+        _focusDecisionFilter = true;
+    }
+
+    private static string WaveKey(string? wave) => wave is null ? "None" : "Wave:" + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(wave));
+    private string WaveLabel(string key) => key switch
+    {
+        "All" => Text["AllWaves"],
+        "None" => Text["NoWave"],
+        _ => SelectedWave ?? Text["Unknown"].Value
+    };
+    private string DecisionLabel(string key) => key switch
+    {
+        "All" => Text["All"],
+        "Unqualified" => Text["ScopeUnqualified"],
+        _ => Text[$"ScopeDecision_{key}"]
+    };
+
+    private async Task<IReadOnlyList<StackedCategoryChart.Stack>> ScopeCategoriesAsync(Guid? environmentId, string search, CancellationToken token)
+    {
+        var counts = await Scope.DistributionAsync(ProjectId, Side, environmentId, search, token);
+        return counts.GroupBy(count => count.Wave, StringComparer.Ordinal).OrderBy(group => group.Key is null ? 0 : 1)
+            .ThenBy(group => group.Key, StringComparer.Ordinal).Select(group =>
+                new StackedCategoryChart.Stack(WaveKey(group.Key), group.Key ?? Text["NoWave"].Value,
+                    group.OrderBy(count => count.Value).Select(count =>
+                    {
+                        var key = count.Value?.ToString() ?? "Unqualified";
+                        var color = count.Value switch
+                        {
+                            ScopeValue.Include => DataVizPalette.Success,
+                            ScopeValue.Exclude => DataVizPalette.Error,
+                            ScopeValue.ToArbitrate => DataVizPalette.Warning,
+                            _ => DataVizPalette.Disabled
+                        };
+                        return new StackedCategoryChart.Segment(key, DecisionLabel(key), count.Count, color);
+                    }).ToArray())).ToArray();
+    }
     private void Reload() => _revision++;
     private void Open(PopulationRow row) { _population = row; _entry = null; _selected.Clear(); ResetBatch(); _resolution = "All"; }
     private void Select(Guid id, bool select)

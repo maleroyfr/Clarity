@@ -93,6 +93,15 @@ public sealed class ScopeTests
         var summary = await scope.SummaryAsync(project, EnvironmentRole.Source);
         summary.Populations.ShouldBe(1);
         summary.Counts.ShouldBe([new ScopeCount(ScopeValue.Include, "Vague 1", 1), new ScopeCount(ScopeValue.ToArbitrate, null, 1)]);
+        var distribution = await scope.DistributionAsync(project, EnvironmentRole.Source, fixture.Environment.Id, "");
+        distribution.ShouldContain(new ScopeDistributionCount(ScopeValue.Include, "Vague 1", 1));
+        distribution.ShouldContain(new ScopeDistributionCount(ScopeValue.ToArbitrate, null, 1));
+        var all = await scope.DistributionObjectsAsync(project, new(EnvironmentRole.Source, fixture.Environment.Id, "All"), new());
+        distribution.Sum(x => x.Count).ShouldBe(all.TotalCount);
+        (await scope.DistributionObjectsAsync(project, new(EnvironmentRole.Source, fixture.Environment.Id, "Include", "Vague 1"), new()))
+            .Items.Single().ObjectId.ShouldBe(ids["alice"]);
+        (await scope.DistributionObjectsAsync(project, new(EnvironmentRole.Source, fixture.Environment.Id, "Unqualified", NoWave: true), new()))
+            .Items.ShouldAllBe(row => row.DecisionId == null);
         var history = (await scope.HistoryAsync(project, ids["bob"], new())).Items;
         history.Select(x => (x.Number, x.Value, x.Wave)).ShouldBe([(2L, ScopeValue.ToArbitrate, (string?)null), (1L, ScopeValue.Include, "Vague 1")]);
         history.ShouldAllBe(x => x.EvidenceObservationId != null && x.ActorObjectId == fixture.Identity.ObjectId);

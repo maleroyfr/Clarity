@@ -1,0 +1,42 @@
+@inherits FoundationPage
+@implements IDisposable
+
+@if (Busy)
+{
+    <FluentSpinner Label="@Text["Loading"]" />
+}
+else if (Error is not null)
+{
+    <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar>
+}
+else if (_items.Count == 0)
+{
+    <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ChartNoResults"]</FluentText>
+}
+else
+{
+    @foreach (var (batch, index) in _items.Chunk(6).Select((items, index) => (items, index)))
+    {
+        <StackedCategoryChart @key="batch[0].Key" Title="@Title" Items="@batch" IndexOffset="@(index * 6)"
+                              SelectedStack="@SelectedStack" SelectedSegment="@SelectedSegment" SelectedChanged="@SelectedChanged" />
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public Func<CancellationToken, Task<IReadOnlyList<StackedCategoryChart.Stack>>> Load { get; set; } = default!;
+    [Parameter] public string? SelectedStack { get; set; }
+    [Parameter] public string? SelectedSegment { get; set; }
+    [Parameter] public EventCallback<StackedCategoryChart.Selection> SelectedChanged { get; set; }
+
+    private readonly CancellationTokenSource _cancellation = new();
+    private IReadOnlyList<StackedCategoryChart.Stack> _items = [];
+
+    protected override Task OnInitializedAsync() => RunAsync(async () => _items = await Load(_cancellation.Token));
+
+    public void Dispose()
+    {
+        _cancellation.Cancel();
+        _cancellation.Dispose();
+    }
+}

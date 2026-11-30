@@ -16,6 +16,8 @@ public sealed record ScopeBatch(Guid OperationId, ScopeValue Value, string? Wave
 public sealed record ScopePreview(int Members, int Affected, int Unchanged, int Reconfirmed = 0);
 public sealed record ScopeCount(ScopeValue Value, string? Wave, int Count);
 public sealed record ScopeSummary(IReadOnlyList<ScopeCount> Counts, int Populations);
+public sealed record ScopeDistributionCount(ScopeValue? Value, string? Wave, int Count);
+public sealed record ScopeDistributionFilter(EnvironmentRole Side, Guid? EnvironmentId, string Decision, string? Wave = null, bool NoWave = false);
 public sealed record ScopeHistoryRow(long Number, ScopeValue Value, string? Wave, string? Population, string Reason, Guid ActorObjectId,
     DateTimeOffset OccurredAtUtc, Guid? EvidenceObservationId, Guid OperationId);
 
@@ -305,6 +307,74 @@ public sealed class ScopeService(IDbContextFactory<ClarityDbContext> factory, IP
                     where term == "" || i.SearchName != null && i.SearchName.StartsWith(term) || d.Wave != null && d.Wave.StartsWith(term)
                     select i;
         return await ObjectPageAsync(db, project, query, page, token);
+    }
+
+    /// <summary>Counts the full eligible inventory and recorded decisions by decision and wave, before category selection.</summary>
+    public async Task<IReadOnlyList<ScopeDistributionCount>> DistributionAsync(Guid projectId, EnvironmentRole side, Guid? environmentId, string search,
+        CancellationToken token = default)
+    {
+        new PageRequest(Search: search).Validate();
+        var project = await access.RequireAsync(projectId, WorkspaceOperation.Read, token);
+        await using var db = await factory.CreateDbContextAsync(token);
+        await RequireDistributionEnvironmentAsync(db, project, side, environmentId, token);
+        return await DistributionQuery(db, project, side, environmentId, search)
+            .GroupBy(x => new { Value = x.Decision == null ? (ScopeValue?)null : x.Decision.Value, Wave = x.Decision == null ? null : x.Decision.Wave })
+            .Select(g => new ScopeDistributionCount(g.Key.Value, g.Key.Wave, g.Count())).ToListAsync(token);
+    }
+
+    /// <summary>Returns the same objects as the distribution, filtered by an optional decision and wave.</summary>
+    public async Task<PageResult<ScopeObjectRow>> DistributionObjectsAsync(Guid projectId, ScopeDistributionFilter filter, PageRequest page,
+        CancellationToken token = default)
+    {
+        page.Validate();
+        var project = await access.RequireAsync(projectId, WorkspaceOperation.Read, token);
+        await using var db = await factory.CreateDbContextAsync(token);
+        await RequireDistributionEnvironmentAsync(db, project, filter.Side, filter.EnvironmentId, token);
+        if (filter.NoWave && filter.Wave is not null || filter.Wave is { Length: > 100 })
+        { throw new ArgumentException("Invalid scope wave filter."); }
+        var query = DistributionQuery(db, project, filter.Side, filter.EnvironmentId, page.Search);
+        query = filter.Decision switch
+        {
+            "All" => query,
+            "Unqualified" => query.Where(x => x.Decision == null),
+            _ when Enum.TryParse<ScopeValue>(filter.Decision, out var value) && Enum.IsDefined(value)
+                => query.Where(x => x.Decision != null && x.Decision.Value == value),
+            _ => throw new ArgumentException("Invalid scope decision filter.")
+        };
+        if (filter.NoWave) { query = query.Where(x => x.Decision == null || x.Decision.Wave == null); }
+        else if (filter.Wave is not null) { query = query.Where(x => x.Decision != null && x.Decision.Wave == filter.Wave); }
+        return await ObjectPageAsync(db, project, query.Select(x => x.Object), page, token);
+    }
+
+    private sealed class DistributionRow
+    {
+        public required InventoryObject Object { get; init; }
+        public ScopeDecision? Decision { get; init; }
+    }
+
+    private static IQueryable<DistributionRow> DistributionQuery(ClarityDbContext db, Project project, EnvironmentRole side, Guid? environmentId, string search)
+    {
+        var term = search.Trim().ToUpperInvariant();
+        return from i in db.InventoryObjects.AsNoTracking()
+               join e in db.Environments on new { i.WorkspaceId, Id = i.EnvironmentId } equals new { e.WorkspaceId, e.Id }
+               join d in db.ScopeDecisions.AsNoTracking().Where(d => d.ProjectId == project.Id)
+                   on new { i.WorkspaceId, i.EnvironmentId, ObjectId = i.Id } equals new { d.WorkspaceId, d.EnvironmentId, d.ObjectId } into decisions
+               from d in decisions.DefaultIfEmpty()
+               where i.WorkspaceId == project.WorkspaceId && e.ProjectId == project.Id && e.Role == side && e.TargetState == TargetState.Existing
+                   && (!environmentId.HasValue || i.EnvironmentId == environmentId.Value)
+                   && (i.Presence != InventoryPresence.Deleted || d != null)
+                   && (term == "" || i.SearchName != null && i.SearchName.StartsWith(term)
+                       || d != null && d.Wave != null && d.Wave.ToUpper().StartsWith(term))
+               select new DistributionRow { Object = i, Decision = d };
+    }
+
+    private static async Task RequireDistributionEnvironmentAsync(ClarityDbContext db, Project project, EnvironmentRole side, Guid? environmentId,
+        CancellationToken token)
+    {
+        if (!Enum.IsDefined(side)) { throw new ArgumentException("Invalid environment side."); }
+        if (environmentId is { } id && !await db.Environments.AnyAsync(e => e.WorkspaceId == project.WorkspaceId && e.ProjectId == project.Id
+            && e.Id == id && e.Role == side && e.TargetState == TargetState.Existing, token))
+        { throw new AccessDeniedException(); }
     }
 
     public async Task<PageResult<ScopeHistoryRow>> HistoryAsync(Guid projectId, Guid objectId, PageRequest page, CancellationToken token = default)
