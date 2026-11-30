@@ -23,13 +23,12 @@ internal sealed record ProjectedSection(SectionRun Section, Guid ExternalRunId, 
 
     public bool IsRelationshipExhaustive(DiscoveryCatalog catalog)
     {
-        if (Section.Coverage != CoverageStatus.Complete
+        if (IsExhaustive(catalog)) { return true; }
+        if (Producer != ApplicationsSsoCollector.ProducerId || Section.Coverage != CoverageStatus.Complete
             || !catalog.Sections.TryGetValue(Section.CapabilityId, out var capability)) { return false; }
         var result = JsonSerializer.Deserialize<SectionResult>(Section.ResultJson, ContractJson.Options)!;
-        var warningsAreInformational = result.Warnings.Count == 0
-            || Producer == ApplicationsSsoCollector.ProducerId && result.Scope.Kind == "tenant"
-                && result.Warnings.All(warning => warning.Code == "SsoMetadataOnly");
-        return warningsAreInformational && result.Errors.Count == 0
+        return result.Scope.Kind == "tenant" && result.Errors.Count == 0
+            && result.Warnings.Count > 0 && result.Warnings.All(warning => warning.Code == "SsoMetadataOnly")
             && capability.Relations.ToHashSet(StringComparer.Ordinal).SetEquals(result.CoveredRelations);
     }
 
