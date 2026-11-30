@@ -6,7 +6,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Clarity.Infrastructure;
 
 /// <summary>Current presence and critical values of one inventory object, from which each decision kind derives its basis.</summary>
-internal sealed record DecisionFacts(InventoryPresence Presence, IReadOnlyList<BasisValue> Values, IReadOnlyList<BasisValue> SsoValues)
+internal sealed record DecisionFacts(InventoryPresence Presence, IReadOnlyList<BasisValue> Values, IReadOnlyList<BasisValue> SsoValues,
+    IReadOnlyList<Guid> SsoObservations)
 {
     public string Basis(DecisionKind kind) => kind == DecisionKind.SsoDependency
         ? SsoDecisionBasis.Serialize(Presence, SsoValues.Where(v => SsoDecisionBasis.Fields.Contains(v.Field, StringComparer.Ordinal)
@@ -63,11 +64,15 @@ internal static class DecisionReviewProjection
                             .Select(s => new { s.Coverage, s.ResultJson }).FirstOrDefault()).FirstOrDefault()
                 }).ToListAsync(token);
             var allValues = values.ToLookup(v => v.ObjectId, v => new BasisValue(v.Field, v.ValueJson, v.Conflicting));
-            var ssoValues = values.Where(v => SsoDecisionBasis.Fields.Contains(v.Field, StringComparer.Ordinal)
-                    && v.Source is not null && Comparable(v.Source.Coverage, v.Source.ResultJson, v.Field))
-                .ToLookup(v => v.ObjectId, v => new BasisValue(v.Field, v.ValueJson, v.Conflicting));
+            var comparableValues = values.Where(v => SsoDecisionBasis.Fields.Contains(v.Field, StringComparer.Ordinal)
+                && v.Source is not null && Comparable(v.Source.Coverage, v.Source.ResultJson, v.Field)).ToList();
+            var ssoValues = comparableValues.ToLookup(v => v.ObjectId, v => new BasisValue(v.Field, v.ValueJson, v.Conflicting));
+            var ssoObservations = comparableValues.ToLookup(v => v.ObjectId, v => v.ObservationId);
             foreach (var item in items)
-            { result[item.Id] = new(item.Presence, allValues[item.Id].ToList(), ssoValues[item.Id].ToList()); }
+            {
+                result[item.Id] = new(item.Presence, allValues[item.Id].ToList(), ssoValues[item.Id].ToList(),
+                    ssoObservations[item.Id].Distinct().Order().ToList());
+            }
             var links = await (from edge in db.InventoryRelationships.AsNoTracking()
                                join support in db.RelationshipSupports.AsNoTracking()
                                    on new { edge.WorkspaceId, RelationshipId = edge.Id } equals new { support.WorkspaceId, support.RelationshipId }

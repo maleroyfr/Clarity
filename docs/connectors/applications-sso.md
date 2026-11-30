@@ -172,7 +172,9 @@ justification and rechecks the current evidence before confirmation. A material
 change in either recorded basis sends the mapping to review; another comparison
 does not replace this manual decision. The review preview identifies changed
 source and target facts, and a reconfirmation rejects a stale preview rather than
-silently rebasing it. The correspondence does not establish that
+silently rebasing it. Comparable collected field observations are linked as
+mapping proof; relationship sets remain summarized in the recorded basis.
+The correspondence does not establish that
 the application was recreated, configured, or tested. Audit-only projects do
 not offer target correspondence.
 

@@ -154,6 +154,8 @@ public sealed class TargetComparisonTests
             DisplayName = "Synthetic principal",
             Presence = InventoryPresence.Observed
         };
+        var applicationScope = new CollectionScope("tenant", SourceTenant.ToString());
+        var observationId = Guid.NewGuid();
         await using (var db = await fixture.Factory.CreateDbContextAsync())
         {
             db.InventoryObjects.AddRange(source, target, otherTarget, wrongType);
@@ -194,6 +196,36 @@ public sealed class TargetComparisonTests
                     Namespace = "microsoft.graph",
                     ExternalId = Guid.NewGuid().ToString()
                 });
+            var run = await db.CollectionRuns.SingleAsync(r => r.EnvironmentId == seed.Source);
+            var section = new SectionRun
+            {
+                WorkspaceId = ws,
+                RunId = run.Id,
+                SectionId = "synthetic.application",
+                CapabilityId = "applicationsSso.applications",
+                ScopeJson = DiscoveryScope.Serialize(applicationScope),
+                ScopeHash = DiscoveryScope.Hash(applicationScope),
+                Coverage = CoverageStatus.Complete,
+                PublishedAtUtc = Date,
+                ResultJson = JsonSerializer.Serialize(new SectionResult("synthetic.application", "applicationsSso.applications",
+                    CoverageStatus.Complete, applicationScope, ["appId"], [], 1, 0, [], []), ContractJson.Options)
+            };
+            db.AddRange(section, new ObjectObservation
+            {
+                Id = observationId,
+                WorkspaceId = ws,
+                ObjectId = source.Id,
+                SectionRunId = section.Id,
+                ObservedAtUtc = Date,
+                AttributesJson = "{}"
+            }, new CurrentValue
+            {
+                WorkspaceId = ws,
+                ObjectId = source.Id,
+                ObservationId = observationId,
+                Field = "appId",
+                ValueJson = JsonSerializer.Serialize(Guid.NewGuid().ToString())
+            });
             await db.SaveChangesAsync();
         }
         var mappings = new ApplicationMapping(fixture.Factory, fixture.Access, fixture.Scope);
@@ -213,6 +245,8 @@ public sealed class TargetComparisonTests
         var preview = await mappings.PreviewAsync(fixture.Project.Id, source.Id, target.Id);
         var operation = Guid.NewGuid();
         var id = await mappings.ConfirmAsync(fixture.Project.Id, operation, preview, "Confirmed synthetic counterpart");
+        var proof = await new InventoryProof(fixture.Factory, fixture.Access).ReadAsync(fixture.Project.Id, new(ProofKind.Mapping, id));
+        proof.Sources.ShouldContain(item => item.Capability == "applicationsSso.applications");
         var sourceSheet = await new InventorySheet(fixture.Factory, fixture.Access).ReadAsync(fixture.Project.Id, source.Id);
         sourceSheet.Associations.ShouldHaveSingleItem().OtherSide.ShouldBe(EnvironmentRole.Target);
         var targetSheet = await new InventorySheet(fixture.Factory, fixture.Access).ReadAsync(fixture.Project.Id, target.Id);

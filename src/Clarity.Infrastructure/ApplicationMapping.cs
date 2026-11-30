@@ -181,13 +181,14 @@ public sealed class ApplicationMapping(IDbContextFactory<ClarityDbContext> facto
             || source.Type != target.Type || source.Type is not ("application" or "servicePrincipal"))
         { throw new ArgumentException("Select observed application objects of the same type."); }
         var facts = await DecisionReviewProjection.FactsAsync(db, project.WorkspaceId, [sourceId, targetId], token);
-        var evidence = Evidence(facts[sourceId].Basis(DecisionKind.SsoDependency), facts[targetId].Basis(DecisionKind.SsoDependency));
+        var evidence = Evidence(facts[sourceId].Basis(DecisionKind.SsoDependency), facts[targetId].Basis(DecisionKind.SsoDependency),
+            facts[sourceId].SsoObservations.Concat(facts[targetId].SsoObservations).Distinct().Order().ToArray());
         return (new(sourceId, targetId, source.DisplayName ?? sourceId.ToString(), target.DisplayName ?? targetId.ToString(), Stamp(evidence)),
             source, target, evidence);
     }
 
-    private static string Evidence(string sourceBasis, string targetBasis) =>
-        JsonSerializer.Serialize(new { sourceBasis, targetBasis, observations = Array.Empty<Guid>() });
+    private static string Evidence(string sourceBasis, string targetBasis, IReadOnlyList<Guid> observations) =>
+        JsonSerializer.Serialize(new { sourceBasis, targetBasis, observations });
 
     private static string Stamp(string evidence) =>
         Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(evidence)));
