@@ -1,0 +1,58 @@
+<DetailPanel @ref="_panel" Title="@Text["DeleteNamed", Project.Name]" Error="@Error" DismissDisabled="Busy" Close="Close">
+    <ChildContent>
+        @if (Project.Status == ProjectStatus.Active)
+        {
+            <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false">@Text["DeleteArchiveFirst"]</FluentMessageBar>
+        }
+        else if (!StorageAvailable)
+        {
+            <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false">@Text["DeleteStorageRequired"]</FluentMessageBar>
+        }
+        else
+        {
+            <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false">@Text["DeleteConfirm"]</FluentMessageBar>
+            <EditForm Model="@_form" id="@_formId" OnSubmit="@(() => Confirm.InvokeAsync(_form.Confirmation))">
+                <FormLayout>
+                    <FluentTextInput Width="100%" Margin="@Margin.All0" Disabled="Busy" Name="delete-confirmation" AutoComplete="off" Spellcheck="false"
+                                     Label="@Text["DeleteConfirmName"]" Required="true" @bind-Value="_form.Confirmation"
+                                     Message="@($"{Text["Name"]} : {Project.Name}")" MessageCondition="@FluentFieldCondition.Always" />
+                </FormLayout>
+            </EditForm>
+        }
+    </ChildContent>
+    <Actions>
+        <FluentStack Wrap="true" HorizontalAlignment="HorizontalAlignment.End" VerticalAlignment="VerticalAlignment.Center"
+                     HorizontalGap="var(--spacingHorizontalS)" VerticalGap="var(--spacingVerticalS)">
+            <FluentButton Disabled="Busy" OnClick="@(() => _panel.CloseAsync())">@Text["Cancel"]</FluentButton>
+            @if (Project.Status == ProjectStatus.Active)
+            {
+                <FluentButton Appearance="ButtonAppearance.Primary" IconStart="@(new Icons.Regular.Size16.Archive())"
+                              Disabled="Busy" OnClick="Archive">@Text["Archive"]</FluentButton>
+            }
+            else if (StorageAvailable)
+            {
+                <FluentButton Type="ButtonType.Submit" FormId="@_formId" Appearance="ButtonAppearance.Primary"
+                              Disabled="@(Busy || !string.Equals(_form.Confirmation.Trim(), Project.Name, StringComparison.Ordinal))"
+                              Loading="Busy" IconStart="@(new Icons.Regular.Size16.Delete())">@Text["DeleteProject"]</FluentButton>
+            }
+        </FluentStack>
+    </Actions>
+</DetailPanel>
+
+@code {
+    [Parameter, EditorRequired] public Project Project { get; set; } = default!;
+    [Parameter] public bool StorageAvailable { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback Close { get; set; }
+    [Parameter] public EventCallback Archive { get; set; }
+    [Parameter] public EventCallback<string> Confirm { get; set; }
+    private DetailPanel _panel = default!;
+    private readonly ConfirmationForm _form = new();
+    private readonly string _formId = $"delete-form-{Guid.NewGuid():N}";
+    public Task CloseAsync() => _panel.CloseAsync();
+    private sealed class ConfirmationForm
+    {
+        public string Confirmation { get; set; } = "";
+    }
+}

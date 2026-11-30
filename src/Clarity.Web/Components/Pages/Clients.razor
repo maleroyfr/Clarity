@@ -9,6 +9,7 @@
 
 <PageTitle>@Text["Clients"] · Clarity</PageTitle>
 <PageHeading Title="@Text["Clients"]">
+    <Metadata><FluentLabelInfo InfoText="@Text["ClientArchivalHelp"]">@Text["ArchiveAndDelete"]</FluentLabelInfo></Metadata>
     <Actions>@if (IsPlatformAdmin)
     { <FluentAnchorButton Appearance="ButtonAppearance.Primary" IconStart="@(new Icons.Regular.Size16.Add())" Href="@Navigation.GetUriWithQueryParameter("new", "client")">@Text["NewClient"]</FluentAnchorButton> }</Actions>
 </PageHeading>

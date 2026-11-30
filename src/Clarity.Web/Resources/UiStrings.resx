@@ -1284,6 +1284,11 @@
   <data name="StepCount_PendingExports" xml:space="preserve"><value>Exports en cours</value></data>
   <data name="Deleting" xml:space="preserve"><value>Suppression en cours</value></data>
   <data name="DeleteProject" xml:space="preserve"><value>Supprimer</value></data>
+  <data name="ArchiveAndDelete" xml:space="preserve"><value>Archiver et supprimer</value></data>
+  <data name="ProjectDeletionHelp" xml:space="preserve"><value>Menu Actions du dossier : Archiver, puis Supprimer. Seul un responsable peut supprimer un dossier, après confirmation de son nom exact.</value></data>
+  <data name="ClientArchivalHelp" xml:space="preserve"><value>Un administrateur peut archiver le client depuis son menu Actions. Les dossiers et le journal d’audit sont conservés. La suppression définitive du client n’est pas disponible.</value></data>
+  <data name="DeleteArchiveFirst" xml:space="preserve"><value>Archivez d’abord ce dossier. Vous confirmerez ensuite sa suppression en saisissant son nom exact. L’archivage seul n’efface aucune donnée.</value></data>
+  <data name="DeleteStorageRequired" xml:space="preserve"><value>Suppression indisponible. Demandez à l’administrateur de configurer la base de données et le stockage des fichiers. Aucune demande n’a été envoyée.</value></data>
   <data name="DeleteConfirm" xml:space="preserve">  <value>Suppression définitive de ce dossier archivé, de ses inventaires, décisions, comparaisons et fichiers. Le journal d’audit du client est conservé. Action réservée au responsable ; une nouvelle demande reprend une suppression interrompue.</value></data>
   <data name="DeleteConfirmName" xml:space="preserve"><value>Saisissez le nom exact du dossier pour confirmer</value></data>
   <data name="DeletionDue" xml:space="preserve"><value>Conservation échue</value></data>

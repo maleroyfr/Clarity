@@ -1,4 +1,5 @@
 using Bunit;
+using Clarity.Core;
 using Clarity.Web.Components.Shared;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -105,5 +106,55 @@ public class DialogSurfaceTests : BunitContext
         });
         provider.WaitForElement("fluent-dialog");
         return result;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Active_project_deletion_requires_archival_without_offering_confirmation(bool storage)
+    {
+        var archived = 0;
+        var component = Render<ProjectDeletionPanel>(p => p
+            .Add(x => x.Project, new Project { Name = "Synthetic audit" })
+            .Add(x => x.StorageAvailable, storage).Add(x => x.Archive, () => archived++));
+        component.Find("fluent-message-bar").TextContent.ShouldContain("Archivez d’abord ce dossier.");
+        component.FindAll("form").ShouldBeEmpty();
+        component.FindAll("fluent-button[type=submit]").ShouldBeEmpty();
+        archived.ShouldBe(0);
+        var button = component.FindComponents<FluentButton>().Single(b => b.Find("fluent-button").TextContent.Trim() == "Archiver");
+        await component.InvokeAsync(() => button.Instance.OnClick.InvokeAsync(new()));
+        archived.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Missing_storage_blocks_archived_and_retry_confirmation_without_mutation(bool deleting)
+    {
+        var project = new Project { Name = "Synthetic audit" };
+        project.Archive();
+        if (deleting) { project.BeginDeletion(); }
+        var component = Render<ProjectDeletionPanel>(p => p.Add(x => x.Project, project));
+        component.Find("fluent-message-bar").TextContent.ShouldContain("Suppression indisponible.");
+        component.Find("fluent-message-bar").TextContent.ShouldContain("Aucune demande n’a été envoyée.");
+        component.FindAll("form").ShouldBeEmpty();
+        component.FindAll("fluent-button[type=submit]").ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("synthetic audit", false)]
+    [InlineData("Synthetic", false)]
+    [InlineData(" Synthetic audit ", true)]
+    public async Task Deletion_confirmation_matches_the_exact_name_and_locks_while_busy(string confirmation, bool enabled)
+    {
+        var project = new Project { Name = "Synthetic audit" };
+        project.Archive();
+        var component = Render<ProjectDeletionPanel>(p => p.Add(x => x.Project, project).Add(x => x.StorageAvailable, true));
+        await component.InvokeAsync(() => component.FindComponent<FluentTextInput>().Instance.ValueChanged.InvokeAsync(confirmation));
+        var submit = component.FindComponents<FluentButton>().Single(x => x.Instance.Type == ButtonType.Submit);
+        submit.Instance.Disabled.ShouldBe(!enabled);
+        component.Render(p => p.Add(x => x.Busy, true));
+        submit.Instance.Disabled.ShouldBeTrue();
+        component.FindComponent<DetailPanel>().Instance.DismissDisabled.ShouldBeTrue();
     }
 }

@@ -198,6 +198,11 @@ public class AuthorizationEndpointTests
         var ct = TestContext.Current.CancellationToken;
         var confirm = new DeletionInput("Alpha audit");
         using var manager = await app.CreatePersonaClientAsync("manager");
+        var activeDirectory = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(await manager.GetStringAsync(
+            $"/clients/{DevelopmentAuthenticationHandler.AlphaWorkspace}/projects", ct));
+        var activeRow = activeDirectory.QuerySelectorAll("tbody tr").Single(row => row.TextContent.Contains("Alpha audit", StringComparison.Ordinal));
+        activeRow.TextContent.ShouldContain("Supprimer");
+        activeRow.TextContent.ShouldContain("Archiver");
         (await manager.PostAsJsonAsync($"/api/projects/{alpha}/delete", confirm, ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await manager.PostAsync($"/api/projects/{alpha}/archive", null, ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
         var directory = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(await manager.GetStringAsync(
@@ -209,6 +214,12 @@ public class AuthorizationEndpointTests
         {
             using var client = await app.CreatePersonaClientAsync(persona);
             (await client.PostAsJsonAsync($"/api/projects/{alpha}/delete", confirm, ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            if (persona != "platform-admin")
+            {
+                var page = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(await client.GetStringAsync(
+                    $"/clients/{DevelopmentAuthenticationHandler.AlphaWorkspace}/projects", ct));
+                page.QuerySelectorAll("tbody fluent-menu-item").Select(x => x.TextContent.Trim()).ShouldNotContain("Supprimer");
+            }
         }
         (await manager.PostAsJsonAsync($"/api/projects/{beta}/delete", new DeletionInput("Beta audit"), ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await manager.PostAsJsonAsync($"/api/projects/{alpha}/delete", new DeletionInput("Alpha"), ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);

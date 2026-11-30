@@ -3,6 +3,7 @@
 @inject FoundationService Service
 @inject INotificationService Notifications
 @inject ProjectDeletionService Deletion
+@inject DiscoveryAvailability Availability
 @inject RetentionOptions Retention
 @inject WorkspaceAuthorization Authorization
 @inject NavigationManager Navigation
@@ -12,6 +13,7 @@
 @if (_workspace is not null)
 { <WorkspaceBreadcrumb WorkspaceId="WorkspaceId" ClientName="@_workspace.Name" /> }
 <PageHeading Title="@Text["Projects"]">
+    <Metadata><FluentLabelInfo InfoText="@Text["ProjectDeletionHelp"]">@Text["ArchiveAndDelete"]</FluentLabelInfo></Metadata>
     <Actions>@if (CanCreate)
     { <FluentAnchorButton Appearance="ButtonAppearance.Primary" IconStart="@(new Icons.Regular.Size16.Add())" Href="@Navigation.GetUriWithQueryParameter("new", "project")">@Text["NewProject"]</FluentAnchorButton> }</Actions>
 </PageHeading>
@@ -43,13 +45,13 @@
                 @if (context.Project.Status != ProjectStatus.Deleting)
                 { <FluentLink Href="@($"/projects/{context.Project.Id}")">@Text["Overview"]</FluentLink> }
                 @if (CanQualify && context.Project.Status == ProjectStatus.Active
-                    || Authorization.Allows(WorkspaceId, WorkspaceOperation.DeleteProject) && context.Project.Status != ProjectStatus.Active)
+                    || Authorization.Allows(WorkspaceId, WorkspaceOperation.DeleteProject))
                 {
                     <GridRowMenu Label="@Text["ClientActionsNamed", context.Project.Name]">
                         @if (CanQualify && context.Project.Status == ProjectStatus.Active)
                         { <FluentMenuItem IconStart="@(new Icons.Regular.Size16.Archive())" OnClick="@(() => ConfirmArchiveAsync(context.Project))">@Text["Archive"]</FluentMenuItem> }
-                        @if (Authorization.Allows(WorkspaceId, WorkspaceOperation.DeleteProject) && context.Project.Status != ProjectStatus.Active)
-                        { <FluentMenuItem OnClick="@(() => { _delete = context.Project; _deleteForm.Confirmation = ""; })">@Text["DeleteProject"]</FluentMenuItem> }
+                        @if (Authorization.Allows(WorkspaceId, WorkspaceOperation.DeleteProject))
+                        { <FluentMenuItem IconStart="@(new Icons.Regular.Size16.Delete())" OnClick="@(() => _delete = context.Project)">@Text["DeleteProject"]</FluentMenuItem> }
                     </GridRowMenu>
                 }
             </FluentStack>
@@ -79,33 +81,14 @@
 }
 @if (_delete is not null)
 {
-    <DetailPanel @ref="_deletePanel" Title="@Text["DeleteNamed", _delete.Name]" Error="@Error" DismissDisabled="Busy" Close="@(() => _delete = null)">
-      <ChildContent>
-        <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false">@Text["DeleteConfirm"]</FluentMessageBar>
-        <EditForm Model="@_deleteForm" id="@_deleteFormId" OnSubmit="DeleteAsync">
-          <FormLayout>
-            <FluentTextInput Width="100%" Margin="@Margin.All0" Disabled="Busy" Name="delete-confirmation" AutoComplete="off" Spellcheck="false"
-                             Label="@Text["DeleteConfirmName"]" Required="true" @bind-Value="_deleteForm.Confirmation"
-                             Message="@($"{Text["Name"]} : {_delete.Name}")" MessageCondition="@FluentFieldCondition.Always" />
-          </FormLayout>
-        </EditForm>
-      </ChildContent>
-      <Actions>
-        <FluentStack Wrap="true" HorizontalAlignment="HorizontalAlignment.End" VerticalAlignment="VerticalAlignment.Center"
-                     HorizontalGap="var(--spacingHorizontalS)" VerticalGap="var(--spacingVerticalS)">
-            <FluentButton Disabled="Busy" OnClick="CancelDeleteAsync">@Text["Cancel"]</FluentButton>
-            <FluentButton Type="ButtonType.Submit" FormId="@_deleteFormId" Appearance="ButtonAppearance.Primary"
-                          Disabled="@(Busy || _deleteForm.Confirmation != _delete.Name)" Loading="Busy">@Text["DeleteProject"]</FluentButton>
-        </FluentStack>
-      </Actions>
-    </DetailPanel>
+    <ProjectDeletionPanel @ref="_deletePanel" Project="_delete" StorageAvailable="Availability.Storage" Error="@Error" Busy="Busy"
+                          Close="@(() => _delete = null)" Archive="ArchiveForDeletionAsync" Confirm="DeleteAsync" />
 }
 
 @code {
     [Parameter, EditorRequired] public Guid WorkspaceId { get; set; }
     private string _search = "";
     private readonly ProjectForm _createForm = new();
-    private readonly DeleteForm _deleteForm = new();
     [SupplyParameterFromQuery(Name = "new")] private string? New { get; set; }
     private void CloseCreate() => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("new", (string?)null), replace: true);
     private Guid _operationId = Guid.NewGuid();
@@ -115,9 +98,8 @@
     private bool _confirmingArchive;
     private Project? _delete;
     private ModalPanel _createModal = default!;
-    private DetailPanel _deletePanel = default!;
+    private ProjectDeletionPanel _deletePanel = default!;
     private readonly string _createFormId = $"project-form-{Guid.NewGuid():N}";
-    private readonly string _deleteFormId = $"delete-form-{Guid.NewGuid():N}";
     private ClarityGrid<ProjectListRow>? _grid;
     protected override Task OnInitializedAsync() => RunAsync(async () => _workspace = await Service.GetWorkspaceAsync(WorkspaceId));
     private Task<PageResult<ProjectListRow>> LoadAsync(PageRequest request, CancellationToken ct) => Service.ListProjectSummariesAsync(WorkspaceId, request, ct);
@@ -129,7 +111,7 @@
         _createForm.Name = ""; _createForm.Description = ""; _operationId = Guid.NewGuid(); await RefreshAsync();
         await Notifications.ShowSuccessToastAsync(Text["ChangesSaved"]);
     });
-    private async Task ConfirmArchiveAsync(Project project)
+    private async Task ConfirmArchiveAsync(Project project, bool reopenDeletion = false)
     {
         if (Busy || _confirmingArchive) { return; }
         _confirmingArchive = true;
@@ -150,15 +132,21 @@
                 {
                     await Service.ArchiveProjectAsync(project.Id);
                     await RefreshAsync();
+                    if (reopenDeletion) { _delete = await Service.GetProjectAsync(project.Id); }
                 });
             }
         }
         finally { _confirmingArchive = false; }
     }
-    private Task CancelDeleteAsync() => Busy ? Task.CompletedTask : _deletePanel.CloseAsync();
-    private Task DeleteAsync() => RunAsync(async () =>
+    private async Task ArchiveForDeletionAsync()
     {
-        await Deletion.RequestAsync(_delete!.Id, _deleteForm.Confirmation);
+        var project = _delete!;
+        await _deletePanel.CloseAsync();
+        await ConfirmArchiveAsync(project, reopenDeletion: true);
+    }
+    private Task DeleteAsync(string confirmation) => RunAsync(async () =>
+    {
+        await Deletion.RequestAsync(_delete!.Id, confirmation);
         await _deletePanel.CloseAsync();
         await RefreshAsync();
     });
@@ -167,9 +155,5 @@
         public string Name { get; set; } = "";
         public string Description { get; set; } = "";
         public ProjectScenario Scenario { get; set; } = ProjectScenario.AuditOnly;
-    }
-    private sealed class DeleteForm
-    {
-        public string Confirmation { get; set; } = "";
     }
 }

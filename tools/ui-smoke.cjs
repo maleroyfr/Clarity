@@ -6,7 +6,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 
 const [base = 'http://127.0.0.1:5081', projectId, captures, focus] = process.argv.slice(2);
-assert(!focus || focus === 'dialogs', 'The optional focused check is dialogs.');
+assert(!focus || ['dialogs', 'deletion'].includes(focus), 'Focused checks: dialogs, deletion.');
 const origin = new URL(base);
 assert(origin.hostname === '127.0.0.1' && origin.protocol === 'http:', 'Use the loopback Development preview only.');
 assert(/^[0-9a-f-]{36}$/i.test(projectId ?? ''), 'Pass an authorized synthetic project ID.');
@@ -91,6 +91,19 @@ async function checkDialog(kind, width, theme) {
     await activate('#onboarding-next');
     await until("!!document.querySelector('#onboarding-finish')");
   }
+  await checkDialogBounds(kind, width, theme);
+  if (wizard) {
+    await activate('#onboarding-back');
+    await until("!!document.querySelector('#creator-access')");
+  }
+  await key('Escape');
+  await until(`!(${popup}) && !new URL(location.href).searchParams.has('new')`);
+  const restored = await evaluate("({tag:document.activeElement?.localName,inside:!!document.activeElement?.closest('fluent-dialog,fluent-drawer')})");
+  assert(!restored.inside, 'Focus remained in a dismissed dialog');
+  console.log(JSON.stringify({ dialog: kind, width, theme, restored, saved: false }));
+}
+
+async function checkDialogBounds(kind, width, theme) {
   const dimensions = await evaluate(`(() => {
     const element=${popup}, dialog=element.shadowRoot.querySelector('dialog[open]'), box=dialog.getBoundingClientRect(), style=getComputedStyle(dialog);
     return {left:box.left,right:box.right,width:innerWidth,clientWidth:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth,
@@ -104,15 +117,37 @@ async function checkDialog(kind, width, theme) {
     const { data } = await call('Page.captureScreenshot', { format: 'png' });
     fs.writeFileSync(path.join(captures, `dialog-${kind}-${width}-${theme}.png`), Buffer.from(data, 'base64'));
   }
-  if (wizard) {
-    await activate('#onboarding-back');
-    await until("!!document.querySelector('#creator-access')");
+}
+
+async function checkDeletion(project, width, theme) {
+  const row = `document.querySelector('main tbody fluent-link[href="/projects/${project.id}"]').closest('tr')`;
+  await evaluate(`(() => {
+    const trigger=${row}.querySelector('fluent-menu fluent-button');
+    (trigger.shadowRoot?.querySelector('button') ?? trigger).focus();
+  })()`);
+  await key('Enter');
+  await until("!!document.querySelector('main tbody fluent-menu-list:popover-open')");
+  await evaluate(`(() => {
+    const item=[...${row}.querySelectorAll('fluent-menu-item')].find(e=>e.textContent.trim()==='Supprimer');
+    if(!item) throw new Error('Deletion action is not discoverable');
+    item.focus();
+  })()`);
+  await key('Enter');
+  await until(`!!(${popup})`);
+  await wait(300);
+  await checkDialogBounds('deletion', width, theme);
+  if (project.status === 0) {
+    assert(await evaluate(`(${popup}).textContent.includes('Archivez d’abord ce dossier.')`), 'Active project has no archive-first guidance');
+    assert(!await evaluate(`!!(${popup}).querySelector('form')`), 'Active project offers premature deletion confirmation');
+  } else {
+    assert(await evaluate(`(${popup}).textContent.includes('Suppression indisponible.') || !!(${popup}).querySelector('form')`),
+      'Archived project has neither a storage blocker nor exact-name confirmation');
   }
   await key('Escape');
-  await until(`!(${popup}) && !new URL(location.href).searchParams.has('new')`);
+  await until(`!(${popup})`);
   const restored = await evaluate("({tag:document.activeElement?.localName,inside:!!document.activeElement?.closest('fluent-dialog,fluent-drawer')})");
-  assert(!restored.inside, 'Focus remained in a dismissed dialog');
-  console.log(JSON.stringify({ dialog: kind, width, theme, restored, saved: false }));
+  assert(!restored.inside, 'Focus remained in a dismissed deletion dialog');
+  console.log(JSON.stringify({dialog:'deletion',width,theme,restored,saved:false}));
 }
 
 async function checkContextHelp(label, width, theme) {
@@ -203,7 +238,8 @@ const measure = `(() => {
   await call('Network.enable');
   const project = await fetch(`${origin.origin}/api/projects/${projectId}`, { headers: { 'X-Clarity-Persona': 'manager' } });
   assert(project.ok, 'The manager must be an explicit member of the synthetic project.');
-  const workspace = (await project.json()).workspaceId;
+  const projectData = await project.json();
+  const workspace = projectData.workspaceId;
   const routes = [
     '/', '/clients', `/clients/${workspace}/projects`,
     ...['overview', 'discovery', 'discovery?view=Collections', 'discovery?view=Coverage', 'inventory',
@@ -212,9 +248,9 @@ const measure = `(() => {
       .map(section => `/projects/${projectId}/${section}`)
   ];
   let checked = 0;
-  for (const persona of focus ? ['platform-admin', 'manager'] : ['manager', 'reader', 'consultant', 'platform-admin']) {
+  for (const persona of focus === 'deletion' ? ['manager'] : focus ? ['platform-admin', 'manager'] : ['manager', 'reader', 'consultant', 'platform-admin']) {
     await call('Network.setCookie', { name: 'Clarity.Persona', value: persona, url: origin.origin });
-    const selected = focus ? [routes[persona === 'manager' ? 2 : 1]] : routes;
+    const selected = focus === 'deletion' ? [routes[2]] : focus ? [routes[persona === 'manager' ? 2 : 1]] : routes;
     for (const [width, theme] of [[1460, 'light'], [1460, 'dark'], [390, 'light'], [390, 'dark'], [375, 'light'], [375, 'dark']]) {
       await call('Emulation.setDeviceMetricsOverride', { width, height: 850, deviceScaleFactor: 1, mobile: false });
       await call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] });
@@ -223,8 +259,16 @@ const measure = `(() => {
         const previousDocument = await evaluate('performance.timeOrigin');
         await call('Page.navigate', { url: origin.origin + route });
         await until(`performance.timeOrigin !== ${previousDocument} && document.readyState === 'complete'`);
-        await until("document.querySelector('main h1') && customElements.get('fluent-button') && document.fonts.status==='loaded'");
+        const denied = persona === 'platform-admin' && index >= 3;
+        await until(`(document.querySelector('main h1') || (${denied} && document.querySelector('main fluent-message-bar[intent=error]'))) && customElements.get('fluent-button') && document.fonts.status==='loaded'`);
         await wait(650);
+        if (denied) {
+          assert(await evaluate("document.querySelector('main fluent-message-bar[intent=error]')?.textContent.includes(\"Vous n'avez pas accès\")"),
+            `Platform administration unexpectedly grants project access: ${persona} ${route}`);
+          assert(!await evaluate("!!document.querySelector('main fluent-data-grid')"), `Denied project exposed a grid: ${route}`);
+          checked++;
+          continue;
+        }
         await until("!document.querySelector('main tr[row-state=loading-content]')");
         const result = await evaluate(measure);
         const label = `${persona} ${width} ${theme} ${route}`;
@@ -265,7 +309,8 @@ const measure = `(() => {
             assert(!await evaluate("!!document.querySelector('tbody fluent-menu-list:popover-open')"));
           }
         }
-        if (width !== 390 && persona === 'manager' && index === 2) await checkDialog('project', width, theme);
+        if (persona === 'manager' && index === 2 && focus === 'deletion') await checkDeletion(projectData, width, theme);
+        if (width !== 390 && persona === 'manager' && index === 2 && focus !== 'deletion') await checkDialog('project', width, theme);
         if (width !== 390 && persona === 'platform-admin' && index === 1) await checkDialog('client', width, theme);
         if (index === 5 && persona !== 'platform-admin') await checkDiscoveryCollector(label);
         if (persona === 'manager' && index === 7) await checkContextHelp(label, width, theme);

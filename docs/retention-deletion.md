@@ -98,6 +98,20 @@ Only a **workspace manager** can request deletion, and only of an **archived**
 project, by typing its exact name ("Supprimer" in the projects list, or
 `POST /api/projects/{id}/delete` with `{"confirmationName": "..."}`).
 
+The row's **Actions** menu exposes **Supprimer** to managers even while the
+project is active. It first offers archival through the existing confirmation
+dialog, then opens the exact-name confirmation. Opening the action changes no
+data. If SQL or Blob storage is not configured, the panel explains the blocker
+instead of inviting a confirmation that cannot complete. The API still checks
+all preconditions independently of the UI.
+
+Both directory headings include contextual **Archiver et supprimer** help.
+Clients can be archived by a platform administrator, but cannot be permanently
+deleted. Even an empty client owns memberships, connections and retained audit
+events. Client deletion requires an explicit retention/tombstone policy for
+that workspace-level data; cascading deletion would violate the existing audit
+retention and isolation contract. Project deletion does not delete the client.
+
 | Condition | Result |
 |---|---|
 | Consultant, reader, platform administrator without membership, or another workspace | 403 |
