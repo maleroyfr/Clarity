@@ -116,6 +116,28 @@ public static class SsoDecisionBasis
 
     public static bool RequiresReview(string? recorded, string current) => Changes(recorded, current).Count > 0;
 
+    public static bool CanClearReview(string? flaggedChangesJson, string? recorded, string current)
+    {
+        if (flaggedChangesJson is null || recorded is null || !IsCurrent(recorded)) { return false; }
+        var flagged = JsonSerializer.Deserialize<List<BasisChange>>(flaggedChangesJson);
+        if (flagged is not { Count: > 0 } || flagged.Any(change => change.Field == BasisToComplete)) { return false; }
+        var (recordedPresence, before) = Parse(recorded);
+        var (currentPresence, after) = Parse(current);
+        foreach (var change in flagged)
+        {
+            if (change.Field == DecisionBasis.PresenceField)
+            {
+                if (currentPresence != recordedPresence) { return false; }
+            }
+            else if (!before.ContainsKey(change.Field) || !after.TryGetValue(change.Field, out var value)
+                || value.Conflicting || value.ValueJson == "null" || value.ValueJson != before[change.Field].ValueJson)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static (InventoryPresence Presence, Dictionary<string, BasisValue> Fields) Parse(string basis)
     {
         using var document = JsonDocument.Parse(basis);

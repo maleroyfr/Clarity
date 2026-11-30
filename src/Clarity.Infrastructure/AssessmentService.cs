@@ -19,9 +19,19 @@ internal sealed class AssessmentService(IDbContextFactory<ClarityDbContext> fact
         var current = await Rows(db, project, objectId).OrderByDescending(x => x.Revision).FirstOrDefaultAsync(token);
         var basis = await BasisAsync(db, item, token);
         var fingerprint = DecisionBasis.Fingerprint(basis);
-        var needsReview = current is not null && (definition.Kind == AssessmentKind.SsoDependency
-            ? SsoDecisionBasis.RequiresReview(current.BasisJson, basis)
-            : current.MetadataFingerprint != fingerprint);
+        var needsReview = false;
+        if (current is not null)
+        {
+            if (definition.Kind == AssessmentKind.SsoDependency)
+            {
+                var changes = SsoDecisionBasis.Changes(current.BasisJson, basis);
+                var flag = await db.ReviewFlags.AsNoTracking().SingleOrDefaultAsync(x => x.WorkspaceId == project.WorkspaceId
+                    && x.ProjectId == project.Id && x.ObjectId == objectId && x.Kind == DecisionKind.SsoDependency, token);
+                needsReview = changes.Count > 0 || flag is not null
+                    && !SsoDecisionBasis.CanClearReview(flag.ChangesJson, current.BasisJson, basis);
+            }
+            else { needsReview = current.MetadataFingerprint != fingerprint; }
+        }
         return new(current, fingerprint, needsReview);
     }
 

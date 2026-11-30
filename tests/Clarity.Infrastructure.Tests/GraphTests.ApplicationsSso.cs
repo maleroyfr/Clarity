@@ -369,6 +369,12 @@ public sealed partial class GraphTests
         changed.NeedsReview.ShouldBeTrue();
         changed.Current!.Id.ShouldBe(recorded.Id);
         (await db.CurrentValues.SingleAsync(x => x.ObjectId == subject && x.Field == "preferredSingleSignOnMode")).ValueJson.ShouldBe("\"oidc\"");
+        await db.CurrentValues.Where(x => x.ObjectId == subject && x.Field == "preferredSingleSignOnMode")
+            .ExecuteUpdateAsync(update => update.SetProperty(x => x.Conflicting, true));
+        await new DecisionRegisterService(fixture.Factory, fixture.Access, fixture.Scope).RecomputeAsync(fixture.Project.Id);
+        (await qualifications.ReadAsync(fixture.Project.Id, subject)).NeedsReview.ShouldBeTrue();
+        await db.CurrentValues.Where(x => x.ObjectId == subject && x.Field == "preferredSingleSignOnMode")
+            .ExecuteUpdateAsync(update => update.SetProperty(x => x.Conflicting, false));
         await Should.ThrowAsync<ConflictException>(() => qualifications.RecordAsync(fixture.Project.Id, subject,
             input with { OperationId = Guid.NewGuid(), ExpectedRevision = 1 }));
         var second = input with

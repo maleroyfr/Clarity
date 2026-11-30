@@ -138,21 +138,29 @@ Evidence must belong to a published observation of the same object/environment.
 Operation IDs deduplicate exact retries and reject changed payloads or actors.
 Stale revisions or metadata fingerprints reject the mutation atomically.
 
-A fingerprint of current appId, audience, service-principal type, enabled state,
-assignment requirement, configured SSO mode, field conflicts and object presence
-flags the current assessment for review when those values change. Identical
-refreshes do not reopen it. Revisions and proof are never overwritten by Graph.
-Assignment/population changes and external dependencies still require consultant
-review: this is not an automated access assessment. Manual qualifications never
-enter Graph coverage counters, current Graph property projections, association
-validation or effective-access calculations.
+A version-2 decision basis includes appId, audience, service-principal type,
+enabled state, assignment requirement, configured SSO mode, recreation-relevant
+application configuration and supported owner, assignment and grant relations.
+Only fields and relations from complete, warning-free sections are compared.
+Equivalent refreshes, display-name changes, missing or partial evidence, and
+conflicting values do not create a review or clear an existing one without
+complete evidence of reversion. A newly available field requires the
+consultant to complete the basis with a justified revision; a legacy assessment
+is never silently rebased. A proven deletion is reviewable, but absence from an
+incomplete scope is not. Revisions and proof are never overwritten by Graph.
+Assignments and populations remain configured evidence, not proof of effective
+access. Observed-usage snapshots and changes in traffic or observation windows
+never invalidate an SSO decision. External dependencies still require
+consultant review: this is not an automated access assessment. Manual
+qualifications never enter Graph coverage counters, current Graph property
+projections, association validation or effective-access calculations.
 
 The qualification mode also distinguishes OAuth client credentials and managed
 identities from interactive SSO. A managed identity belongs to its Azure resource;
-the mode does not imply it can be cloned as an app registration. Configuration
-fields, ownership and grants added above do not yet participate in automatic
-decision review. Unsupported federation or provisioning settings require
-separate evidence and consultant review.
+the mode does not imply it can be cloned as an app registration. Redirect and
+identifier URI values are retained as hashes, not readable URLs. Unsupported
+federation, provisioning and policy settings require separate evidence and
+consultant review.
 
 Apply the additive `SsoAssessments` migration explicitly; existing data is not
 rewritten. It includes composite workspace/project/environment/object/proof

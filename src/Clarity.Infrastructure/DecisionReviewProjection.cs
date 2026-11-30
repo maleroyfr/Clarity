@@ -167,7 +167,16 @@ internal static class DecisionReviewProjection
                     : DecisionBasis.Changes(decision.BasisJson, basis);
                 if (decision.Kind == DecisionKind.SsoDependency)
                 {
-                    if (changes is not { Count: > 0 }) { continue; }
+                    if (changes is not { Count: > 0 })
+                    {
+                        if (existing.TryGetValue((decision.Kind, decision.ObjectId), out var prior)
+                            && !SsoDecisionBasis.CanClearReview(prior.ChangesJson, decision.BasisJson, basis))
+                        {
+                            kept.Add((decision.Kind, decision.ObjectId));
+                            flagged++;
+                        }
+                        continue;
+                    }
                 }
                 else if (fingerprint == decision.Fingerprint) { continue; }
                 kept.Add((decision.Kind, decision.ObjectId));
