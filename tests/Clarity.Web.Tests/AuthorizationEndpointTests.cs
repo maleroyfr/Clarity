@@ -78,6 +78,27 @@ public class AuthorizationEndpointTests
     }
 
     [Fact]
+    public async Task Inventory_deep_links_reveal_selected_filters_and_shortcuts_only_for_the_authorized_project()
+    {
+        await using var app = new FoundationApplication();
+        var (alpha, beta) = await app.SeedAsync();
+        using var reader = await app.CreatePersonaClientAsync("reader");
+        var ct = TestContext.Current.CancellationToken;
+        var parser = new AngleSharp.Html.Parser.HtmlParser();
+
+        var initial = parser.ParseDocument(await reader.GetStringAsync($"/projects/{alpha}/inventory", ct));
+        initial.QuerySelector("#inventory-filters[hidden]").ShouldNotBeNull();
+        var target = parser.ParseDocument(await reader.GetStringAsync($"/projects/{alpha}/inventory?type=servicePrincipal&side=Target", ct));
+        target.QuerySelector("#inventory-filters:not([hidden])").ShouldNotBeNull();
+        target.QuerySelector("[aria-controls='inventory-filters']")!.GetAttribute("aria-expanded").ShouldBe("true");
+        target.QuerySelector($"nav[aria-label='Raccourcis du dossier'] [href='/projects/{alpha}/scope?side=Target&view=review']").ShouldNotBeNull();
+
+        var denied = parser.ParseDocument(await reader.GetStringAsync($"/projects/{beta}/inventory", ct));
+        denied.QuerySelector("nav[aria-label='Raccourcis du dossier']").ShouldBeNull();
+        denied.QuerySelector("#inventory-filters").ShouldBeNull();
+    }
+
+    [Fact]
     public async Task Guessed_project_id_in_another_workspace_cannot_be_read_or_archived()
     {
         await using var app = new FoundationApplication();

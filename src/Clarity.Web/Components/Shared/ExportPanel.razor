@@ -17,25 +17,27 @@ else
 {
     <section aria-label="@Text["NewExport"]">
         <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["NewExport"]</FluentText>
-        <FluentSelect TOption="string" TValue="string" Label="@Text["Environments"]" @bind-Value="_environment">
-            <FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
-            @foreach (var e in _environments) { <FluentOption TValue="string" Value="@(e.Id.ToString())">@e.ExternalId</FluentOption> }
-        </FluentSelect>
-        <FluentSelect TOption="string" TValue="string" Label="@Text["ObjectType"]" @bind-Value="_type">
-            <FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
-            @foreach (var t in _types) { <FluentOption TValue="string" Value="@t">@TypeName(t)</FluentOption> }
-        </FluentSelect>
-        <FluentSelect TOption="string" TValue="string" Label="@Text["Status"]" @bind-Value="_status">
-            <FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
-            @foreach (var s in Statuses) { <FluentOption TValue="string" Value="@s">@Text[s]</FluentOption> }
-        </FluentSelect>
-        <FluentSelect TOption="ExportDecisionFilter" TValue="ExportDecisionFilter" Label="@Text["ScopeDecisionValue"]" Items="@(Enum.GetValues<ExportDecisionFilter>())"
-                      OptionText="@(d => DecisionName(d))" @bind-Value="_decision" />
-        <FluentTextInput Label="@Text["ExportWave"]" @bind-Value="_wave" />
-        <FluentSelect TOption="string" TValue="string" Label="@Text["ExportPopulation"]" @bind-Value="_population">
-            <FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
-            @foreach (var p in _populations) { <FluentOption TValue="string" Value="@(p.Id.ToString())">@p.Name · @p.Environment</FluentOption> }
-        </FluentSelect>
+        <div class="filter-form">
+            <FluentSelect TOption="string" TValue="string" Label="@Text["Environments"]" @bind-Value="_environment">
+                <FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
+                @foreach (var e in _environments) { <FluentOption TValue="string" Value="@(e.Id.ToString())">@e.ExternalId</FluentOption> }
+            </FluentSelect>
+            <FluentSelect TOption="string" TValue="string" Label="@Text["ObjectType"]" @bind-Value="_type">
+                <FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
+                @foreach (var t in _types) { <FluentOption TValue="string" Value="@t">@TypeName(t)</FluentOption> }
+            </FluentSelect>
+            <FluentSelect TOption="string" TValue="string" Label="@Text["Status"]" @bind-Value="_status">
+                <FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
+                @foreach (var s in Statuses) { <FluentOption TValue="string" Value="@s">@Text[s]</FluentOption> }
+            </FluentSelect>
+            <FluentSelect TOption="ExportDecisionFilter" TValue="ExportDecisionFilter" Label="@Text["ScopeDecisionValue"]" Items="@(Enum.GetValues<ExportDecisionFilter>())"
+                          OptionText="@(d => DecisionName(d))" @bind-Value="_decision" />
+            <FluentTextInput Label="@Text["ExportWave"]" @bind-Value="_wave" />
+            <FluentSelect TOption="string" TValue="string" Label="@Text["ExportPopulation"]" @bind-Value="_population">
+                <FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
+                @foreach (var p in _populations) { <FluentOption TValue="string" Value="@(p.Id.ToString())">@p.Name · @p.Environment</FluentOption> }
+            </FluentSelect>
+        </div>
         <p>@Text["ExportSelectionHint"]</p>
         <FluentButton Appearance="ButtonAppearance.Primary" OnClick="LaunchAsync" Disabled="@Busy">@Text["LaunchExport"]</FluentButton>
     </section>

@@ -7,17 +7,30 @@
 @inject WorkspaceAuthorization Authorization
 
 <PageTitle>@Text["Clients"] · Clarity</PageTitle>
-<FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalM)">
-    <FluentText As="TextTag.H1" Size="TextSize.Size700" Weight="TextWeight.Semibold">@Text["Clients"]</FluentText>
-    <FluentSpacer />
-    @if (IsPlatformAdmin)
-    { <FluentButton Appearance="ButtonAppearance.Primary" OnClick="@(() => _create = true)">@Text["NewClient"]</FluentButton> }
-</FluentStack>
-<p>@Text["ClientIntro"]</p>
+<PageHeading Title="@Text["Clients"]" Description="@Text["ClientIntro"]">
+    <Actions>@if (IsPlatformAdmin)
+    { <FluentButton Appearance="ButtonAppearance.Primary" IconStart="@(new Icons.Regular.Size16.Add())" OnClick="@(() => _create = true)">@Text["NewClient"]</FluentButton> }</Actions>
+</PageHeading>
 @if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
 @if (!Configured)
 {
-    <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">@Text["SqlRequired"]</FluentMessageBar>
+    <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false">@Text["SqlRequired"]</FluentMessageBar>
+    <section class="setup-guide" aria-labelledby="setup-heading">
+        <div>
+            <FluentText Id="setup-heading" As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold">@Text["SetupHeading"]</FluentText>
+            <ol>
+                <li>@Text["SetupConnection"] <code>ConnectionStrings:Clarity</code>.</li>
+                <li>@Text["SetupMigration"]</li>
+                <li>@Text["SetupRestart"]</li>
+            </ol>
+            <FluentLink Href="https://github.com/maleroyfr/Clarity/blob/main/docs/local-development.md">@Text["LocalGuideLink"]</FluentLink>
+        </div>
+        <aside>
+            <FluentIcon Value="@(new Icons.Regular.Size24.FolderPeople())" Color="Color.Primary" aria-hidden="true" />
+            <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["SetupAccessHeading"]</FluentText>
+            <p>@Text["SetupAccessHint"]</p>
+        </aside>
+    </section>
 }
 else
 {
@@ -25,7 +38,7 @@ else
     <ClarityGrid TGridItem="ClientWorkspace" @key="_search" Load="LoadAsync" Search="@_search" @ref="_grid">
         <Columns>
             <PropertyColumn Property="@(x => x.Name)" Title="@Text["Name"]" Sortable="true" />
-            <TemplateColumn Title="@Text["Status"]"><FluentBadge Content="@Text[context.Status.ToString()]" /></TemplateColumn>
+            <TemplateColumn Title="@Text["Status"]"><FluentBadge Appearance="BadgeAppearance.Tint" Color="@(context.Status == WorkspaceStatus.Active ? BadgeColor.Success : BadgeColor.Informative)" Content="@Text[context.Status.ToString()]" /></TemplateColumn>
             <TemplateColumn Title="@Text["Actions"]">
                 <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalS)">
                     @if (Authorization.Allows(context.Id, WorkspaceOperation.Read))

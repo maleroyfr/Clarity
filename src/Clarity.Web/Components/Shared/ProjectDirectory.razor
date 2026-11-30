@@ -17,15 +17,14 @@
         }
     </FluentStack>
 </nav>
-<FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalM)">
-    <FluentText As="TextTag.H1" Size="TextSize.Size700" Weight="TextWeight.Semibold">@Text["Projects"]</FluentText>
-    <FluentSpacer />
-    @if (CanCreate)
-    { <FluentButton Appearance="ButtonAppearance.Primary" OnClick="@(() => _create = true)">@Text["NewProject"]</FluentButton> }
-</FluentStack>
+<PageHeading Title="@Text["Projects"]" Description="@(_workspace is null ? null : Text["ProjectDirectoryIntro", _workspace.Name].Value)">
+    <Actions>@if (CanCreate)
+    { <FluentButton Appearance="ButtonAppearance.Primary" IconStart="@(new Icons.Regular.Size16.Add())" OnClick="@(() => _create = true)">@Text["NewProject"]</FluentButton> }</Actions>
+</PageHeading>
 @if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
 @if (_workspace is null)
 {
+    @if (Busy) { <FluentSpinner Label="@Text["Loading"]" /> }
     return;
 }
 <DirectorySearch @bind-Value="_search" />
@@ -36,8 +35,8 @@
         <TemplateColumn Title="@Text["Scenario"]">@Text[context.Project.Scenario.ToString()]</TemplateColumn>
         <TemplateColumn Title="@Text["Status"]">
             <FluentStack Wrap="true" HorizontalGap="var(--spacingHorizontalXS)">
-                <FluentBadge Content="@Text[context.Project.Status.ToString()]" />
-                @if (Retention.DeletionDue(context.Project, DateTimeOffset.UtcNow)) { <FluentBadge Content="@Text["DeletionDue"]" /> }
+                <FluentBadge Appearance="BadgeAppearance.Tint" Color="@(context.Project.Status == ProjectStatus.Active ? BadgeColor.Success : BadgeColor.Informative)" Content="@Text[context.Project.Status.ToString()]" />
+                @if (Retention.DeletionDue(context.Project, DateTimeOffset.UtcNow)) { <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Warning" Content="@Text["DeletionDue"]" /> }
             </FluentStack>
         </TemplateColumn>
         <TemplateColumn Title="@Text["LastInventory"]">
@@ -50,7 +49,7 @@
                 @if (context.Project.Status != ProjectStatus.Deleting)
                 { <FluentLink Href="@($"/projects/{context.Project.Id}")">@Text["Overview"]</FluentLink> }
                 @if (CanQualify && context.Project.Status == ProjectStatus.Active)
-                { <FluentButton OnClick="@(() => _archive = context.Project)">@Text["Archive"]</FluentButton> }
+                { <FluentButton Appearance="ButtonAppearance.Subtle" IconStart="@(new Icons.Regular.Size16.Archive())" OnClick="@(() => _archive = context.Project)">@Text["Archive"]</FluentButton> }
                 @if (Authorization.Allows(WorkspaceId, WorkspaceOperation.DeleteProject) && context.Project.Status != ProjectStatus.Active)
                 { <FluentButton OnClick="@(() => { _delete = context.Project; _confirmation = ""; })">@Text["DeleteProject"]</FluentButton> }
             </FluentStack>

@@ -6,6 +6,21 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
   <data name="Clients" xml:space="preserve"><value>Clients</value></data>
   <data name="Navigation" xml:space="preserve"><value>Navigation principale</value></data>
+  <data name="WorkspaceNavigation" xml:space="preserve"><value>Espace de travail</value></data>
+  <data name="ProjectShortcuts" xml:space="preserve"><value>Raccourcis du dossier</value></data>
+  <data name="GuideNavigation" xml:space="preserve"><value>Guides en anglais</value></data>
+  <data name="ScenarioGuideLink" xml:space="preserve"><value>Parcours des scénarios</value></data>
+  <data name="DiscoveryGuideLink" xml:space="preserve"><value>Guide Discovery</value></data>
+  <data name="SetupHeading" xml:space="preserve"><value>Connecter la base de données</value></data>
+  <data name="SetupConnection" xml:space="preserve"><value>Renseignez la connexion à votre base SQL de développement dans</value></data>
+  <data name="SetupMigration" xml:space="preserve"><value>Appliquez les migrations à cette base.</value></data>
+  <data name="SetupRestart" xml:space="preserve"><value>Redémarrez Clarity, puis revenez sur la liste des clients.</value></data>
+  <data name="LocalGuideLink" xml:space="preserve"><value>Consulter le guide de configuration (en anglais)</value></data>
+  <data name="SetupAccessHeading" xml:space="preserve"><value>Accès aux dossiers</value></data>
+  <data name="SetupAccessHint" xml:space="preserve"><value>Une fois la base connectée, un administrateur peut créer un espace client et y attribuer les premiers accès. Seuls les membres de cet espace peuvent consulter ses dossiers.</value></data>
+  <data name="ProjectDirectoryIntro" xml:space="preserve"><value>Consultez les inventaires et la progression des dossiers de {0}.</value></data>
+  <data name="InventoryFilters" xml:space="preserve"><value>Filtres</value></data>
+  <data name="EmptyGrid" xml:space="preserve"><value>Aucune donnée à afficher.</value></data>
   <data name="AD" xml:space="preserve"><value>Active Directory</value></data>
   <data name="Entra" xml:space="preserve"><value>Microsoft Entra</value></data>
   <data name="sourceAnchor" xml:space="preserve"><value>sourceAnchor</value></data>
@@ -63,7 +78,7 @@
   <data name="NoProjects" xml:space="preserve"><value>Aucun dossier</value></data>
   <data name="NoProjectsHint" xml:space="preserve"><value>Créez un dossier pour déclarer la source de votre mission.</value></data>
   <data name="NoResults" xml:space="preserve"><value>Aucun résultat pour cette recherche.</value></data>
-  <data name="SqlRequired" xml:space="preserve"><value>La liste des clients est indisponible. Configurez la connexion SQL (ConnectionStrings:Clarity), puis redémarrez l’application.</value></data>
+  <data name="SqlRequired" xml:space="preserve"><value>La liste des clients est indisponible : aucune connexion SQL n’est configurée pour cet environnement local.</value></data>
   <data name="NoProjectsReadOnlyHint" xml:space="preserve"><value>Aucun dossier n’est disponible dans cet espace client.</value></data>
   <data name="ArchiveNamed" xml:space="preserve"><value>Archiver « {0} »</value></data>
   <data name="ArchiveWorkspaceHint" xml:space="preserve"><value>Les dossiers de cet espace resteront consultables. Vous ne pourrez plus y créer de dossiers ni y attribuer de nouveaux accès.</value></data>

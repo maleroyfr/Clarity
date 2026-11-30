@@ -2,19 +2,63 @@
 .skip-link:not(:focus) { clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 .masthead { background: var(--colorBrandBackground); color: var(--colorNeutralForegroundOnBrand); }
 .masthead .wordmark { --colorBrandForegroundLink: var(--colorNeutralForegroundOnBrand); --colorBrandForegroundLinkHover: var(--colorNeutralForegroundOnBrand); }
-.navigation-pane { border-inline-end: var(--strokeWidthThin) solid var(--colorNeutralStroke2); }
-.workspace { min-width: 0; background: var(--colorNeutralBackground2); }
-#main-content { display: grid; align-content: start; gap: var(--spacingVerticalL); min-width: 0; max-width: 100rem; margin-inline: auto; padding: clamp(var(--spacingHorizontalM), 3vw, var(--spacingHorizontalXXXXL)); }
+.brand-lockup, .heading-meta { display: inline-flex; align-items: center; gap: var(--spacingHorizontalS); }
+.brand-lockup { color: var(--colorNeutralForegroundOnBrand); }
+.brand-description { border-inline-start: var(--strokeWidthThin) solid currentColor; padding-inline-start: var(--spacingHorizontalL); }
+.persona-name { display: block; max-width: 18rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.navigation-pane { background: var(--colorNeutralBackground4); border-inline-end: var(--strokeWidthThin) solid var(--colorNeutralStroke2); }
+.navigation-pane .fluent-nav { padding-block-end: var(--spacingVerticalM); }
+.workspace { min-width: 0; background: var(--colorNeutralBackground1); }
+#main-content { display: grid; align-content: start; gap: var(--spacingVerticalXL); min-width: 0; max-width: 90rem; margin-inline: auto; padding: clamp(var(--spacingHorizontalL), 3vw, var(--spacingHorizontalXXXL)); }
 #main-content > *, .grid-container { min-width: 0; }
 #main-content h1[tabindex="-1"]:focus { outline: none; }
-.grid-container, .section-content .fluent-datagrid { overflow-x: auto; }
+.page-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacingVerticalM) var(--spacingHorizontalXL); padding-block-end: var(--spacingVerticalXL); border-block-end: var(--strokeWidthThin) solid var(--colorNeutralStroke2); }
+.page-identity { min-width: 0; overflow-wrap: anywhere; }
+.page-identity h1, .page-identity p { margin: 0; }
+.page-identity p, .heading-meta { margin-block-start: var(--spacingVerticalS); }
+.page-identity p, .setup-guide p, .step-content p, .scenario-next p { color: var(--colorNeutralForeground2); max-width: 72ch; }
+.setup-guide, .scenario-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: var(--spacingVerticalXL) var(--spacingHorizontalXXXL); }
+.setup-guide { align-items: start; padding-block: var(--spacingVerticalL); }
+.setup-guide aside, .scenario-summary, .inventory-search { padding: var(--spacingVerticalXL) var(--spacingHorizontalXL); background: var(--colorNeutralBackground2); border-radius: var(--borderRadiusLarge); }
+.setup-guide aside > * + * { margin-block-start: var(--spacingVerticalS); }
+.setup-guide ol { padding-inline-start: var(--spacingHorizontalXL); }
+.setup-guide li + li { margin-block-start: var(--spacingVerticalM); }
+.data-region { min-width: 0; overflow: hidden; }
+.grid-container, .section-content .fluent-data-grid { overflow-x: auto; }
+.grid-container .fluent-data-grid th { background: var(--colorNeutralBackground2); min-inline-size: 8rem; }
+.grid-container .fluent-data-grid td:not([col-select=true]) { padding-block: var(--spacingVerticalS); }
+.grid-container tr:hover td { background: var(--colorNeutralBackground1Hover); }
+.data-region .fluent-paginator { padding: var(--spacingVerticalS) var(--spacingHorizontalL); }
+.grid-state, .empty-state { padding: var(--spacingVerticalL) var(--spacingHorizontalM); text-align: center; }
+.grid-state p, .step-content p, .scenario-next p { margin: 0; }
 .grid-container small { display: block; margin-block-start: var(--spacingVerticalXXS); color: var(--colorNeutralForeground2); }
 .section-content { display: grid; gap: var(--spacingVerticalL); min-width: 0; padding-block: var(--spacingVerticalL); }
 .section-content > *, .section-content section { min-width: 0; }
 .section-content section > * + * { margin-block-start: var(--spacingVerticalM); }
+.section-content nav { padding-block-end: var(--spacingVerticalS); border-block-end: var(--strokeWidthThin) solid var(--colorNeutralStroke2); }
+.search-tools { display: flex; align-items: flex-end; flex-wrap: wrap; gap: var(--spacingVerticalS) var(--spacingHorizontalS); }
+.search-tools > fluent-field { flex: 0 1 24rem; max-width: 100%; margin-block: 0; }
+.inventory-search .filter-form { margin-block-start: var(--spacingVerticalL); }
+.filter-form[hidden] { display: none; }
+.scenario-summary { align-items: center; }
+.scenario-progress, .scenario-next, .step-content, .drawer-content { display: grid; gap: var(--spacingVerticalS); align-content: start; }
+.scenario-next { justify-items: start; }
+.step-list { margin: 0; padding-inline-start: var(--spacingHorizontalXXL); }
+.step-list li { padding: var(--spacingVerticalM) var(--spacingHorizontalS); border-block-end: var(--strokeWidthThin) solid var(--colorNeutralStroke2); }
+.step-list li::marker { color: var(--colorNeutralForeground3); font-weight: var(--fontWeightSemibold); }
 .filter-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); align-items: end; gap: var(--spacingHorizontalM); }
 .summary-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: var(--spacingHorizontalM); }
 .detail-drawer::part(dialog) { max-width: min(36rem, 100vw); }
+.drawer-content { gap: var(--spacingVerticalL); border-block-start: var(--strokeWidthThin) solid var(--colorNeutralStroke2); padding-block-start: var(--spacingVerticalL); }
+.drawer-content > p { margin: 0; }
+.drawer-content > fluent-button, .detail-drawer form > fluent-button { justify-self: start; }
 .detail-drawer form, .discovery-form { display: grid; gap: var(--spacingVerticalM); }
 pre, code { white-space: pre-wrap; overflow-wrap: anywhere; }
 #blazor-error-ui { display: none; position: fixed; inset: auto 0 0; z-index: 100; }
+@media (max-width: 48rem) {
+    .brand-description { display: none; }
+    .persona-name { max-width: 9rem; }
+    .page-heading { align-items: start; padding-block-end: var(--spacingVerticalM); }
+    .page-heading h1 { font-size: var(--fontSizeHero800); line-height: var(--lineHeightHero800); }
+    .setup-guide aside, .scenario-summary, .inventory-search { padding: var(--spacingVerticalM) var(--spacingHorizontalM); }
+}

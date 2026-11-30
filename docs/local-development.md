@@ -11,7 +11,7 @@ dotnet restore
 dotnet run --project src\Clarity.Web -- --environment Development
 ```
 
-The first screen is an empty client screen. No client data is seeded during
+The first screen is the client directory. No client data is seeded during
 application startup. Without `ConnectionStrings:Clarity`, Development displays a
 configuration notice and disables creation; it never substitutes an in-memory
 database. Use a reachable SQL Server/Azure SQL database to persist real local work.
@@ -47,6 +47,12 @@ reserve HTML for semantics and native browser contracts. Use Fluent design token
 for layout overrides. Check APIs with the Fluent UI Blazor skill and MCP, then
 confirm against the installed package: the skill also covers v4, and the server
 can document a different v5 minor version.
+
+The navigation rail separates application destinations from English reference
+guides. An authorized project adds direct links to its collections, matching
+review and decision register. On narrow screens the same navigation opens from the header menu.
+Inventory keeps search visible and groups the optional filters behind **Filtres**;
+opening a filtered URL reveals the active criteria.
 
 Discovery provides **Connexions**, **Collectes** and **Couverture** for existing
 source or target environments. A planned target cannot be collected. AD script

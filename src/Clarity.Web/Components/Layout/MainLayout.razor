@@ -1,13 +1,15 @@
 @inherits LayoutComponentBase
+@using Microsoft.AspNetCore.Components.Sections
 @inject IWebHostEnvironment Environment
 @inject IThemeService ThemeService
 
-<a class="skip-link" href="#main-content">@Text["SkipNavigation"]</a>
+<a class="skip-link" href="#main-content" @onclick="FocusMainAsync" @onclick:preventDefault>@Text["SkipNavigation"]</a>
 <FluentLayout NavigationDeferredLoading="true">
     <FluentLayoutItem Area="LayoutArea.Header" Class="masthead" role="banner" Padding="@Padding.Horizontal4">
         <FluentStack VerticalAlignment="VerticalAlignment.Center" Height="100%" HorizontalGap="var(--spacingHorizontalL)">
             <FluentLayoutHamburger IconTitle="@Text["Navigation"]" PanelHeader="@Text["Navigation"]" />
-            <FluentLink Href="/" Class="wordmark"><FluentText Size="TextSize.Size500" Weight="TextWeight.Semibold">Clarity</FluentText></FluentLink>
+            <FluentLink Href="/" Class="wordmark"><span class="brand-lockup"><FluentIcon Value="@(new Icons.Regular.Size24.Layer())" aria-hidden="true" /><FluentText Size="TextSize.Size500" Weight="TextWeight.Semibold">Clarity</FluentText></span></FluentLink>
+            <span class="brand-description">@Text["Tagline"]</span>
             <FluentSpacer />
             <AuthorizeView><Authorized>
                 @if (IsLocal) { <PersonaPicker Current="@context.User.Identity?.Name" /> }
@@ -15,20 +17,24 @@
             </Authorized></AuthorizeView>
         </FluentStack>
     </FluentLayoutItem>
-    <FluentLayoutItem Area="LayoutArea.Navigation" Width="224px" Padding="@Padding.All3" Class="navigation-pane">
+    <FluentLayoutItem Area="LayoutArea.Navigation" Width="248px" Class="navigation-pane">
         <FluentNav aria-label="@Text["Navigation"]" UseIcons="true">
+            <FluentNavSectionHeader Title="@Text["WorkspaceNavigation"]" />
             <FluentNavItem Href="/" Match="NavLinkMatch.All" IconRest="@(new Icons.Regular.Size20.FolderPeople())">
                 @Text["Clients"]
             </FluentNavItem>
         </FluentNav>
+        <SectionOutlet SectionName="@nameof(ProjectShortcuts)" />
+        <FluentNav aria-label="@Text["GuideNavigation"]" UseIcons="true">
+            <FluentNavSectionHeader Title="@Text["GuideNavigation"]" />
+            <FluentNavItem Href="https://github.com/maleroyfr/Clarity/blob/main/docs/scenarios.md" IconRest="@(new Icons.Regular.Size20.BookOpen())">@Text["ScenarioGuideLink"]</FluentNavItem>
+            <FluentNavItem Href="https://github.com/maleroyfr/Clarity/blob/main/docs/discovery.md" IconRest="@(new Icons.Regular.Size20.DocumentSearch())">@Text["DiscoveryGuideLink"]</FluentNavItem>
+        </FluentNav>
     </FluentLayoutItem>
     <FluentLayoutItem Area="LayoutArea.Content" Class="workspace">
-        <main id="main-content" tabindex="-1">
+        <main id="main-content" tabindex="-1" @ref="_main">
             @Body
         </main>
-    </FluentLayoutItem>
-    <FluentLayoutItem Area="LayoutArea.Footer" role="contentinfo" Padding="@Padding.Horizontal4">
-        <FluentText Size="TextSize.Size200">@Text["Tagline"]</FluentText>
     </FluentLayoutItem>
 </FluentLayout>
 <FluentProviders />
@@ -39,6 +45,8 @@
 </div>
 
 @code {
+    private ElementReference _main;
+    private async Task FocusMainAsync() => await _main.FocusAsync();
     private bool IsLocal => Environment.IsDevelopment() || Environment.IsEnvironment("Testing");
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

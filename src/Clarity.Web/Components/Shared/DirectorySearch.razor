@@ -1,12 +1,14 @@
 <form role="search" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
-    <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalS)">
-        <FluentTextInput TextInputType="TextInputType.Search" Label="@Text["Search"]" MaxLength="200" @bind-Value="_draft" />
+    <div class="search-tools">
+        <FluentTextInput TextInputType="TextInputType.Search" Label="@Text["Search"]" MaxLength="200" @bind-Value="_draft">
+            <StartTemplate><FluentIcon Value="@(new Icons.Regular.Size16.Search())" aria-hidden="true" /></StartTemplate>
+        </FluentTextInput>
         <FluentButton Type="ButtonType.Submit">@Text["SearchAction"]</FluentButton>
         @if (Value.Length != 0)
         {
             <FluentButton Appearance="ButtonAppearance.Subtle" OnClick="ClearAsync">@Text["ClearFilters"]</FluentButton>
         }
-    </FluentStack>
+    </div>
 </form>
 
 @code {

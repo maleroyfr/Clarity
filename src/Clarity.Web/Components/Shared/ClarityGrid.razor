@@ -2,16 +2,18 @@
 @attribute [CascadingTypeParameter(nameof(TGridItem))]
 @inject ILogger<ClarityGrid<TGridItem>> Logger
 
-<FluentCard Class="grid-container">
-    <FluentDataGrid TGridItem="TGridItem" ItemsProvider="ProvideAsync" Pagination="_pagination" @ref="_grid"
-                    HandleLoadingError="HandleError" GridTemplateColumns="@GridTemplateColumns" MultiLine="true">
-        <ChildContent>@Columns</ChildContent>
-        <LoadingContent><FluentSpinner Label="@Text["Loading"]" /></LoadingContent>
-        <EmptyContent>@EmptyContent</EmptyContent>
-        <ErrorContent><FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Text["Error"]</FluentMessageBar></ErrorContent>
-    </FluentDataGrid>
+<FluentCard Appearance="CardAppearance.Outline" Shadow="CardShadow.None" Class="data-region" Padding="0">
+    <div class="grid-container">
+        <FluentDataGrid TGridItem="TGridItem" ItemsProvider="ProvideAsync" Pagination="_pagination" @ref="_grid"
+                        HandleLoadingError="HandleError" GridTemplateColumns="@GridTemplateColumns" MultiLine="true">
+            <ChildContent>@Columns</ChildContent>
+            <LoadingContent><div class="grid-state" role="status"><FluentSpinner Label="@Text["Loading"]" /></div></LoadingContent>
+            <EmptyContent><div class="grid-state">@if (EmptyContent is not null) { @EmptyContent } else { @Text["EmptyGrid"] }</div></EmptyContent>
+            <ErrorContent><FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Text["Error"] <FluentButton Appearance="ButtonAppearance.Subtle" OnClick="RefreshAsync">@Text["Reload"]</FluentButton></FluentMessageBar></ErrorContent>
+        </FluentDataGrid>
+    </div>
+    <FluentPaginator State="_pagination" aria-label="@Text["Page"]" />
 </FluentCard>
-<FluentPaginator State="_pagination" aria-label="@Text["Page"]" />
 
 @code {
     [Parameter, EditorRequired] public Func<PageRequest, CancellationToken, Task<PageResult<TGridItem>>> Load { get; set; } = default!;

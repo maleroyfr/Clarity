@@ -1,0 +1,15 @@
+@using Microsoft.AspNetCore.Components.Sections
+
+<SectionContent SectionName="@nameof(ProjectShortcuts)">
+    <FluentNav aria-label="@Text["ProjectShortcuts"]" UseIcons="true">
+        <FluentNavSectionHeader Title="@Text["ProjectShortcuts"]" />
+        <FluentNavItem Href="@($"/projects/{ProjectId}/discovery?side={Side}&view=Collections")" IconRest="@(new Icons.Regular.Size20.ArrowDownload())">@Text["Collections"]</FluentNavItem>
+        <FluentNavItem Href="@($"/projects/{ProjectId}/inventory?side={Side}&view=Mappings")" IconRest="@(new Icons.Regular.Size20.Link())">@Text["MappingReview"]</FluentNavItem>
+        <FluentNavItem Href="@($"/projects/{ProjectId}/scope?side={Side}&view=review")" IconRest="@(new Icons.Regular.Size20.ClipboardTask())">@Text["DecisionRegister"]</FluentNavItem>
+    </FluentNav>
+</SectionContent>
+
+@code {
+    [Parameter, EditorRequired] public Guid ProjectId { get; set; }
+    [Parameter, EditorRequired] public EnvironmentRole Side { get; set; }
+}

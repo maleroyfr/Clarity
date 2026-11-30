@@ -8,8 +8,10 @@
 
 <PageTitle>@(_project?.Name ?? Text["Projects"]) · Clarity</PageTitle>
 @if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
+@if (_project is null && Busy) { <FluentSpinner Label="@Text["Loading"]" /> }
 @if (_project is not null)
 {
+    <ProjectShortcuts ProjectId="@_project.Id" Side="_side" />
     <nav aria-label="@Text["Breadcrumb"]">
         <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalM)">
             <FluentLink Href="/">@Text["Clients"]</FluentLink>
@@ -17,18 +19,17 @@
             <FluentLink Href="@($"/clients/{_project.WorkspaceId}/projects")">@_clientName · @Text["Projects"]</FluentLink>
         </FluentStack>
     </nav>
-    <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalM)">
-        <FluentText As="TextTag.H1" Size="TextSize.Size700" Weight="TextWeight.Semibold">@_project.Name</FluentText>
-        <FluentBadge Content="@Text[_project.Scenario.ToString()]" />
-        <FluentBadge Content="@Text[_project.Status.ToString()]" />
-        <FluentSpacer />
-        <FluentSelect TOption="EnvironmentRole" TValue="EnvironmentRole" Items="Enum.GetValues<EnvironmentRole>()" OptionText="@(role => Text[role.ToString()])" Value="_side" ValueChanged="ChangeSide" Label="@Text["ActiveSide"]" />
-    </FluentStack>
-    @if (!string.IsNullOrEmpty(_project.Description)) { <p>@_project.Description</p> }
+    <PageHeading Title="@_project.Name" Description="@_project.Description">
+        <Metadata>
+            <FluentBadge Appearance="BadgeAppearance.Outline" Color="BadgeColor.Informative" Content="@Text[_project.Scenario.ToString()]" />
+            <FluentBadge Appearance="BadgeAppearance.Tint" Color="@(_project.Status == ProjectStatus.Active ? BadgeColor.Success : BadgeColor.Informative)" Content="@Text[_project.Status.ToString()]" />
+        </Metadata>
+        <Actions><FluentSelect TOption="EnvironmentRole" TValue="EnvironmentRole" Items="Enum.GetValues<EnvironmentRole>()" OptionText="@(role => Text[role.ToString()])" Value="_side" ValueChanged="ChangeSide" Label="@Text["ActiveSide"]" /></Actions>
+    </PageHeading>
     <FluentTabs Overflow="true" ActiveTabId="@(Section ?? "overview")" ActiveTabIdChanged="ChangeSection" aria-label="@Text["Projects"]">
         @foreach (var section in Sections)
         {
-            <FluentTab Id="@section.Key" Header="@Text[section.Value]">
+            <FluentTab Id="@section.Key" Header="@Text[section.Value]" IconStart="@SectionIcon(section.Key)">
                 @if (section.Key == (Section ?? "overview")) { @SectionContent }
             </FluentTab>
         }
@@ -137,6 +138,16 @@
     {
         ["overview"] = "Overview", ["discovery"] = "Discovery", ["inventory"] = "Inventory",
         ["scope"] = "Scope", ["comparison"] = "Comparison", ["exports"] = "Exports"
+    };
+    private static Icon SectionIcon(string section) => section switch
+    {
+        "overview" => new Icons.Regular.Size16.Board(),
+        "discovery" => new Icons.Regular.Size16.Search(),
+        "inventory" => new Icons.Regular.Size16.Table(),
+        "scope" => new Icons.Regular.Size16.Target(),
+        "comparison" => new Icons.Regular.Size16.ArrowSwap(),
+        "exports" => new Icons.Regular.Size16.ArrowDownload(),
+        _ => throw new ArgumentOutOfRangeException(nameof(section))
     };
     private Project? _project;
     private string _clientName = "";

@@ -45,7 +45,7 @@
         <nav aria-label="@Text["Discovery"]"><FluentStack Wrap="true" HorizontalGap="var(--spacingHorizontalL)">
             @foreach (var tab in new[] { "Connections", "Collections", "Coverage" })
             {
-                <FluentButton Appearance="@(_view == tab ? ButtonAppearance.Primary : ButtonAppearance.Default)" OnClick="@(() => _view = tab)">@Text[tab]</FluentButton>
+                <FluentButton Appearance="@(_view == tab ? ButtonAppearance.Outline : ButtonAppearance.Subtle)" aria-pressed="@(_view == tab ? "true" : "false")" OnClick="@(() => _view = tab)">@Text[tab]</FluentButton>
             }
         </FluentStack></nav>
         <section @key="(_environmentId, _revision)">

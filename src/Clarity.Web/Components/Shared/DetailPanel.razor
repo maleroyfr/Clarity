@@ -1,10 +1,12 @@
 <FluentDialog @ref="_dialog" Alignment="DialogAlignment.End" Class="detail-drawer" Modal="true" aria-labelledby="@_titleId" OnStateChange="StateChanged">
     <FluentDialogBody FixedHeaderFooter="true">
-        <TitleTemplate><FluentText Id="@_titleId" As="TextTag.H2" Size="TextSize.Size500" Weight="TextWeight.Semibold">@Title</FluentText></TitleTemplate>
-        <TitleActionTemplate><FluentButton OnClick="DismissAsync">@Text["Close"]</FluentButton></TitleActionTemplate>
+        <TitleTemplate><FluentText Id="@_titleId" As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold">@Title</FluentText></TitleTemplate>
+        <TitleActionTemplate><FluentButton Appearance="ButtonAppearance.Subtle" IconOnly="true" IconStart="@(new Icons.Regular.Size20.Dismiss())" aria-label="@Text["Close"]" Title="@Text["Close"]" OnClick="DismissAsync" /></TitleActionTemplate>
         <ChildContent>
-            @if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
-            @ChildContent
+            <div class="drawer-content">
+                @if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
+                @ChildContent
+            </div>
         </ChildContent>
     </FluentDialogBody>
 </FluentDialog>
