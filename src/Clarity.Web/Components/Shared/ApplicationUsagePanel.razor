@@ -1,0 +1,180 @@
+@using System.Globalization
+@using Clarity.Contracts
+@using Clarity.Infrastructure
+@inherits FoundationPage
+@inject ApplicationUsageService Usage
+
+<FluentCard>
+<FormLayout>
+    <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["UsageImportTitle"]</FluentText>
+    <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">@Text["UsageCoverageLimit"]</FluentMessageBar>
+    @if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
+    <FluentAccordion>
+        <FluentAccordionItem Header="@Text["UsageQuery"]">
+            <FormLayout>
+                <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["UsageQueryHint"]</FluentText>
+                <FormRow>
+                    <FluentAnchorButton Href="@($"/api/projects/{ProjectId}/discovery/{EnvironmentId}/application-usage/query")"
+                        ForceLoad="true" IconStart="@(new Icons.Regular.Size20.ArrowDownload())">@Text["UsageDownloadQuery"]</FluentAnchorButton>
+                </FormRow>
+                <CopyCommand Command="@ScriptBundle.ApplicationUsageQuery()" CopyLabel="@Text["UsageCopyQuery"]" />
+            </FormLayout>
+        </FluentAccordionItem>
+    </FluentAccordion>
+    @if (Storage && CanImport)
+    {
+        <FluentSelect TOption="ApplicationUsageFormat" TValue="ApplicationUsageFormat" Items="@(Enum.GetValues<ApplicationUsageFormat>())"
+            OptionText="@(format => Text[$"UsageFormat_{format}"])" @bind-Value="_format" Label="@Text["UsageFormat"]"
+            Width="100%" Margin="@Margin.All0" Disabled="@Busy" />
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["UsageTenant"] : @TenantId</FluentText>
+        <FluentTextInput Label="@Text["UsageWindowStart"]" Placeholder="2026-01-01T00:00:00Z" @bind-Value="_start"
+            Width="100%" Margin="@Margin.All0" Name="usage-start" AutoComplete="off" Disabled="@Busy" />
+        <FluentTextInput Label="@Text["UsageWindowEnd"]" Placeholder="2026-02-01T00:00:00Z" @bind-Value="_end"
+            Width="100%" Margin="@Margin.All0" Name="usage-end" AutoComplete="off" Disabled="@Busy" />
+        <FluentTextInput Label="@Text["UsageExportedAt"]" Placeholder="2026-02-02T00:00:00Z" @bind-Value="_exported"
+            Width="100%" Margin="@Margin.All0" Name="usage-exported" AutoComplete="off" Disabled="@Busy" />
+        <FluentTextInput Label="@Text["UsageDomain"]" @bind-Value="_domain" Width="100%" Margin="@Margin.All0"
+            Name="usage-domain" AutoComplete="off" Disabled="@Busy" />
+        <FluentTextInput Label="@Text["UsageExcludedOwners"]" @bind-Value="_excluded" Width="100%" Margin="@Margin.All0"
+            Name="usage-excluded" AutoComplete="off" Disabled="@Busy" />
+        <FluentTextInput Label="@Text["UsageSampleLimit"]" @bind-Value="_sampleLimit" Width="100%" Margin="@Margin.All0"
+            Name="usage-limit" AutoComplete="off" Disabled="@Busy" />
+        <FluentCheckbox Label="@Text["UsageRetainUsers"]" @bind-Value="_retainUsers" Width="100%" Margin="@Margin.All0" Disabled="@Busy" />
+        <FluentCheckbox Label="@Text["UsageAttestation"]" @bind-Value="_attested" Width="100%" Margin="@Margin.All0" Disabled="@Busy" />
+        <FormRow>
+            <FluentButton Id="choose-application-usage" Disabled="@(Busy || !_attested)" IconStart="@(new Icons.Regular.Size20.ArrowUpload())">@Text["UsageChooseCsv"]</FluentButton>
+            <FluentInputFile Id="application-usage-file" AnchorId="choose-application-usage" DragDropZoneVisible="false"
+                Mode="InputFileMode.Stream" OnInputFileChange="UploadAsync" Accept=".csv" Disabled="@(Busy || !_attested)" />
+        </FormRow>
+    }
+    else if (!Storage) { <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">@Text["StorageRequired"]</FluentMessageBar> }
+    else { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ReadOnlyDiscovery"]</FluentText> }
+    <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold" Block="true">@Text["UsageSnapshots"]</FluentText>
+    <ClarityGrid @key="(EnvironmentId, _revision)" TGridItem="ApplicationUsageSnapshotView" Load="LoadSnapshotsAsync"
+                 GridTemplateColumns="12rem minmax(16rem,1fr) 10rem 8rem">
+        <Columns>
+            <TemplateColumn Title="@Text["Date"]" Context="snapshot">@snapshot.CreatedAtUtc.ToString("u")</TemplateColumn>
+            <TemplateColumn Title="@Text["UsageWindow"]" Context="snapshot">@snapshot.Context.WindowStartUtc.ToString("u") · @snapshot.Context.WindowEndUtc.ToString("u")</TemplateColumn>
+            <TemplateColumn Title="@Text["Status"]" Context="snapshot">@(snapshot.ConfirmedAtUtc is null ? Text["UsagePending"] : Text["UsageConfirmed"])</TemplateColumn>
+            <TemplateColumn Title="@Text["Actions"]" Context="snapshot"><OpenButton OnClick="@(() => PreviewAsync(snapshot.Id))" Label="@($"{Text["Preview"]} : {snapshot.CreatedAtUtc:u}")" /></TemplateColumn>
+        </Columns>
+        <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["UsageNoSnapshots"]</FluentText></EmptyContent>
+    </ClarityGrid>
+</FormLayout>
+</FluentCard>
+
+@if (_preview is { } preview)
+{
+    <DetailPanel Title="@Text["UsagePreview"]" Error="@Error" Close="@(() => _preview = null)">
+        <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">@Text["UsageCoverageLimit"]</FluentMessageBar>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["UsageWindow"] : @preview.Context.WindowStartUtc.ToString("u") · @preview.Context.WindowEndUtc.ToString("u")</FluentText>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["UsageTenant"] : @preview.Context.TenantId · @Text["UsageExportedAt"] : @preview.Context.ExportedAtUtc.ToString("u")</FluentText>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["UsageDomain"] : @(preview.Context.DomainFilter.Length == 0 ? Text["UsageAllDomains"].Value : preview.Context.DomainFilter)</FluentText>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["UsageExcludedOwners"] : @(preview.Context.ExcludedOwnerTenantIds.Count == 0 ? Text["UsageNoExclusions"].Value : string.Join(", ", preview.Context.ExcludedOwnerTenantIds))</FluentText>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@(preview.Context.RetainUserDetails ? Text["UsageDetailsRetained"] : Text["UsageAggregateOnly"])</FluentText>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">SHA-256 : <FluentText Font="TextFont.Monospace"><code>@preview.Snapshot.ContentHash</code></FluentText></FluentText>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ReportRows"] : @preview.Diagnostics.DataRows · @Text["ReportUsableRows"] : @preview.Diagnostics.UsableRows · @Text["ReportRejectedRows"] : @preview.Diagnostics.RejectedRows</FluentText>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["RecognizedColumns"] : @string.Join(", ", preview.Diagnostics.RecognizedColumns) · @Text["UsageIgnoredColumns"] : @preview.Diagnostics.IgnoredColumns</FluentText>
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["UsageResolutionCounts"] : @Text["UsageMatch_Matched"] @preview.Resolution.Matched · @Text["UsageMatch_Unresolved"] @preview.Resolution.Unresolved · @Text["UsageMatch_Ambiguous"] @preview.Resolution.Ambiguous</FluentText>
+        @if (preview.Diagnostics.Issues.Count > 0)
+        {
+            <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold" Block="true">@Text["RejectedRowDetails"]</FluentText>
+            <ul>@foreach (var issue in preview.Diagnostics.Issues) { <li>@ReportPreview.RowIssue(Text, issue.Line, issue.Column, issue.Code)</li> }</ul>
+            @if (preview.Diagnostics.IssuesTruncated) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["IssuesTruncated"]</FluentText> }
+        }
+        <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold" Block="true">@Text["UsageRows"]</FluentText>
+        <ClarityGrid @key="preview.Snapshot.Id" TGridItem="ApplicationUsagePreviewRow"
+                     Load="@((page, ct) => Usage.RowsAsync(ProjectId, preview.Snapshot.Id, page, ct))"
+                     GridTemplateColumns="@(preview.Context.Format == ApplicationUsageFormat.Legacy
+                         ? "6rem minmax(12rem,1fr) 18rem 12rem 12rem 14rem 16rem"
+                         : "6rem minmax(12rem,1fr) 18rem 12rem 12rem 11rem 11rem 11rem 16rem")">
+            <Columns>
+                <TemplateColumn Title="@Text["Line"]" Context="item">@item.Row.Line</TemplateColumn>
+                <TemplateColumn Title="@Text["Name"]" Context="item">@(item.Row.AppDisplayName ?? Text["Unknown"].Value)</TemplateColumn>
+                <TemplateColumn Title="AppId" Context="item">@(item.Row.AppId ?? Text["Unknown"].Value)</TemplateColumn>
+                <TemplateColumn Title="@Text["Status"]" Context="item">@Text[$"UsageMatch_{item.Match}"]</TemplateColumn>
+                <TemplateColumn Title="@Text["UsageUsers"]" Context="item">@Count(item.Row.IdentifiableUsers)</TemplateColumn>
+                @if (preview.Context.Format == ApplicationUsageFormat.Legacy)
+                { <TemplateColumn Title="@Text["UsageMixedEvents"]" Context="item">@Count(item.Row.MixedEvents)</TemplateColumn> }
+                else
+                {
+                    <TemplateColumn Title="@Text["UsageSuccessEvents"]" Context="item">@Count(item.Row.SuccessfulEvents)</TemplateColumn>
+                    <TemplateColumn Title="@Text["UsageFailedEvents"]" Context="item">@Count(item.Row.FailedEvents)</TemplateColumn>
+                    <TemplateColumn Title="@Text["UsageUnknownEvents"]" Context="item">@Count(item.Row.UnknownOutcomeEvents)</TemplateColumn>
+                }
+                <TemplateColumn Title="@Text["UsageUserSample"]" Context="item">@Text[$"UsageSample_{item.Row.SampleCoverage}"]</TemplateColumn>
+            </Columns>
+        </ClarityGrid>
+        @if (preview.Context.RetainUserDetails && preview.Snapshot.PurgedAtUtc is null)
+        {
+            <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold" Block="true">@Text["UsageUserSample"]</FluentText>
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["UsageSampleLimitHint"]</FluentText>
+            <ul>@foreach (var sample in preview.Samples)
+            {
+                <li>@Text["Line"] @sample.Line · @(sample.User.DisplayName ?? Text["Unknown"].Value) · @(sample.User.UserPrincipalName ?? sample.User.UserId)
+                    · @(sample.User.UserId is null ? Text["UsageIdentityUpn"] : Text["UsageIdentityId"]) · @Text[$"UsageUserMatch_{sample.Match}"]</li>
+            }</ul>
+            @if (preview.SamplesTruncated) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["UsagePreviewLimited"]</FluentText> }
+        }
+        @if (preview.Snapshot.PurgedAtUtc is null)
+        { <FluentLink Href="@($"/api/projects/{ProjectId}/discovery/application-usage/{preview.Snapshot.Id}/download")" ForceLoad="true">@Text["DownloadRawResult"]</FluentLink> }
+        else { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["FileExpired"]</FluentText> }
+        @if (preview.Snapshot.ConfirmedAtUtc is null)
+        {
+            <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">@Text["UsageConfirmHint"]</FluentMessageBar>
+            <FluentButton Appearance="ButtonAppearance.Primary" OnClick="ConfirmAsync"
+                Disabled="@(!CanImport || Busy || preview.Snapshot.PurgedAtUtc is not null || preview.Diagnostics.DataRows > 0 && preview.Diagnostics.UsableRows == 0)">@Text["UsageConfirm"]</FluentButton>
+        }
+    </DetailPanel>
+}
+
+@code {
+    [Parameter] public Guid ProjectId { get; set; }
+    [Parameter] public Guid EnvironmentId { get; set; }
+    [Parameter] public string TenantId { get; set; } = "";
+    [Parameter] public bool CanImport { get; set; }
+    [Parameter] public bool Storage { get; set; }
+    private ApplicationUsageFormat _format = ApplicationUsageFormat.SigninV2;
+    private string _start = "", _end = "", _exported = "", _domain = "", _excluded = "", _sampleLimit = "100";
+    private bool _retainUsers, _attested;
+    private int _revision;
+    private ApplicationUsagePreview? _preview;
+
+    private Task<PageResult<ApplicationUsageSnapshotView>> LoadSnapshotsAsync(PageRequest page, CancellationToken ct) =>
+        Usage.SnapshotsAsync(ProjectId, EnvironmentId, page with { Descending = true }, ct);
+    private Task PreviewAsync(Guid id) => RunAsync(async () => _preview = await Usage.PreviewAsync(ProjectId, id));
+    private Task UploadAsync(InputFileChangeEventArgs args) => RunAsync(async () =>
+    {
+        if (args.File.Size > ApplicationUsageReport.Limits.Bytes) { throw new ContractException("ReportFileTooLarge", CsvReportReader.FileName); }
+        var context = NewContext();
+        await using var stream = args.File.OpenReadStream(ApplicationUsageReport.Limits.Bytes);
+        var id = await Usage.StageAsync(ProjectId, EnvironmentId, context, stream);
+        _attested = false;
+        _retainUsers = false;
+        _preview = await Usage.PreviewAsync(ProjectId, id);
+        _revision++;
+    });
+    private Task ConfirmAsync() => RunAsync(async () =>
+    {
+        await Usage.ConfirmAsync(ProjectId, _preview!.Snapshot.Id);
+        _preview = await Usage.PreviewAsync(ProjectId, _preview.Snapshot.Id);
+        _revision++;
+        await NotifySuccessAsync(Text["ChangesSaved"]);
+    });
+    private ApplicationUsageContext NewContext()
+    {
+        if (!Guid.TryParse(TenantId, out var tenant) || !int.TryParse(_sampleLimit, NumberStyles.None, CultureInfo.InvariantCulture, out var limit))
+        { throw new ContractException("UsageInvalidContext", "context"); }
+        var owners = new List<Guid>();
+        foreach (var value in (_excluded ?? "").Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!Guid.TryParse(value, out var owner)) { throw new ContractException("UsageInvalidContext", "context"); }
+            owners.Add(owner);
+        }
+        return new(_format, tenant, Utc(_start), Utc(_end), Utc(_exported), _domain, owners, limit, _retainUsers, _attested);
+    }
+    private static DateTimeOffset Utc(string? text) =>
+        text is not null && text.EndsWith('Z') && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var value)
+            && value.Offset == TimeSpan.Zero ? value : throw new ContractException("UsageInvalidContext", "context");
+    private string Count(long? value) => value?.ToString("N0", CultureInfo.CurrentCulture) ?? Text["Unknown"].Value;
+}

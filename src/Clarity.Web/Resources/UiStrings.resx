@@ -1310,4 +1310,64 @@
   <data name="InventorySearchHint" xml:space="preserve">
     <value>Début de nom, UPN, adresse SMTP, URL ou identifiant.</value>
   </data>
+  <data name="UsageImportTitle" xml:space="preserve"><value>Connexions observées des applications</value></data>
+  <data name="UsageCoverageLimit" xml:space="preserve"><value>Événements de connexion interactifs aux applications clientes, dans le périmètre déclaré. Ce n'est ni l'accès effectif ni la preuve qu'une application absente est inutilisée. Les connexions non interactives et des identités de charge de travail ne sont pas couvertes.</value></data>
+  <data name="UsageQuery" xml:space="preserve"><value>Requête Log Analytics</value></data>
+  <data name="UsageQueryHint" xml:space="preserve"><value>Adaptez la requête, exécutez-la dans Log Analytics et exportez le résultat en CSV UTF-8. Aucun accès Log Analytics n'est effectué par Clarity.</value></data>
+  <data name="UsageDownloadQuery" xml:space="preserve"><value>Télécharger la requête KQL</value></data>
+  <data name="UsageCopyQuery" xml:space="preserve"><value>Copier la requête KQL</value></data>
+  <data name="UsageFormat" xml:space="preserve"><value>Format du rapport</value></data>
+  <data name="UsageFormat_Legacy" xml:space="preserve"><value>Requête existante, résultats mélangés</value></data>
+  <data name="UsageFormat_SigninV2" xml:space="preserve"><value>Requête Clarity 2.0.0</value></data>
+  <data name="UsageTenant" xml:space="preserve"><value>Tenant déclaré</value></data>
+  <data name="UsageWindowStart" xml:space="preserve"><value>Début UTC inclus</value></data>
+  <data name="UsageWindowEnd" xml:space="preserve"><value>Fin UTC exclue</value></data>
+  <data name="UsageExportedAt" xml:space="preserve"><value>Exécution ou export UTC</value></data>
+  <data name="UsageDomain" xml:space="preserve"><value>Domaine utilisateur filtré, vide pour tous</value></data>
+  <data name="UsageExcludedOwners" xml:space="preserve"><value>Identifiants des tenants propriétaires exclus, séparés par des virgules</value></data>
+  <data name="UsageSampleLimit" xml:space="preserve"><value>Limite de l'échantillon utilisateur</value></data>
+  <data name="UsageRetainUsers" xml:space="preserve"><value>Je confirme pouvoir conserver les détails utilisateurs de ce fichier</value></data>
+  <data name="UsageAttestation" xml:space="preserve"><value>Je confirme le tenant, la période et les filtres déclarés</value></data>
+  <data name="UsageChooseCsv" xml:space="preserve"><value>Choisir le CSV</value></data>
+  <data name="UsageSnapshots" xml:space="preserve"><value>Imports de connexions</value></data>
+  <data name="UsageWindow" xml:space="preserve"><value>Période UTC</value></data>
+  <data name="UsagePending" xml:space="preserve"><value>À confirmer</value></data>
+  <data name="UsageConfirmed" xml:space="preserve"><value>Confirmé</value></data>
+  <data name="UsageNoSnapshots" xml:space="preserve"><value>Aucun import de connexions.</value></data>
+  <data name="UsagePreview" xml:space="preserve"><value>Vérifier l'import de connexions</value></data>
+  <data name="UsageAllDomains" xml:space="preserve"><value>Tous les domaines</value></data>
+  <data name="UsageNoExclusions" xml:space="preserve"><value>Aucune exclusion</value></data>
+  <data name="UsageDetailsRetained" xml:space="preserve"><value>Détails utilisateurs conservés avec votre confirmation.</value></data>
+  <data name="UsageAggregateOnly" xml:space="preserve"><value>Agrégats uniquement, détails utilisateurs supprimés avant stockage.</value></data>
+  <data name="UsageIgnoredColumns" xml:space="preserve"><value>Colonnes ignorées</value></data>
+  <data name="UsageRows" xml:space="preserve"><value>Lignes de l'import</value></data>
+  <data name="UsageResolutionCounts" xml:space="preserve"><value>Rapprochement actuel des lignes</value></data>
+  <data name="UsageUsers" xml:space="preserve"><value>Utilisateurs identifiables déclarés</value></data>
+  <data name="UsageMixedEvents" xml:space="preserve"><value>Événements, résultats mélangés</value></data>
+  <data name="UsageSuccessEvents" xml:space="preserve"><value>Événements réussis</value></data>
+  <data name="UsageFailedEvents" xml:space="preserve"><value>Événements en échec</value></data>
+  <data name="UsageUnknownEvents" xml:space="preserve"><value>Résultat inconnu</value></data>
+  <data name="UsageMatch_Unresolved" xml:space="preserve"><value>Application non résolue</value></data>
+  <data name="UsageMatch_Matched" xml:space="preserve"><value>Identité rapprochée</value></data>
+  <data name="UsageMatch_Ambiguous" xml:space="preserve"><value>Identité ambiguë</value></data>
+  <data name="UsageSample_NotCollected" xml:space="preserve"><value>Détails non collectés</value></data>
+  <data name="UsageSample_Unknown" xml:space="preserve"><value>Complétude de l'échantillon inconnue</value></data>
+  <data name="UsageSample_PossiblyTruncated" xml:space="preserve"><value>Échantillon possiblement tronqué</value></data>
+  <data name="UsageSample_Complete" xml:space="preserve"><value>Échantillon complet dans le résultat filtré</value></data>
+  <data name="UsageSample_Truncated" xml:space="preserve"><value>Échantillon tronqué</value></data>
+  <data name="UsageUserSample" xml:space="preserve"><value>Échantillon d'utilisateurs observés</value></data>
+  <data name="UsageUserMatch_Unresolved" xml:space="preserve"><value>Utilisateur non résolu</value></data>
+  <data name="UsageUserMatch_Matched" xml:space="preserve"><value>Utilisateur rapproché</value></data>
+  <data name="UsageUserMatch_Ambiguous" xml:space="preserve"><value>Utilisateur ambigu</value></data>
+  <data name="UsageIdentityUpn" xml:space="preserve"><value>Rapprochement par UPN normalisé</value></data>
+  <data name="UsageIdentityId" xml:space="preserve"><value>Rapprochement par identifiant utilisateur</value></data>
+  <data name="UsageSampleLimitHint" xml:space="preserve"><value>Échantillon limité, sans preuve d'accès effectif ni de dépendance complète.</value></data>
+  <data name="UsagePreviewLimited" xml:space="preserve"><value>Aperçu limité aux 50 premiers utilisateurs.</value></data>
+  <data name="UsageConfirmHint" xml:space="preserve"><value>La confirmation conserve cet import comme observation distincte, sans modifier l'inventaire ni les décisions.</value></data>
+  <data name="UsageConfirm" xml:space="preserve"><value>Confirmer l'observation</value></data>
+  <data name="ImportError_UsageInvalidContext" xml:space="preserve"><value>Vérifiez les dates UTC au format indiqué, la période, le domaine, les exclusions et la limite d'échantillon.</value></data>
+  <data name="ImportError_UsageEnvironmentMismatch" xml:space="preserve"><value>Le tenant déclaré ne correspond pas à cet environnement Microsoft 365.</value></data>
+  <data name="ImportError_UsageContextMismatch" xml:space="preserve"><value>Les métadonnées du CSV ne correspondent pas au contexte déclaré. Vérifiez la requête et les paramètres saisis.</value></data>
+  <data name="ReportRow_InvalidObservationWindow" xml:space="preserve"><value>date invalide ou hors période déclarée</value></data>
+  <data name="ReportRow_InvalidUserSample" xml:space="preserve"><value>échantillon utilisateur invalide ou supérieur à la limite</value></data>
 </root>

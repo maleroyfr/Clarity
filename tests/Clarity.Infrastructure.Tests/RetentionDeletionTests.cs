@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Clarity.Contracts;
 using Clarity.Core;
 using Microsoft.EntityFrameworkCore;
@@ -95,6 +96,7 @@ public sealed class RetentionDeletionTests
         var project = fixture.Project.Id;
         var environment = fixture.Environment.Id;
         await UploadAsync(fixture, artifacts, project, environment, Package("doomed-user"), process: true);
+        await StageUsageAsync(fixture, artifacts, project);
         var ids = await ScopeTests.PublishAsync(fixture);
         var scope = ScopeTests.Service(fixture);
         await scope.CreatePopulationAsync(project, new(Guid.NewGuid(), environment, "Sales group", PopulationKind.Group, RootObjectId: ids["sales"]));
@@ -121,7 +123,7 @@ public sealed class RetentionDeletionTests
         var populated = await CountsAsync(fixture.Factory);
         string[] expectedGrowth = ["InventoryObjects", "ExternalKeys", "ObjectObservations", "CollectionRuns", "SectionRuns", "RawArtifacts",
             "Populations", "PopulationMembers", "PopulationEntries", "ScopeDecisions", "ExportJobs", "ExportArtifacts", "TargetMappingRules",
-            "CollectionJobs", "Environments"];
+            "CollectionJobs", "Environments", "ApplicationUsageSnapshots", "ApplicationUsageRows"];
         expectedGrowth.Where(x => populated[x] <= baseline[x]).ShouldBeEmpty();
         var doomedFiles = artifacts.Names.Concat(exports.Names).Except(survivorFiles).ToList();
         doomedFiles.Count.ShouldBeGreaterThan(1);
@@ -225,6 +227,7 @@ public sealed class RetentionDeletionTests
         }
         await UploadAsync(fixture, artifacts, deleting.Id, deletingEnvironment.Id, Package("deleting-user"), process: true);
         var processed = await UploadAsync(fixture, artifacts, fixture.Project.Id, fixture.Environment.Id, Package("processed-user"), process: true);
+        var usage = await StageUsageAsync(fixture, artifacts, fixture.Project.Id);
         var exportId = await ExportAsync(fixture, exports, fixture.Project.Id);
         var pending = await UploadAsync(fixture, artifacts, fixture.Project.Id, fixture.Environment.Id, Package("pending-user"), process: false);
         await using (var db = await fixture.Factory.CreateDbContextAsync())
@@ -248,7 +251,7 @@ public sealed class RetentionDeletionTests
         clock.Advance(TimeSpan.FromDays(200));
         var sweeper = new RetentionSweeper(fixture.ConnectionString, artifacts, exports, new RetentionOptions(), clock,
             NullLogger<RetentionSweeper>.Instance);
-        (await sweeper.RunOnceAsync(default)).ShouldBe(new RetentionSweep(1, 1, 1, 1, 2, 1, 0));
+        (await sweeper.RunOnceAsync(default)).ShouldBe(new RetentionSweep(1, 2, 1, 1, 2, 1, 0));
 
         artifacts.Names.Order(StringComparer.Ordinal).ShouldBe(new[] { pendingBlob, deletingBlob }.Order(StringComparer.Ordinal));
         exports.Names.ShouldBeEmpty();
@@ -256,6 +259,8 @@ public sealed class RetentionDeletionTests
         {
             (await db.RawArtifacts.SingleAsync(x => x.RunId == processed)).PurgedAtUtc.ShouldBe(clock.GetUtcNow());
             (await db.RawArtifacts.SingleAsync(x => x.RunId == pending)).PurgedAtUtc.ShouldBeNull();
+            (await db.ApplicationUsageSnapshots.SingleAsync(x => x.Id == usage)).PurgedAtUtc.ShouldBe(clock.GetUtcNow());
+            (await db.ApplicationUsageRows.CountAsync(x => x.SnapshotId == usage)).ShouldBe(1);
             (await db.ExportJobs.SingleAsync(x => x.Id == exportId)).FilesPurgedAtUtc.ShouldBe(clock.GetUtcNow());
             (await db.ExportArtifacts.CountAsync(x => x.ExportJobId == exportId)).ShouldBeGreaterThan(0);
             (await db.InventoryObjects.CountAsync()).ShouldBeGreaterThan(0);
@@ -263,7 +268,8 @@ public sealed class RetentionDeletionTests
             var system = await db.AuditEvents.Where(x => x.ActorObjectId == Guid.Empty).Select(x => new { x.Action, x.ResourceId }).ToListAsync();
             system.Select(x => (x.Action, x.ResourceId)).Order().ShouldBe(new[]
             {
-                ("AuditEventsPurged", (Guid?)ws), ("ExportFilesExpired", exportId), ("RawFilePurged", processed)
+                ("ApplicationUsageFilePurged", (Guid?)usage), ("AuditEventsPurged", ws),
+                ("ExportFilesExpired", exportId), ("RawFilePurged", processed)
             }.Order());
         }
         var raw = await Should.ThrowAsync<FileExpiredException>(() => ZipImportTests.Service(fixture, artifacts).DownloadRawAsync(fixture.Project.Id, processed));
@@ -282,6 +288,31 @@ public sealed class RetentionDeletionTests
         }
 
         (await sweeper.RunOnceAsync(default)).ShouldBe(new RetentionSweep(1, 0, 0, 0, 0, 1, 0));
+    }
+
+    private static async Task<Guid> StageUsageAsync(DiscoveryFixture fixture, IArtifactStore artifacts, Guid project)
+    {
+        var tenant = Guid.NewGuid();
+        var environment = new ProjectEnvironment
+        {
+            WorkspaceId = fixture.Workspace.Id,
+            ProjectId = project,
+            Kind = EnvironmentKind.M365Tenant,
+            ExternalId = tenant.ToString()
+        };
+        await using (var db = await fixture.Factory.CreateDbContextAsync())
+        {
+            db.Environments.Add(environment);
+            await db.SaveChangesAsync();
+        }
+        var context = new ApplicationUsageContext(ApplicationUsageFormat.Legacy, tenant,
+            new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), new(2026, 2, 1, 0, 0, 0, TimeSpan.Zero),
+            new(2026, 2, 2, 0, 0, 0, TimeSpan.Zero), "", [], 10, true, true);
+        var csv = "AppDisplayName,AppId,NombreConnexions,UtilisateursUniques,PremiereConnexion,DerniereConnexion,DetailUsers\r\n"
+            + "Synthetic app,00000000-0000-0000-0000-000000000011,1,1,2026-01-02T00:00:00Z,2026-01-02T00:00:00Z,"
+            + "\"[{\"\"UPN\"\":\"\"sample@contoso.example\"\"}]\"\r\n";
+        return await new ApplicationUsageService(fixture.Factory, fixture.Access, fixture.Scope, artifacts)
+            .StageAsync(project, environment.Id, context, new MemoryStream(Encoding.UTF8.GetBytes(csv)));
     }
 
     private static DiscoveryPackage Package(string externalId)

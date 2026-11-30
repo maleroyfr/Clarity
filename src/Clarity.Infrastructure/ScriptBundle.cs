@@ -113,6 +113,14 @@ public static class ScriptBundle
 
     public static byte[] BuildAd() => Registry.Create("clarity.ad") ?? throw new InvalidOperationException("The AD script bundle is missing.");
 
+    public static string ApplicationUsageQuery()
+    {
+        using var source = typeof(ScriptBundle).Assembly.GetManifestResourceStream("Scripts/kql/Clarity.ApplicationSignins.2.0.0.kql")
+            ?? throw new InvalidOperationException("The application usage query is missing.");
+        using var reader = new StreamReader(source);
+        return reader.ReadToEnd();
+    }
+
     public static ScriptBundleFile BuildGraphSetup()
     {
         var assembly = typeof(ScriptBundle).Assembly;

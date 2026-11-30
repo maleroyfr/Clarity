@@ -59,6 +59,8 @@ public sealed partial class IsolationSweepTests
         new("GET", $"{Discovery}/{{environmentId:guid}}/requests"),
         new("GET", $"{Discovery}/{{environmentId:guid}}/scripts/{{producerId}}/bundle"),
         new("GET", $"{Discovery}/{{environmentId:guid}}/graph/setup/bundle", Tenant: true),
+        new("GET", $"{Discovery}/{{environmentId:guid}}/application-usage/query", Tenant: true),
+        new("GET", $"{Discovery}/application-usage/{{snapshotId:guid}}/download"),
         new("GET", $"{Discovery}/{{environmentId:guid}}/connection", Tenant: true),
         new("POST", $"{Discovery}/{{environmentId:guid}}/connection", _ => JsonContent.Create(new ConnectionInput("Synthetic hostile connection")), Tenant: true),
         new("POST", $"{Discovery}/{{environmentId:guid}}/connection/{{connectionId:guid}}/test", Tenant: true),
@@ -254,6 +256,7 @@ public sealed partial class IsolationSweepTests
             "connection" => beta.Connection,
             "run" => beta.Run,
             "request" => beta.Request,
+            "snapshot" => beta.Usage,
             "export" => beta.Export,
             "artifact" => beta.Artifact,
             _ => beta.Object
@@ -330,6 +333,7 @@ public sealed partial class IsolationSweepTests
         ["connectionId"] = child("connectionId"),
         ["runId"] = child("runId"),
         ["requestId"] = child("requestId"),
+        ["snapshotId"] = child("snapshotId"),
         ["jobId"] = child("jobId"),
         ["exportId"] = child("exportId"),
         ["artifactId"] = child("artifactId")
@@ -363,6 +367,7 @@ public sealed partial class IsolationSweepTests
             _ when lower.Contains("connection", StringComparison.Ordinal) => "connection",
             _ when lower.Contains("run", StringComparison.Ordinal) || lower.Contains("job", StringComparison.Ordinal) => "run",
             _ when lower.Contains("request", StringComparison.Ordinal) => "request",
+            _ when lower.Contains("snapshot", StringComparison.Ordinal) => "snapshot",
             _ when lower.Contains("export", StringComparison.Ordinal) => "export",
             _ when lower.Contains("artifact", StringComparison.Ordinal) => "artifact",
             _ => "object"
@@ -552,6 +557,26 @@ public sealed partial class IsolationSweepTests
 
         var store = app.Services.GetRequiredService<IExportStore>();
         var content = Encoding.UTF8.GetBytes($"Nom;Décision\r\n{title} Export Person;Inclure\r\n");
+        var usageContent = Encoding.UTF8.GetBytes($"AppDisplayName\r\n{title} synthetic application\r\n");
+        var usageStored = await app.Services.GetRequiredService<IArtifactStore>()
+            .SaveAsync(workspace, new MemoryStream(usageContent), ApplicationUsageReport.Limits.Bytes, token);
+        var usageContext = new ApplicationUsageContext(ApplicationUsageFormat.Legacy, tenant, date.AddDays(-31), date.AddDays(-1),
+            date, "", [], 100, false, true);
+        var usage = new ApplicationUsageSnapshot
+        {
+            WorkspaceId = workspace,
+            ProjectId = project,
+            EnvironmentId = m365,
+            ContextJson = JsonSerializer.Serialize(usageContext, ContractJson.Options),
+            DiagnosticsJson = JsonSerializer.Serialize(new ApplicationUsageDiagnostics([], 0, 0, 0, 0, [], false), ContractJson.Options),
+            InterpretationHash = new string('d', 64),
+            ContentHash = usageStored.ContentHash,
+            BlobName = usageStored.BlobName,
+            ContentBytes = usageStored.Bytes,
+            ActorTenantId = DevelopmentAuthenticationHandler.SyntheticTenant,
+            ActorObjectId = DevelopmentAuthenticationHandler.Personas[prefix == "beta" ? "beta-manager" : "manager"],
+            CorrelationId = "synthetic"
+        };
         var export = new ExportJob
         {
             WorkspaceId = workspace,
@@ -582,7 +607,7 @@ public sealed partial class IsolationSweepTests
         Guid inventoryObject;
         await using (var db = app.CreateUnscopedContext())
         {
-            db.AddRange(export, artifact, new CollectionJob
+            db.AddRange(export, artifact, usage, new CollectionJob
             {
                 Id = export.Id,
                 WorkspaceId = workspace,
@@ -599,8 +624,8 @@ public sealed partial class IsolationSweepTests
             await db.SaveChangesAsync(token);
             inventoryObject = await db.InventoryObjects.Where(x => x.WorkspaceId == workspace).Select(x => x.Id).SingleAsync(token);
         }
-        return new(prefix, title, workspace, project, ad, m365, tenant, connection, requestId, run, export.Id, artifact.Id, inventoryObject,
-            zip.ToArray(), content);
+        return new(prefix, title, workspace, project, ad, m365, tenant, connection, requestId, run, usage.Id, export.Id, artifact.Id, inventoryObject,
+            zip.ToArray(), content, usageContent);
     }
 
     private static async Task<HashSet<Guid>> AuditIdsAsync(FoundationApplication app, CancellationToken token)
@@ -693,7 +718,8 @@ public sealed partial class IsolationSweepTests
     }
 
     private sealed record SeededWorkspace(string Prefix, string Title, Guid Workspace, Guid Project, Guid Environment, Guid TenantEnvironment,
-        Guid Tenant, Guid Connection, Guid Request, Guid Run, Guid Export, Guid Artifact, Guid Object, byte[] Upload, byte[] ExportContent)
+        Guid Tenant, Guid Connection, Guid Request, Guid Run, Guid Usage, Guid Export, Guid Artifact, Guid Object, byte[] Upload, byte[] ExportContent,
+        byte[] UsageContent)
     {
         public Dictionary<string, Guid> Ids(RouteCase route)
         {
@@ -703,6 +729,7 @@ public sealed partial class IsolationSweepTests
                 "connectionId" => Connection,
                 "runId" or "jobId" => Run,
                 "requestId" => Request,
+                "snapshotId" => Usage,
                 "exportId" => Export,
                 _ => Artifact
             });
@@ -711,8 +738,9 @@ public sealed partial class IsolationSweepTests
 
         public Fingerprint Fingerprint(IEnumerable<Guid> ids) => new(
             [$"Synthetic {Title}", $"{Title} audit", $"{Prefix}-forest.example.test", $"{Prefix}-secret-user", $"{Title} Secret Person",
-                $"{Title} Graph connection", $"{Title} Export Person", $"{Title} synthetic run", $"{Title} declared scope"],
-            [.. ids, Tenant], [Upload, ExportContent]);
+                $"{Title} Graph connection", $"{Title} Export Person", $"{Title} synthetic run", $"{Title} declared scope",
+                $"{Title} synthetic application"],
+            [.. ids, Tenant], [Upload, ExportContent, UsageContent]);
     }
 
     private sealed class Fingerprint(IEnumerable<string> markers, IEnumerable<Guid> ids, IEnumerable<byte[]> payloads)

@@ -144,6 +144,26 @@ async function checkContextHelp(label, width, theme) {
   assert(await evaluate(onHelp), `Contextual help did not return focus: ${label}`);
 }
 
+async function checkDiscoveryCollector(label) {
+  const dropdown = "document.querySelector('button[aria-label=\"Collecteur\"]')?.closest('fluent-dropdown')";
+  if (!await evaluate(`!!(${dropdown})?.querySelector('fluent-option[value="clarity.graph.applicationsSso"]')`)) return;
+  await evaluate(`(() => {
+    const select=${dropdown};
+    select.click();
+    select.querySelector('fluent-option[value="clarity.graph.applicationsSso"]').click();
+  })()`);
+  await until("document.querySelector('#Collections-panel:not([hidden])')?.innerText.includes('Connexions observées des applications')");
+  assert.equal(await evaluate(`(${dropdown}).value`), 'clarity.graph.applicationsSso', `Collector did not change: ${label}`);
+  assert(await evaluate("document.querySelector('#Collections-panel').getBoundingClientRect().height>0"),
+    `Application collection panel is hidden: ${label}`);
+  await evaluate("document.querySelector('fluent-tab[id=\"Coverage\"]').focus()");
+  await key('Enter');
+  await until("document.querySelector('#Coverage-panel:not([hidden])')?.innerText.includes('Couverture')");
+  await evaluate("document.querySelector('fluent-tab[id=\"Collections\"]').focus()");
+  await key('Enter');
+  await until("document.querySelector('#Collections-panel:not([hidden])')?.innerText.includes('Connexions observées des applications')");
+}
+
 const measure = `(() => {
   const main = document.querySelector('main');
   const visible = e => { const r=e.getBoundingClientRect(); return r.width>0&&r.height>0; };
@@ -247,6 +267,7 @@ const measure = `(() => {
         }
         if (width !== 390 && persona === 'manager' && index === 2) await checkDialog('project', width, theme);
         if (width !== 390 && persona === 'platform-admin' && index === 1) await checkDialog('client', width, theme);
+        if (index === 5 && persona !== 'platform-admin') await checkDiscoveryCollector(label);
         if (persona === 'manager' && index === 7) await checkContextHelp(label, width, theme);
         checked++;
       }

@@ -44,11 +44,9 @@
     }
     else
     {
-        <FluentTabs @key="(_environmentId, _revision)" Overflow="true" ActiveTabId="@_view" ActiveTabIdChanged="ChangeView"
+        <FluentTabs Overflow="true" ActiveTabId="@_view" ActiveTabIdChanged="ChangeView"
                     Appearance="TabsAppearance.Subtle" Size="TabsSize.Small" aria-label="@Text["Discovery"]">
-        <FluentTab Id="Connections" Header="@Text["Connections"]">
-        @if (_view == "Connections")
-        {
+        <FluentTab Id="Connections" Header="@Text["Connections"]" DeferredLoading="true">
             <FluentText As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold" Block="true">@Text["Connections"]</FluentText>
             @if (SelectedEnvironment.Kind == EnvironmentKind.M365Tenant && !ScriptProducerSelected)
             {
@@ -111,11 +109,8 @@
             {
                 <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@ScriptText("LocalScriptConnectionHint", _producer)</FluentText>
             }
-        }
         </FluentTab>
-        <FluentTab Id="Collections" Header="@Text["Collections"]">
-        @if (_view == "Collections")
-        {
+        <FluentTab Id="Collections" Header="@Text["Collections"]" DeferredLoading="true">
             <FluentText As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold" Block="true">@Text["Collections"]</FluentText>
             @if (_availableSections.Length > 0)
             {
@@ -153,6 +148,11 @@
                 </FluentCard>
             }
             else { <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">@Text["ProducerUnavailable"]</FluentMessageBar> }
+            @if (SelectedEnvironment.Kind == EnvironmentKind.M365Tenant && _producer == ApplicationsSsoCollector.ProducerId)
+            {
+                <ApplicationUsagePanel @key="_environmentId" ProjectId="ProjectId" EnvironmentId="_environmentId"
+                    TenantId="@SelectedEnvironment.ExternalId" CanImport="_canCollect" Storage="@Availability.Storage" />
+            }
             <FluentCard>
               <FormLayout>
                 <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["UploadResult"]</FluentText>
@@ -205,7 +205,7 @@
                 </FluentCard>
             }
             <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["RequestHistory"]</FluentText>
-            <ClarityGrid TGridItem="RequestView" Load="LoadRequestsAsync" GridTemplateColumns="12rem minmax(14rem,1fr) 12rem 14rem">
+            <ClarityGrid @key="(_environmentId, _revision, 1)" TGridItem="RequestView" Load="LoadRequestsAsync" GridTemplateColumns="12rem minmax(14rem,1fr) 12rem 14rem">
                 <Columns>
                     <PropertyColumn Property="@(x => x.CreatedAtUtc)" Title="@Text["Date"]" Sortable="true" />
                     <TemplateColumn Title="@Text["Scope"]" Context="request">@ScopeValue(request.ScopeJson)</TemplateColumn>
@@ -215,7 +215,7 @@
                 <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoRequests"]</FluentText></EmptyContent>
             </ClarityGrid>
             <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["RunHistory"]</FluentText>
-            <ClarityGrid TGridItem="RunView" Load="LoadRunsAsync" GridTemplateColumns="12rem minmax(14rem,1fr) 12rem 8rem">
+            <ClarityGrid @key="(_environmentId, _revision, 2)" TGridItem="RunView" Load="LoadRunsAsync" GridTemplateColumns="12rem minmax(14rem,1fr) 12rem 8rem">
                 <Columns>
                     <PropertyColumn Property="@(x => x.StartedAtUtc)" Title="@Text["Date"]" Sortable="true" />
                     <TemplateColumn Title="@Text["Producer"]" Context="run">@run.ProducerId @run.ProducerVersion</TemplateColumn>
@@ -227,7 +227,7 @@
                 <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoRuns"]</FluentText></EmptyContent>
             </ClarityGrid>
             <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["ProjectJobs"]</FluentText>
-            <ClarityGrid TGridItem="JobView" MultiLine="true" Load="LoadJobsAsync" GridTemplateColumns="12rem minmax(18rem,1fr) 12rem 10rem">
+            <ClarityGrid @key="(_environmentId, _revision, 3)" TGridItem="JobView" MultiLine="true" Load="LoadJobsAsync" GridTemplateColumns="12rem minmax(18rem,1fr) 12rem 10rem">
                 <Columns>
                     <PropertyColumn Property="@(x => x.CreatedAtUtc)" Title="@Text["Date"]" Sortable="true" />
                     <TemplateColumn Title="@Text["Status"]" Context="job">
@@ -246,16 +246,13 @@
                 </Columns>
                 <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoJobs"]</FluentText></EmptyContent>
             </ClarityGrid>
-        }
         </FluentTab>
-        <FluentTab Id="Coverage" Header="@Text["Coverage"]">
-        @if (_view == "Coverage")
-        {
+        <FluentTab Id="Coverage" Header="@Text["Coverage"]" DeferredLoading="true">
             <FluentText As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold" Block="true">@Text["Coverage"]</FluentText>
             <FluentLabelInfo InfoText="@Text["CoverageLegend"]">@Text["CoverageLegendLabel"]</FluentLabelInfo>
             @foreach (var capability in _uncollected)
             { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@SectionName(capability) : @Text["NotCollected"]</FluentText> }
-            <ClarityGrid TGridItem="CoverageView" Load="LoadCoverageAsync" GridTemplateColumns="minmax(12rem,1fr) 12rem 10rem 10rem 16rem 5rem">
+            <ClarityGrid @key="(_environmentId, _revision)" TGridItem="CoverageView" Load="LoadCoverageAsync" GridTemplateColumns="minmax(12rem,1fr) 12rem 10rem 10rem 16rem 5rem">
                 <Columns>
                     <PropertyColumn Property="@(x => x.CapabilityId)" Title="@Text["Section"]" Sortable="true" />
                     <TemplateColumn Title="@Text["Scope"]" Context="row">@ScopeValue(row.ScopeJson)</TemplateColumn>
@@ -277,7 +274,6 @@
                 </Columns>
                 <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoInventory"]</FluentText></EmptyContent>
             </ClarityGrid>
-        }
         </FluentTab>
         </FluentTabs>
     }

@@ -47,6 +47,16 @@ public static class DiscoveryEndpoints
             var bundle = await service.DownloadGraphSetupAsync(projectId, environmentId, ct);
             return Results.File(bundle.Content, "application/zip", bundle.FileName);
         });
+        api.MapGet("/{environmentId:guid}/application-usage/query", async (Guid projectId, Guid environmentId,
+            ApplicationUsageService service, CancellationToken ct) =>
+            Results.File(await service.DownloadQueryAsync(projectId, environmentId, ct), "text/plain; charset=utf-8",
+                "Clarity.ApplicationSignins.2.0.0.kql"));
+        api.MapGet("/application-usage/{snapshotId:guid}/download", async (Guid projectId, Guid snapshotId,
+            ApplicationUsageService service, CancellationToken ct) =>
+        {
+            var raw = await service.DownloadAsync(projectId, snapshotId, ct);
+            return Results.Stream(raw.Content, raw.ContentType, raw.FileName);
+        });
         api.MapPost("/{environmentId:guid}/upload", (Guid projectId, Guid environmentId, HttpContext context, ImportService service, CancellationToken ct) =>
             service.UploadAsync(projectId, environmentId, context.Request.Body, "uploaded-result.zip", ct));
         api.MapPost("/{environmentId:guid}/reports/{profileId}/{version}", (Guid projectId, Guid environmentId, string profileId, string version,

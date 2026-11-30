@@ -80,7 +80,8 @@ public sealed class RetentionSweeper(string connectionString, IArtifactStore art
     private async Task<RetentionSweep> SweepAsync(Guid ws, DateTimeOffset now, string correlation, CancellationToken ct)
     {
         var factory = new JobContextFactory(connectionString, new WorkspaceScope(default, [ws]));
-        var raw = await PurgeRawFilesAsync(factory, ws, now, correlation, ct);
+        var raw = await PurgeRawFilesAsync(factory, ws, now, correlation, ct)
+            + await PurgeUsageFilesAsync(factory, ws, now, correlation, ct);
         var exported = await ExpireExportsAsync(factory, ws, now, correlation, ct);
         var audit = await PurgeAuditAsync(factory, ws, now, correlation, ct);
         var orphans = await PurgeOrphansAsync(factory, ws, now, ct);
@@ -143,6 +144,7 @@ public sealed class RetentionSweeper(string connectionString, IArtifactStore art
                         && x.GeneratedAtUtc < cutoff && !deleting.Contains(x.ProjectId))
                     .OrderBy(x => x.GeneratedAtUtc).Select(x => x.Id).Take(BatchSize).ToListAsync(ct);
             }
+
             foreach (var id in due)
             {
                 await exports.PurgeExportAsync(ws, id, KeepNothing, ct);
@@ -158,6 +160,42 @@ public sealed class RetentionSweeper(string connectionString, IArtifactStore art
                 await transaction.CommitAsync(ct);
             }
             if (due.Count < BatchSize) { return expired; }
+        }
+    }
+
+    private async Task<int> PurgeUsageFilesAsync(JobContextFactory factory, Guid ws, DateTimeOffset now, string correlation, CancellationToken ct)
+    {
+        var cutoff = now.AddDays(-options.RawFileDays);
+        var purged = 0;
+        while (true)
+        {
+            List<ApplicationUsageSnapshot> due;
+            await using (var db = await factory.CreateDbContextAsync(ct))
+            {
+                var deleting = Deleting(db, ws);
+                due = await db.ApplicationUsageSnapshots.AsNoTracking().Where(x => x.WorkspaceId == ws && x.PurgedAtUtc == null
+                        && x.CreatedAtUtc < cutoff && !deleting.Contains(x.ProjectId))
+                    .OrderBy(x => x.CreatedAtUtc).Take(BatchSize).ToListAsync(ct);
+            }
+            foreach (var snapshot in due)
+            {
+                await using var db = await factory.CreateDbContextAsync(ct);
+                await using var transaction = await db.Database.BeginTransactionAsync(ct);
+                await PublicationService.LockEnvironmentAsync(db, ws, snapshot.EnvironmentId, ct);
+                var stillDue = await db.ApplicationUsageSnapshots.AnyAsync(x => x.WorkspaceId == ws && x.Id == snapshot.Id
+                    && x.PurgedAtUtc == null && x.CreatedAtUtc < cutoff, ct);
+                if (!stillDue) { continue; }
+                await artifacts.DeleteAsync(ws, snapshot.BlobName, ct);
+                if (await db.ApplicationUsageSnapshots.Where(x => x.WorkspaceId == ws && x.Id == snapshot.Id && x.PurgedAtUtc == null)
+                    .ExecuteUpdateAsync(update => update.SetProperty(x => x.PurgedAtUtc, now), ct) == 1)
+                {
+                    Audit(db, ws, snapshot.Id, "ApplicationUsageFilePurged", now, correlation);
+                    await db.SaveChangesAsync(ct);
+                    purged++;
+                }
+                await transaction.CommitAsync(ct);
+            }
+            if (due.Count < BatchSize) { return purged; }
         }
     }
 
@@ -192,6 +230,8 @@ public sealed class RetentionSweeper(string connectionString, IArtifactStore art
         {
             raw = new(await db.RawArtifacts.Where(x => x.WorkspaceId == ws && x.PurgedAtUtc == null).Select(x => x.BlobName).ToListAsync(ct),
                 StringComparer.Ordinal);
+            raw.UnionWith(await db.ApplicationUsageSnapshots.Where(x => x.WorkspaceId == ws && x.PurgedAtUtc == null)
+                .Select(x => x.BlobName).ToListAsync(ct));
             var kept = db.ExportJobs.Where(x => x.WorkspaceId == ws && x.FilesPurgedAtUtc == null).Select(x => x.Id);
             exported = new(await db.ExportArtifacts.Where(x => x.WorkspaceId == ws && kept.Contains(x.ExportJobId)).Select(x => x.BlobName)
                 .ToListAsync(ct), StringComparer.Ordinal);

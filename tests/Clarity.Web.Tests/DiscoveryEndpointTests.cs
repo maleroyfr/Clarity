@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Clarity.Contracts;
@@ -8,6 +9,7 @@ using Clarity.Core;
 using Clarity.Infrastructure;
 using Clarity.Web.Security;
 using Clarity.Web.Services;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -134,6 +136,134 @@ public sealed class DiscoveryEndpointTests
             .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         await using var db = app.CreateUnscopedContext();
         (await db.AuditEvents.CountAsync(x => x.Action == "GraphSetupBundleDownloaded", TestContext.Current.CancellationToken)).ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task ApplicationUsageQueryDownloadRequiresTenantMembershipAndIsAudited()
+    {
+        await using var app = new FoundationApplication();
+        var (alpha, beta) = await app.SeedAsync();
+        var tenant = await SeedTenantAsync(app, alpha, Guid.NewGuid().ToString());
+        var forest = await SeedEnvironmentAsync(app, alpha);
+        using var manager = await app.CreatePersonaClientAsync("manager");
+        using var reader = await app.CreatePersonaClientAsync("reader");
+        using var admin = await app.CreatePersonaClientAsync("platform-admin");
+        var path = $"/api/projects/{alpha}/discovery/{tenant}/application-usage/query";
+        foreach (var client in new[] { manager, reader })
+        {
+            using var response = await client.GetAsync(path, TestContext.Current.CancellationToken);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            response.Headers.CacheControl!.NoStore.ShouldBeTrue();
+            response.Content.Headers.ContentType!.MediaType.ShouldBe("text/plain");
+            response.Content.Headers.ContentDisposition!.ToString().ShouldContain("Clarity.ApplicationSignins.2.0.0.kql");
+            (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBe(ScriptBundle.ApplicationUsageQuery());
+        }
+        (await admin.GetAsync(path, TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await manager.GetAsync($"/api/projects/{beta}/discovery/{tenant}/application-usage/query", TestContext.Current.CancellationToken))
+            .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await manager.GetAsync($"/api/projects/{alpha}/discovery/{forest}/application-usage/query", TestContext.Current.CancellationToken))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await manager.GetAsync($"/api/projects/{alpha}/discovery/application-usage/{Guid.NewGuid()}/download", TestContext.Current.CancellationToken))
+            .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        await using var db = app.CreateUnscopedContext();
+        (await db.AuditEvents.CountAsync(x => x.Action == "ApplicationUsageQueryDownloaded", TestContext.Current.CancellationToken)).ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task ApplicationUsageResolutionCountsAllRowsAndMatchesOnlyCurrentSameTenantIdentities()
+    {
+        await using var app = new FoundationApplication(discoveryStorage: true);
+        var (project, _) = await app.SeedAsync();
+        var tenant = Guid.NewGuid();
+        var environment = await SeedTenantAsync(app, project, tenant.ToString());
+        var otherEnvironment = await SeedTenantAsync(app, project, Guid.NewGuid().ToString());
+        var workspace = DevelopmentAuthenticationHandler.AlphaWorkspace;
+        var context = new ApplicationUsageContext(ApplicationUsageFormat.Legacy, tenant,
+            new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), new(2026, 2, 1, 0, 0, 0, TimeSpan.Zero),
+            new(2026, 2, 2, 0, 0, 0, TimeSpan.Zero), "", [], 100, false, true);
+        var paired = Guid.NewGuid().ToString();
+        var ambiguous = Guid.NewGuid().ToString();
+        var foreign = Guid.NewGuid().ToString();
+        var snapshot = new ApplicationUsageSnapshot
+        {
+            WorkspaceId = workspace,
+            ProjectId = project,
+            EnvironmentId = environment,
+            ContextJson = JsonSerializer.Serialize(context, ContractJson.Options),
+            DiagnosticsJson = JsonSerializer.Serialize(new ApplicationUsageDiagnostics([], 0, 25, 25, 0, [], false), ContractJson.Options),
+            InterpretationHash = new string('a', 64),
+            ContentHash = new string('b', 64),
+            BlobName = $"{workspace:N}/synthetic.csv",
+            ActorTenantId = DevelopmentAuthenticationHandler.SyntheticTenant,
+            ActorObjectId = DevelopmentAuthenticationHandler.Personas["manager"],
+            CorrelationId = "synthetic"
+        };
+        await using (var db = app.CreateUnscopedContext())
+        {
+            db.ApplicationUsageSnapshots.Add(snapshot);
+            db.ApplicationUsageRows.AddRange(Enumerable.Range(1, 25).Select(line => new ApplicationUsageRow
+            {
+                WorkspaceId = workspace,
+                SnapshotId = snapshot.Id,
+                Line = line,
+                AppId = line <= 2 ? paired : line == 3 ? ambiguous : foreign,
+                AppDisplayName = line == 25 ? "Last synthetic application" : $"Synthetic application {line}",
+                MixedEvents = line,
+                IdentifiableUsers = 1
+            }));
+            AddKey(environment, paired, "application");
+            AddKey(environment, paired, "servicePrincipal");
+            AddKey(environment, ambiguous, "application");
+            AddKey(environment, ambiguous, "application");
+            AddKey(otherEnvironment, foreign, "application");
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            void AddKey(Guid env, string appId, string type)
+            {
+                var item = new InventoryObject { WorkspaceId = workspace, EnvironmentId = env, Type = type, Presence = InventoryPresence.Observed };
+                db.InventoryObjects.Add(item);
+                db.AlternateKeyPeriods.Add(new AlternateKeyPeriod
+                {
+                    WorkspaceId = workspace,
+                    EnvironmentId = env,
+                    ObjectId = item.Id,
+                    ObservationId = Guid.NewGuid(),
+                    Namespace = "appId",
+                    Type = type,
+                    OriginalValue = appId,
+                    NormalizedValue = appId
+                });
+            }
+        }
+
+        using var serviceScope = app.Services.CreateScope();
+        var accessor = serviceScope.ServiceProvider.GetRequiredService<IHttpContextAccessor>();
+        accessor.HttpContext = new DefaultHttpContext
+        {
+            RequestServices = serviceScope.ServiceProvider,
+            User = new ClaimsPrincipal(new ClaimsIdentity(
+            [
+                new Claim("tid", DevelopmentAuthenticationHandler.SyntheticTenant.ToString()),
+                new Claim("oid", DevelopmentAuthenticationHandler.Personas["reader"].ToString()),
+                new Claim(ClaimTypes.Name, "reader")
+            ], DevelopmentAuthenticationHandler.SchemeName))
+        };
+        var service = serviceScope.ServiceProvider.GetRequiredService<ApplicationUsageService>();
+        var preview = await service.PreviewAsync(project, snapshot.Id, TestContext.Current.CancellationToken);
+        preview.Resolution.ShouldBe(new ApplicationUsageResolutionCounts(2, 22, 1));
+        preview.Rows.Count.ShouldBe(20);
+        preview.Rows[0].RegistrationId.ShouldNotBeNull();
+        preview.Rows[0].ServicePrincipalId.ShouldNotBeNull();
+        preview.Rows[2].Match.ShouldBe(ApplicationUsageMatch.Ambiguous);
+        preview.Rows[3].Match.ShouldBe(ApplicationUsageMatch.Unresolved);
+        var lastPage = await service.RowsAsync(project, snapshot.Id, new(20, 20), TestContext.Current.CancellationToken);
+        lastPage.TotalCount.ShouldBe(25);
+        lastPage.Items.Count.ShouldBe(5);
+        lastPage.Items[^1].Row.AppDisplayName.ShouldBe("Last synthetic application");
+        var searched = await service.RowsAsync(project, snapshot.Id, new(Search: "Last synthetic"), TestContext.Current.CancellationToken);
+        searched.TotalCount.ShouldBe(1);
+        searched.Items.Single().Row.Line.ShouldBe(25);
+        await Should.ThrowAsync<AccessDeniedException>(() => service.ConfirmAsync(project, snapshot.Id));
     }
 
     [Fact]

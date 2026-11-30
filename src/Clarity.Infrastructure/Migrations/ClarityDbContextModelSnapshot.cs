@@ -16,7 +16,7 @@ partial class ClarityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261127114305_RetentionAndDeletion";
+    public override string LastMigrationId => "20261130205024_ApplicationUsage";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -83,6 +83,139 @@ partial class ClarityDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("WorkspaceId", "EnvironmentId", "Namespace", "Type", "NormalizedValue");
 
                 b.ToTable("AlternateKeyPeriods");
+            });
+
+        modelBuilder.Entity("Clarity.Core.ApplicationUsageRow", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("AppDisplayName")
+                    .HasMaxLength(400)
+                    .HasColumnType("nvarchar(400)");
+
+                b.Property<string>("AppId")
+                    .HasMaxLength(36)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(36)");
+
+                b.Property<long?>("FailedEvents")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset?>("FirstSeenUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long?>("IdentifiableUsers")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTimeOffset?>("LastSeenUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<int>("Line")
+                    .HasColumnType("int");
+
+                b.Property<long?>("MixedEvents")
+                    .HasColumnType("bigint");
+
+                b.Property<int>("SampleCoverage")
+                    .HasColumnType("int");
+
+                b.Property<Guid>("SnapshotId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<long?>("SuccessfulEvents")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("UnidentifiedEvents")
+                    .HasColumnType("bigint");
+
+                b.Property<long?>("UnknownOutcomeEvents")
+                    .HasColumnType("bigint");
+
+                b.HasKey("WorkspaceId", "Id");
+
+                b.HasIndex("WorkspaceId", "SnapshotId", "AppId");
+
+                b.HasIndex("WorkspaceId", "SnapshotId", "Line")
+                    .IsUnique();
+
+                b.ToTable("ApplicationUsageRows");
+            });
+
+        modelBuilder.Entity("Clarity.Core.ApplicationUsageSnapshot", b =>
+            {
+                b.Property<Guid>("WorkspaceId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("ActorObjectId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("ActorTenantId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("BlobName")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<DateTimeOffset?>("ConfirmedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<long>("ContentBytes")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("ContentHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(64)");
+
+                b.Property<string>("ContextJson")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<string>("CorrelationId")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("DiagnosticsJson")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<Guid>("EnvironmentId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("InterpretationHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(64)");
+
+                b.Property<Guid>("ProjectId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset?>("PurgedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.HasKey("WorkspaceId", "Id");
+
+                b.HasIndex("WorkspaceId", "ProjectId", "EnvironmentId", "CreatedAtUtc");
+
+                b.HasIndex("WorkspaceId", "ProjectId", "EnvironmentId", "InterpretationHash")
+                    .IsUnique()
+                    .HasFilter("[PurgedAtUtc] IS NULL");
+
+                b.ToTable("ApplicationUsageSnapshots");
             });
 
         modelBuilder.Entity("Clarity.Core.Assessment", b =>
@@ -2305,6 +2438,37 @@ partial class ClarityDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("WorkspaceId", "ObjectId", "ObservationId")
                     .HasPrincipalKey("WorkspaceId", "ObjectId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Clarity.Core.ApplicationUsageRow", b =>
+            {
+                b.HasOne("Clarity.Core.ClientWorkspace", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("Clarity.Core.ApplicationUsageSnapshot", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "SnapshotId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Clarity.Core.ApplicationUsageSnapshot", b =>
+            {
+                b.HasOne("Clarity.Core.ClientWorkspace", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("Clarity.Core.ProjectEnvironment", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "ProjectId", "EnvironmentId")
+                    .HasPrincipalKey("WorkspaceId", "ProjectId", "Id")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
             });

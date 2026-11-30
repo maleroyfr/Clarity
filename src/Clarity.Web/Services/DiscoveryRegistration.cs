@@ -40,6 +40,7 @@ public static class DiscoveryRegistration
         services.AddScoped<IProjectAccess, WebProjectAccess>();
         services.AddScoped<DiscoveryQueries>();
         services.AddScoped<ImportService>();
+        services.AddScoped<ApplicationUsageService>();
         services.AddScoped<PublicationService>();
         services.AddScoped<InventoryGraph>();
         services.AddScoped<InventoryMatching>();

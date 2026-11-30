@@ -139,6 +139,8 @@ public sealed class DeletionJobHandler(IArtifactStore artifacts, IExportStore ex
             exportIds = await db.ExportJobs.Where(x => x.WorkspaceId == ws && x.ProjectId == projectId).Select(x => x.Id).ToListAsync(ct);
             var runs = db.CollectionRuns.Where(r => r.WorkspaceId == ws && r.ProjectId == projectId).Select(r => r.Id);
             rawFiles = await db.RawArtifacts.Where(a => a.WorkspaceId == ws && runs.Contains(a.RunId)).Select(a => a.BlobName).ToListAsync(ct);
+            rawFiles.AddRange(await db.ApplicationUsageSnapshots.Where(x => x.WorkspaceId == ws && x.ProjectId == projectId)
+                .Select(x => x.BlobName).ToListAsync(ct));
         }
         foreach (var exportId in exportIds)
         {
@@ -272,6 +274,9 @@ public sealed class DeletionJobHandler(IArtifactStore artifacts, IExportStore ex
         Step((db, ws, p) => db.SyncBindings.Where(x => x.WorkspaceId == ws && x.ProjectId == p)),
         Step((db, ws, p) => db.Assessments.Where(x => x.WorkspaceId == ws && x.ProjectId == p)),
         Step((db, ws, p) => db.ReviewFlags.Where(x => x.WorkspaceId == ws && x.ProjectId == p)),
+        Step((db, ws, p) => { var parents = db.ApplicationUsageSnapshots.Where(x => x.WorkspaceId == ws && x.ProjectId == p).Select(x => x.Id);
+            return db.ApplicationUsageRows.Where(x => x.WorkspaceId == ws && parents.Contains(x.SnapshotId)); }),
+        Step((db, ws, p) => db.ApplicationUsageSnapshots.Where(x => x.WorkspaceId == ws && x.ProjectId == p)),
         Step((db, ws, p) => { var environments = Environments(db, ws, p);
             var parents = db.InventoryRelationships.Where(x => x.WorkspaceId == ws && environments.Contains(x.EnvironmentId)).Select(x => x.Id);
             return db.RelationshipSupports.Where(x => x.WorkspaceId == ws && parents.Contains(x.RelationshipId)); }),

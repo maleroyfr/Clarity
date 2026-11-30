@@ -7,6 +7,33 @@ and three Microsoft 365 usage-report profiles documented in
 No Quest or other third-party layout is supported: none has a verified sample.
 Population lists (Lot 5 wizard) are a separate journey and do not use these profiles.
 
+## Application sign-in observations
+
+The Applications/SSO collection screen also accepts the existing Log Analytics
+application-sign-in CSV and the versioned
+[`Clarity.ApplicationSignins.2.0.0.kql`](../scripts/kql/README.md) output. This
+is a separate observation snapshot, not an inventory publication or an
+assignment. The consultant declares and attests the source tenant, UTC window,
+export time, domain filter, owner exclusions and sample limit. The v2 rows must
+match that context; CSV metadata does not authenticate the tenant. A valid
+header-only export records an empty observed set.
+
+Legacy connection counts have mixed or unknown outcomes. V2 reports successful,
+failed and unknown sign-in **events** separately. Repeated application IDs and
+overlapping windows remain distinct and are not summed. Matching uses the client
+AppId in the selected environment only; missing and ambiguous matches remain
+visible. SigninLogs does not cover non-interactive or workload sign-ins and is
+not proof of effective access or that a missing application is unused.
+
+The default import reconstructs an allowlisted aggregate-only CSV in memory
+before private storage. User samples and unknown columns never reach the retained
+artifact, rows, preview, logs or exports. The displayed SHA-256 identifies that
+sanitized artifact. Explicit consent permits the original file and bounded user
+samples to be retained under the existing workspace access, raw-file retention
+and project deletion rules. Expired artifacts cannot be downloaded; a subsequent
+upload creates a new snapshot rather than reviving the expired one. Diagnostics
+identify rejected lines and columns without logging cell values.
+
 ## Profile definitions
 
 A profile is a repository file `catalog/report-profiles/{id}.v{version}.json`,

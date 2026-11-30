@@ -1,0 +1,52 @@
+// Clarity application client sign-ins, contract 2.0.0.
+// Set these values for the authorized tenant and the UTC observation window.
+// A CSV cannot authenticate its source. Verify the workspace and settings before import.
+let SourceTenantId = "00000000-0000-0000-0000-0000000000aa";
+let WindowStartUtc = datetime(2026-01-01T00:00:00Z);
+let WindowEndUtc = datetime(2026-02-01T00:00:00Z); // Exclusive.
+let DomainFilter = "contoso.example"; // Empty string includes all user domains.
+let ExcludedOwnerTenantIds = dynamic([]); // Optional owner tenant IDs, never real values in shared scripts.
+let SampleLimit = 100;
+let IncludeUserDetails = false; // Enable only when the import has explicit user-detail consent.
+let ExportedAtUtc = now();
+let Events = materialize(
+    SigninLogs
+    | where TimeGenerated >= WindowStartUtc and TimeGenerated < WindowEndUtc
+    | where tolower(tostring(AADTenantId)) == tolower(SourceTenantId)
+    | where isempty(DomainFilter) or tolower(tostring(UserPrincipalName)) endswith strcat("@", tolower(DomainFilter))
+    | where tolower(tostring(AppOwnerTenantId)) !in~ (ExcludedOwnerTenantIds)
+    | extend AppId = tolower(tostring(AppId)), UserId = tolower(tostring(UserId)),
+             UserPrincipalName = tolower(tostring(UserPrincipalName))
+    | extend Identity = case(isnotempty(UserId), strcat("id:", UserId),
+                             isnotempty(UserPrincipalName), strcat("upn:", UserPrincipalName), "")
+    | project AppId, AppDisplayName, TimeGenerated, ResultType, UserId, UserPrincipalName, UserDisplayName, Identity
+);
+let Totals =
+    Events
+    | summarize SuccessfulSignInEvents = countif(tostring(ResultType) == "0"),
+                FailedSignInEvents = countif(isnotempty(ResultType) and tostring(ResultType) != "0"),
+                UnknownOutcomeEvents = countif(isempty(ResultType)),
+                UnidentifiedEvents = countif(isempty(Identity)),
+                FirstSignInUtc = min(TimeGenerated), LastSignInUtc = max(TimeGenerated),
+                arg_max(TimeGenerated, AppDisplayName)
+      by AppId;
+let Users =
+    Events
+    | where isnotempty(Identity)
+    | summarize arg_max(TimeGenerated, UserId, UserPrincipalName, UserDisplayName) by AppId, Identity
+    | order by AppId asc, Identity asc
+    | summarize IdentifiableUsers = count(),
+                UserSample = make_list(bag_pack("UserId", UserId, "UserPrincipalName", UserPrincipalName,
+                    "DisplayName", UserDisplayName, "IdentityKind", iff(isnotempty(UserId), "UserId", "NormalizedUPN")), SampleLimit)
+      by AppId;
+Totals
+| join kind=leftouter Users on AppId
+| extend IdentifiableUsers = coalesce(IdentifiableUsers, long(0)),
+         UserSample = coalesce(UserSample, dynamic([]))
+| extend SampleStatus = case(not(IncludeUserDetails), "NotCollected",
+                             IdentifiableUsers > SampleLimit, "Truncated", "Complete"),
+         DetailUsers = iff(IncludeUserDetails, UserSample, dynamic(null))
+| project QueryVersion = "2.0.0", SourceTenantId, WindowStartUtc, WindowEndUtc, ExportedAtUtc,
+          DomainFilter, ExcludedOwnerTenantIds, SampleLimit, AppId, AppDisplayName,
+          SuccessfulSignInEvents, FailedSignInEvents, UnknownOutcomeEvents, IdentifiableUsers, UnidentifiedEvents,
+          FirstSignInUtc, LastSignInUtc, SampleStatus, DetailUsers

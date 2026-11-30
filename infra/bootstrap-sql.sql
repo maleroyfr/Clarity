@@ -17,6 +17,8 @@ GRANT SELECT ON dbo.PlatformAdmins TO [clarity-app];
 GRANT SELECT, INSERT, DELETE ON dbo.AuditEvents TO [clarity-app];
 -- Project-owned tables: DELETE serves recomputation and controlled project deletion (docs/retention-deletion.md).
 GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.AlternateKeyPeriods TO [clarity-app];
+GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.ApplicationUsageRows TO [clarity-app];
+GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.ApplicationUsageSnapshots TO [clarity-app];
 GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.Assessments TO [clarity-app];
 GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.CollectionJobs TO [clarity-app];
 GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.CollectionRequests TO [clarity-app];

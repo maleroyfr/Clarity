@@ -147,6 +147,14 @@ public static class ModelRules
                     throw new ArgumentException("Invalid private artifact metadata.");
                 }
                 break;
+            case ApplicationUsageSnapshot snapshot:
+                if (snapshot.ContentBytes < 0 || snapshot.ContentHash.Length != 64 || !snapshot.ContentHash.All(Uri.IsHexDigit)
+                    || snapshot.InterpretationHash.Length != 64 || !snapshot.InterpretationHash.All(Uri.IsHexDigit)
+                    || !snapshot.BlobName.StartsWith(snapshot.WorkspaceId.ToString("N") + "/", StringComparison.Ordinal))
+                {
+                    throw new ArgumentException("Invalid private usage artifact metadata.");
+                }
+                break;
             case ClientWorkspace workspace:
                 Name(workspace.Name);
                 break;

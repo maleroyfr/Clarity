@@ -70,6 +70,7 @@ public sealed partial class ClarityDbContext
         ConfigureComparison(model);
         ConfigureTargetComparison(model);
         ConfigureDecisionReview(model);
+        ConfigureApplicationUsage(model);
         ConfigureExports(model);
         ConfigureJobs(model);
         var cursor = DiscoveryOwned<GraphCursor>(model);

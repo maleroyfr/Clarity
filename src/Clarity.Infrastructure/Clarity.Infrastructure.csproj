@@ -13,6 +13,8 @@
     <EmbeddedResource Include="../../scripts/**/*.ps1;../../scripts/**/*.psm1;../../scripts/**/*.psd1"
                       Exclude="../../scripts/**/*.Tests.ps1" LogicalName="Scripts/%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../scripts/graphsetup/README.md" LogicalName="Scripts/graphsetup/README.md" />
+    <EmbeddedResource Include="../../scripts/kql/Clarity.ApplicationSignins.2.0.0.kql"
+                      LogicalName="Scripts/kql/Clarity.ApplicationSignins.2.0.0.kql" />
   </ItemGroup>
 
   <ItemGroup>
