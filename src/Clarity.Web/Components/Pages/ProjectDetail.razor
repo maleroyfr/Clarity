@@ -87,7 +87,7 @@
     }
     else if (Section == "comparison")
     {
-        <ComparisonPanel @key="(ProjectId, _side, DiscoveryView)" ProjectId="ProjectId" Side="_side" View="@DiscoveryView" />
+        <ComparisonPanel @key="(ProjectId, _side, DiscoveryView)" ProjectId="ProjectId" Side="_side" View="@DiscoveryView" Scenario="_project!.Scenario" />
     }
     else if (Section == "exports")
     {

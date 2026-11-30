@@ -1,6 +1,7 @@
 using System.Net;
 using Clarity.Contracts;
 using Clarity.Core;
+using Clarity.Infrastructure;
 using Clarity.Web.Security;
 using Shouldly;
 
@@ -8,6 +9,24 @@ namespace Clarity.Web.Tests;
 
 public sealed class ComparisonScreenTests
 {
+    [Fact]
+    public async Task AuditOnlyDoesNotExposeTheTargetComparisonEvenThroughItsDirectLink()
+    {
+        await using var app = new FoundationApplication();
+        await app.SeedAsync();
+        var audit = new Project { WorkspaceId = DevelopmentAuthenticationHandler.AlphaWorkspace, Name = "Synthetic audit", Scenario = ProjectScenario.AuditOnly };
+        await using (var db = app.CreateUnscopedContext())
+        {
+            db.Projects.Add(audit);
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        using var reader = await app.CreatePersonaClientAsync("reader");
+        var html = WebUtility.HtmlDecode(await reader.GetStringAsync($"/projects/{audit.Id}/comparison?view=target", TestContext.Current.CancellationToken));
+        html.ShouldContain("Collectes successives");
+        html.ShouldNotContain("Comparaison source-cible");
+        html.ShouldNotContain("Résultats source-cible");
+    }
+
     [Fact]
     public async Task ComparisonScreenShowsFrenchTotalsAndCoverageAndHidesCompareControlsFromReaders()
     {
@@ -58,7 +77,7 @@ public sealed class ComparisonScreenTests
             ActorTenantId = DevelopmentAuthenticationHandler.SyntheticTenant,
             ActorObjectId = DevelopmentAuthenticationHandler.Personas["consultant"],
             ComputedAtUtc = DateTimeOffset.UtcNow,
-            Added = 1,
+            Added = 25,
             Modified = 1,
             Removed = 3,
             NotObserved = 1,
@@ -71,8 +90,27 @@ public sealed class ComparisonScreenTests
         await using (var db = app.CreateUnscopedContext())
         {
             db.AddRange(environment, baseline, later, comparison);
+            db.AddRange(Enumerable.Repeat(RunChange.Added, 25).Concat(
+                [RunChange.Modified, RunChange.Removed, RunChange.Removed, RunChange.Removed, RunChange.NotObserved])
+                .Select(change => new RunComparisonItem
+                {
+                    WorkspaceId = workspace,
+                    ComparisonId = comparison.Id,
+                    EnvironmentId = environment.Id,
+                    ObjectId = Guid.NewGuid(),
+                    Type = "team",
+                    DisplayName = $"Synthetic {change}",
+                    Change = change
+                }));
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
+        var service = app.CreateRunComparison("consultant");
+        var chartCounts = await service.ChangeCountsAsync(alpha, comparison.Id, "", false, TestContext.Current.CancellationToken);
+        chartCounts.Sum(c => c.Count).ShouldBe(30);
+        (await service.ItemsAsync(alpha, comparison.Id, RunChange.Added, false, new(), TestContext.Current.CancellationToken))
+            .ShouldSatisfyAllConditions(page => page.Items.Count.ShouldBe(20), page => page.TotalCount.ShouldBe(25));
+        (await service.ChangeCountsAsync(alpha, comparison.Id, "Removed", false, TestContext.Current.CancellationToken))
+            .Single().ShouldBe(new ComparisonChangeCount(RunChange.Removed, 3));
         var token = TestContext.Current.CancellationToken;
         using var consultant = await app.CreatePersonaClientAsync("consultant");
         var html = WebUtility.HtmlDecode(await consultant.GetStringAsync($"/projects/{alpha}/comparison", token));
@@ -83,6 +121,9 @@ public sealed class ComparisonScreenTests
         html.ShouldContain("Couverture non exhaustive");
         html.ShouldContain("jamais supprimé");
         html.ShouldContain("Décisions à revoir");
+        html.ShouldContain("fluent-horizontal-bar-chart");
+        html.ShouldContain("Évolutions par catégorie, nombre d’objets");
+        html.ShouldContain("Supprimé : 3");
 
         using var reader = await app.CreatePersonaClientAsync("reader");
         var readOnly = WebUtility.HtmlDecode(await reader.GetStringAsync($"/projects/{alpha}/comparison", token));
@@ -145,6 +186,18 @@ public sealed class ComparisonScreenTests
         await using (var db = app.CreateUnscopedContext())
         {
             db.AddRange(source, target, rule, comparison);
+            db.AddRange(Enumerable.Range(0, 3).Select(i => new TargetComparisonItem
+            {
+                WorkspaceId = workspace,
+                ComparisonId = comparison.Id,
+                SourceEnvironmentId = source.Id,
+                TargetEnvironmentId = target.Id,
+                SourceObjectId = Guid.NewGuid(),
+                ObjectType = "user",
+                Label = $"Synthetic source {i}",
+                Outcome = TargetOutcome.NotCompared,
+                Reason = "TargetPlanned"
+            }));
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
         var token = TestContext.Current.CancellationToken;
@@ -158,6 +211,8 @@ public sealed class ComparisonScreenTests
         html.ShouldContain("Non comparé : 3");
         html.ShouldContain("Hypothèses de la cible : Synthetic tenant to create");
         html.ShouldContain("Associations source-cible");
+        html.ShouldContain("fluent-horizontal-bar-chart");
+        html.ShouldContain("Résultats source-cible, nombre d’objets source");
         html.ShouldNotContain("Comparer deux collectes");
 
         using var reader = await app.CreatePersonaClientAsync("reader");

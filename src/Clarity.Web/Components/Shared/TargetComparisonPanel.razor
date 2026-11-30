@@ -1,5 +1,6 @@
 @using Clarity.Contracts
 @using Clarity.Infrastructure
+@using Microsoft.FluentUI.AspNetCore.Components.Charts
 @inherits FoundationPage
 @inject TargetComparisonService Targets
 @inject FoundationService Foundation
@@ -105,12 +106,20 @@
             </FluentDataGrid>
             <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold" Block="true">@Text["TargetOutcomes"]</FluentText>
           <FormRow>
-            <FluentSelect Width="min(20rem, 100%)" Margin="@Margin.All0" TOption="string" TValue="string" Label="@Text["TargetOutcomeLabel"]" @bind-Value="_outcome" @bind-Value:after="Reload">
+            <FluentSelect @key="_outcomeSelectRevision" @ref="_outcomeSelect" Id="target-comparison-outcome-filter" Width="min(20rem, 100%)" Margin="@Margin.All0" TOption="string" TValue="string" Label="@Text["TargetOutcomeLabel"]" @bind-Value="_outcome" @bind-Value:after="Reload">
                 <FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
                 @foreach (var outcome in Enum.GetValues<TargetOutcome>()) { <FluentOption TValue="string" Value="@(outcome.ToString())">@Text[$"TargetOutcome_{outcome}"]</FluentOption> }
             </FluentSelect>
             <FluentTextInput Width="min(20rem, 100%)" Margin="@Margin.All0" Name="target-search" AutoComplete="off" TextInputType="TextInputType.Search" Label="@Text["Search"]" @bind-Value="_search" />
+            @if (Outcome is { } active)
+            {
+                <FluentText As="TextTag.Span">@Text["ActiveCategoryFilter"] : @Text[$"TargetOutcome_{active}"]</FluentText>
+                <FluentButton OnClick="ClearOutcome">@Text["ClearCategoryFilter"]</FluentButton>
+            }
           </FormRow>
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["TargetChartHint"]</FluentText>
+            <FilteredCategoryChart @key="(comparison.Id, _search)" Title="@Text["TargetOutcomesChart"]" Selected="@_outcome"
+                Load="@((ct) => OutcomeCategoriesAsync(comparison.Id, _search, ct))" SelectedChanged="SelectOutcome" />
             <ClarityGrid @key="(comparison.Id, _outcome, _search, _revision)" TGridItem="TargetItemRow" Search="@_search"
                          Load="@((p, ct) => Targets.ItemsAsync(ProjectId, comparison.Id, false, Outcome, null, p, ct))">
                 <Columns>
@@ -167,14 +176,22 @@
     private string _type = "user", _sourceField = "", _targetField = "", _domain = "", _justification = "", _retireReason = "";
     private string _outcome = "", _collision = "", _search = "";
 
-    private int _priority = 1, _revision;
-    private bool _canQualify, _includeRetired;
+    private int _priority = 1, _revision, _outcomeSelectRevision;
+    private bool _canQualify, _includeRetired, _focusOutcomeFilter;
+    private FluentSelect<string, string>? _outcomeSelect;
+    private Guid? _contextProject;
 
     private TargetOutcome? Outcome => Enum.TryParse<TargetOutcome>(_outcome, out var value) ? value : null;
     private CollisionKind? Collision => Enum.TryParse<CollisionKind>(_collision, out var value) ? value : null;
 
     protected override Task OnParametersSetAsync() => RunAsync(async () =>
     {
+        if (_contextProject != ProjectId)
+        {
+            _contextProject = ProjectId;
+            _outcome = ""; _collision = ""; _search = "";
+            _outcomeSelectRevision++;
+        }
         var project = await Foundation.GetProjectAsync(ProjectId);
         _canQualify = project.Status == ProjectStatus.Active && Authorization.Allows(project.WorkspaceId, WorkspaceOperation.Qualify);
         var environments = await Foundation.ListEnvironmentsAsync(ProjectId);
@@ -186,6 +203,15 @@
         _comparisons = await Targets.ComparisonsAsync(ProjectId);
         _selected = _comparisons.FirstOrDefault();
     });
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusOutcomeFilter && _outcomeSelect is not null)
+        {
+            _focusOutcomeFilter = false;
+            await _outcomeSelect.FocusAsync(preventScroll: true);
+        }
+    }
 
     private string Sheet(Guid? id, EnvironmentRole side) => $"/projects/{ProjectId}/inventory?side={side}&object={id}";
     private string RuleLabel(TargetComparisonSummary comparison, Guid? id) =>
@@ -204,7 +230,35 @@
     private void Choose(Guid? id)
     {
         _selected = _comparisons.FirstOrDefault(c => c.Id == id) ?? _selected;
+        _outcome = ""; _search = ""; _collision = "";
+        _outcomeSelectRevision++;
         _revision++;
+    }
+    private void SelectOutcome(string key)
+    {
+        if (Enum.TryParse<TargetOutcome>(key, out var value) && Enum.IsDefined(value))
+        {
+            _outcome = value.ToString();
+            _outcomeSelectRevision++;
+            _focusOutcomeFilter = true;
+            Reload();
+        }
+    }
+    private void ClearOutcome() { _outcome = ""; _outcomeSelectRevision++; _focusOutcomeFilter = true; Reload(); }
+
+    private async Task<IReadOnlyList<CategoryBarChart.Category>> OutcomeCategoriesAsync(Guid id, string search, CancellationToken token)
+    {
+        var counts = (await Targets.OutcomeCountsAsync(ProjectId, id, search, token)).ToDictionary(x => x.Outcome, x => x.Count);
+        if (counts.Count == 0) { return []; }
+        return Enum.GetValues<TargetOutcome>()
+            .Select(outcome => new CategoryBarChart.Category(outcome.ToString(), Text[$"TargetOutcome_{outcome}"], counts.GetValueOrDefault(outcome),
+                outcome switch
+                {
+                    TargetOutcome.Matched => DataVizPalette.Success,
+                    TargetOutcome.Ambiguous => DataVizPalette.Warning,
+                    TargetOutcome.Absent => DataVizPalette.Error,
+                    _ => DataVizPalette.Disabled
+                })).ToArray();
     }
     private void BeginRetire(TargetMappingRule rule) { _retiring = rule; _retireReason = ""; }
 
@@ -234,6 +288,8 @@
         _compareOperation = Guid.NewGuid();
         _comparisons = await Targets.ComparisonsAsync(ProjectId);
         _selected = _comparisons.FirstOrDefault(c => c.Id == id);
+        _outcome = ""; _search = ""; _collision = "";
+        _outcomeSelectRevision++;
         _revision++;
         await NotifySuccessAsync(Messages["TargetCompared"]);
     });

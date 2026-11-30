@@ -53,6 +53,12 @@ public sealed class RunComparisonTests
         items.ShouldNotContainKey(ids[SiteA]);
         (await service.ItemsAsync(project, teams, RunChange.Removed, false, new())).Items.Single().ObjectId.ShouldBe(ids["teamB"]);
         (await service.ItemsAsync(project, teams, null, true, new())).Items.Single().ObjectId.ShouldBe(ids["teamB"]);
+        var counts = await service.ChangeCountsAsync(project, teams, "", false);
+        counts.Select(c => (c.Change, c.Count)).ShouldBe(
+            [(RunChange.Added, 1), (RunChange.Modified, 1), (RunChange.Removed, 1), (RunChange.NotObserved, 1)], ignoreOrder: true);
+        (await service.ChangeCountsAsync(project, teams, "", true)).Single().ShouldBe(new ComparisonChangeCount(RunChange.Removed, 1));
+        (await service.ChangeCountsAsync(project, teams, "Legacy", false)).Single().ShouldBe(new ComparisonChangeCount(RunChange.Removed, 1));
+        (await service.ChangeCountsAsync(project, teams, "No such item", false)).ShouldBeEmpty();
         (await service.DecisionsAsync(project, teams, new())).Items.Single()
             .ShouldBe(new ComparisonDecisionRow(DecisionKind.Scope, ids["teamB"], "Legacy", "team", RunChange.Removed, "", "ScopeDecision_Exclude", null));
 
@@ -87,6 +93,7 @@ public sealed class RunComparisonTests
         await Should.ThrowAsync<AccessDeniedException>(() => foreign.RunsAsync(project, environment.Id));
         await Should.ThrowAsync<AccessDeniedException>(() => foreign.ComparisonsAsync(project, EnvironmentRole.Source));
         await Should.ThrowAsync<AccessDeniedException>(() => foreign.ItemsAsync(other.Project.Id, id, null, false, new()));
+        await Should.ThrowAsync<AccessDeniedException>(() => foreign.ChangeCountsAsync(other.Project.Id, id, "", false));
         await Should.ThrowAsync<AccessDeniedException>(() => foreign.DecisionsAsync(other.Project.Id, id, new()));
         await Should.ThrowAsync<AccessDeniedException>(() => foreign.CompareAsync(project, environment.Id, runs["teams1"], runs["teams2"], Guid.NewGuid()));
         await Should.ThrowAsync<AccessDeniedException>(() =>
@@ -98,6 +105,7 @@ public sealed class RunComparisonTests
         }
         (await service.ComparisonsAsync(project, EnvironmentRole.Source)).Single().Id.ShouldBe(id);
         (await service.ItemsAsync(project, id, null, false, new())).TotalCount.ShouldBe(4);
+        (await service.ChangeCountsAsync(project, id, "", false)).Sum(c => c.Count).ShouldBe(4);
         await Should.ThrowAsync<AccessDeniedException>(() => service.CompareAsync(project, environment.Id, runs["teams1"], runs["teams2"], Guid.NewGuid()));
 
         await using var outside = PersistenceTests.Create(fixture.ConnectionString, []);

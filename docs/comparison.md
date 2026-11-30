@@ -8,7 +8,8 @@ remains authoritative; this page records the implemented choices.
 
 The screen is at `/projects/{projectId}/comparison` (with `?side=Target` for the
 target side, and `?view=target` for the source-target view). Business text is French,
-from `UiStrings.resx`.
+from `UiStrings.resx`. Audit-only projects do not expose the source-target view;
+a direct request for it opens the collection-comparison view instead.
 
 ## Comparing two collections
 
@@ -87,6 +88,17 @@ affected decision. The current re-review state of every decision against the cur
 inventory, independent of any comparison, is in the decision register; see
 [Decision history](decisions.md).
 
+### Filtering the distribution
+
+The change chart counts the complete authorized detail set, not just the current
+page. Search and the affected-decision filter apply to both the chart and the
+table. Unchanged objects have no stored detail row and are excluded from this chart,
+although their total remains in the comparison summary. Selecting a bar applies the
+same category filter as the list; the filter can also be selected or cleared using
+the conventional controls. The chart keeps all categories while a category is
+selected. After a chart selection or its clear action, keyboard focus returns to
+the corresponding category selector.
+
 ## Comparing source and target
 
 ### Mapping rules
@@ -142,6 +154,17 @@ the same exhaustiveness rule as the collection comparison.
 
 Each item records its reason (for example `TargetNotExhaustive`,
 `SourceAttributeNotCollected` or `TargetPlanned`), the key and the rule used.
+The outcome chart counts source-object outcomes, not collision rows, across the
+complete authorized search result. It uses the same outcome filter as the table;
+the coverage and planned-target limitations above still apply.
+
+The charts use Fluent UI Blazor Charts 5.1.0. That version's Blazor model does not
+expose its web component's documented per-point `onClick` callback. A small
+JavaScript bridge connects the public point callback to stable category keys and
+corrects the rendered bars' interactive accessibility roles. If the bridge cannot
+initialize, the screen reports the limitation and the ordinary filters remain
+available. Recheck the bridge when upgrading Fluent Charts because the rendered
+bar accessibility markup is version-dependent.
 
 ### Collisions
 

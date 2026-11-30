@@ -50,6 +50,10 @@ public sealed class TargetComparisonTests
         outcomes[seed.Ids[Alice]].ShouldSatisfyAllConditions(i => i.Outcome.ShouldBe(TargetOutcome.Matched),
             i => i.TargetId.ShouldBe(seed.Ids[NewAlice]), i => i.Key.ShouldBe("alice@target.example"), i => i.RuleId.ShouldBe(rule));
         outcomes[seed.Ids[Carol]].ShouldSatisfyAllConditions(i => i.Outcome.ShouldBe(TargetOutcome.Unknown), i => i.Reason.ShouldBe("TargetNotExhaustive"));
+        (await service.OutcomeCountsAsync(project, id, "")).Select(c => (c.Outcome, c.Count))
+            .ShouldBe([(TargetOutcome.Matched, 2), (TargetOutcome.Unknown, 1)], ignoreOrder: true);
+        (await service.OutcomeCountsAsync(project, id, "alice")).Single().ShouldBe(new TargetOutcomeCount(TargetOutcome.Matched, 1));
+        (await service.OutcomeCountsAsync(project, id, "No such item")).ShouldBeEmpty();
         var collisions = (await service.ItemsAsync(project, id, true, null, null, new())).Items;
         collisions.Select(c => (c.Collision, c.Key, c.Reason)).ShouldBe(
             [(CollisionKind.Smtp, "carol@shared.example", "SmtpTaken"), (CollisionKind.Domain, "shared.example", "SharedDomain")], ignoreOrder: true);
@@ -128,6 +132,7 @@ public sealed class TargetComparisonTests
         await Should.ThrowAsync<AccessDeniedException>(() => foreign.RulesAsync(project, true));
         await Should.ThrowAsync<AccessDeniedException>(() => foreign.ComparisonsAsync(project));
         await Should.ThrowAsync<AccessDeniedException>(() => foreign.ItemsAsync(other.Project.Id, id, false, null, null, new()));
+        await Should.ThrowAsync<AccessDeniedException>(() => foreign.OutcomeCountsAsync(other.Project.Id, id, ""));
         await Should.ThrowAsync<AccessDeniedException>(() => foreign.RetireRuleAsync(other.Project.Id, rule, "Wrong dossier"));
         await Should.ThrowAsync<AccessDeniedException>(() => foreign.CompareAsync(project, seed.Source, seed.Target, Guid.NewGuid()));
         await Should.ThrowAsync<AccessDeniedException>(() => foreign.CompareAsync(other.Project.Id, seed.Source, seed.Target, Guid.NewGuid()));
@@ -139,6 +144,7 @@ public sealed class TargetComparisonTests
         }
         (await service.ComparisonsAsync(project)).Single().Id.ShouldBe(id);
         (await service.ItemsAsync(project, id, false, null, null, new())).TotalCount.ShouldBe(3);
+        (await service.OutcomeCountsAsync(project, id, "")).Sum(c => c.Count).ShouldBe(3);
         await Should.ThrowAsync<AccessDeniedException>(() => service.CompareAsync(project, seed.Source, seed.Target, Guid.NewGuid()));
         await Should.ThrowAsync<AccessDeniedException>(() => service.AddRuleAsync(project,
             new("user", TargetRuleKind.SharedAttribute, "mail", "mail", null, 2, "Reader"), Guid.NewGuid()));

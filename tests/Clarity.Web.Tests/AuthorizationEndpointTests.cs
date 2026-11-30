@@ -333,6 +333,14 @@ internal sealed class FoundationApplication(string environment = "Testing", bool
         return new DecisionRegisterService(factory, new StoredProjectAccess(factory, scope), scope);
     }
 
+    internal RunComparisonService CreateRunComparison(string persona)
+    {
+        var scope = new WorkspaceScope(new UserIdentity(DevelopmentAuthenticationHandler.SyntheticTenant,
+            DevelopmentAuthenticationHandler.Personas[persona]), [DevelopmentAuthenticationHandler.AlphaWorkspace]);
+        var factory = new TestContextFactory(ApplicationOptions, scope);
+        return new RunComparisonService(factory, new StoredProjectAccess(factory, scope), scope, Clarity.Contracts.DiscoveryCatalog.Load());
+    }
+
     internal async Task<(Guid Alpha, Guid Beta)> SeedAsync()
     {
         await using var db = CreateUnscopedContext();

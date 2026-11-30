@@ -1,5 +1,6 @@
 @using Clarity.Contracts
 @using Clarity.Infrastructure
+@using Microsoft.FluentUI.AspNetCore.Components.Charts
 @inherits FoundationPage
 @inject RunComparisonService Comparisons
 @inject FoundationService Foundation
@@ -8,8 +9,8 @@
 <section aria-label="@Text["Comparison"]">
 <FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch" VerticalGap="var(--spacingVerticalL)">
     <FluentText As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold" Block="true">@Text["Comparison"] · @Text[Side.ToString()]</FluentText>
-    <SectionTabs Label="@Text["Comparison"]" Active="@(View == "target" ? "target" : "runs")" Items="@Tabs">
-    @if (View == "target")
+    <SectionTabs Label="@Text["Comparison"]" Active="@(ShowTarget && View == "target" ? "target" : "runs")" Items="@Tabs">
+    @if (ShowTarget && View == "target")
     {
         <TargetComparisonPanel ProjectId="ProjectId" />
     }
@@ -67,14 +68,22 @@
             </FluentDataGrid>
             <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["ComparisonChanges"]</FluentText>
           <FormRow>
-            <FluentSelect Width="min(20rem, 100%)" Margin="@Margin.All0" TOption="string" TValue="string" Label="@Text["ComparisonChange"]" @bind-Value="_change" @bind-Value:after="Reload">
+            <FluentSelect @key="_changeSelectRevision" @ref="_changeSelect" Id="run-comparison-change-filter" Width="min(20rem, 100%)" Margin="@Margin.All0" TOption="string" TValue="string" Label="@Text["ComparisonChange"]" @bind-Value="_change" @bind-Value:after="Reload">
                 <FluentOption TValue="string" Value="@string.Empty">@Text["All"]</FluentOption>
                 @foreach (var change in Enum.GetValues<RunChange>().Where(c => c != RunChange.Unchanged))
                 { <FluentOption TValue="string" Value="@(change.ToString())">@Text[$"RunChange_{change}"]</FluentOption> }
             </FluentSelect>
             <FluentTextInput Width="min(20rem, 100%)" Margin="@Margin.All0" Name="comparison-search" AutoComplete="off" TextInputType="TextInputType.Search" Label="@Text["Search"]" @bind-Value="_search" />
             <FluentCheckbox Width="min(20rem, 100%)" Margin="@Margin.All0" @bind-Value="_reviewOnly" @bind-Value:after="Reload" Label="@Text["ReviewOnly"]" />
+            @if (Change is { } active)
+            {
+                <FluentText As="TextTag.Span">@Text["ActiveCategoryFilter"] : @Text[$"RunChange_{active}"]</FluentText>
+                <FluentButton OnClick="ClearChange">@Text["ClearCategoryFilter"]</FluentButton>
+            }
           </FormRow>
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ComparisonChartHint"]</FluentText>
+            <FilteredCategoryChart @key="(comparison.Id, _search, _reviewOnly)" Title="@Text["ComparisonChangesChart"]" Selected="@_change"
+                Load="@((ct) => ChangeCategoriesAsync(comparison.Id, _search, _reviewOnly, ct))" SelectedChanged="SelectChange" />
             <ClarityGrid @key="(comparison.Id, _change, _reviewOnly, _search, _revision)" TGridItem="ComparisonItemRow" Search="@_search"
                          Load="@((p, ct) => Comparisons.ItemsAsync(ProjectId, comparison.Id, Change, _reviewOnly, p, ct))">
                 <Columns>
@@ -128,11 +137,11 @@
     [Parameter] public Guid ProjectId { get; set; }
     [Parameter] public EnvironmentRole Side { get; set; }
     [Parameter] public string? View { get; set; }
-    private IReadOnlyList<SectionTabs.Tab> Tabs =>
-    [
-        new("runs", Text["ComparisonRuns"], Link(null)),
-        new("target", Text["SourceTargetComparison"], Link("target"))
-    ];
+    [Parameter] public ProjectScenario Scenario { get; set; }
+    private bool ShowTarget => Scenario != ProjectScenario.AuditOnly;
+    private IReadOnlyList<SectionTabs.Tab> Tabs => ShowTarget
+        ? [new("runs", Text["ComparisonRuns"], Link(null)), new("target", Text["SourceTargetComparison"], Link("target"))]
+        : [new("runs", Text["ComparisonRuns"], Link(null))];
     private IReadOnlyList<ProjectEnvironment> _environments = [];
     private IReadOnlyList<ComparableRun> _runs = [];
     private IReadOnlyList<ComparisonSummary> _comparisons = [];
@@ -141,13 +150,22 @@
     private Guid _environment, _baseline, _later, _operation = Guid.NewGuid();
     private string _change = "", _search = "";
 
-    private bool _canQualify, _reviewOnly;
-    private int _revision;
+    private bool _canQualify, _reviewOnly, _focusChangeFilter;
+    private int _revision, _changeSelectRevision;
+    private FluentSelect<string, string>? _changeSelect;
+    private (Guid ProjectId, EnvironmentRole Side, string? View)? _context;
 
     private RunChange? Change => Enum.TryParse<RunChange>(_change, out var change) ? change : null;
 
-    protected override Task OnParametersSetAsync() => View == "target" ? Task.CompletedTask : RunAsync(async () =>
+    protected override Task OnParametersSetAsync() => ShowTarget && View == "target" ? Task.CompletedTask : RunAsync(async () =>
     {
+        var context = (ProjectId, Side, View);
+        if (_context != context)
+        {
+            _context = context;
+            _change = ""; _search = ""; _reviewOnly = false;
+            _changeSelectRevision++;
+        }
         var project = await Foundation.GetProjectAsync(ProjectId);
         _canQualify = project.Status == ProjectStatus.Active && Authorization.Allows(project.WorkspaceId, WorkspaceOperation.Qualify);
         _environments = (await Foundation.ListEnvironmentsAsync(ProjectId)).Where(x => x.Role == Side && x.TargetState == TargetState.Existing).ToList();
@@ -156,6 +174,15 @@
         _comparisons = await Comparisons.ComparisonsAsync(ProjectId, Side);
         _selected = _comparisons.FirstOrDefault();
     });
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusChangeFilter && _changeSelect is not null)
+        {
+            _focusChangeFilter = false;
+            await _changeSelect.FocusAsync(preventScroll: true);
+        }
+    }
 
     private string Link(string? view) => $"/projects/{ProjectId}/comparison?side={Side}" + (view is null ? "" : $"&view={view}");
     private string Sheet(Guid id) => $"/projects/{ProjectId}/inventory?side={Side}&object={id}";
@@ -175,7 +202,36 @@
     private void Choose(Guid? id)
     {
         _selected = _comparisons.FirstOrDefault(c => c.Id == id) ?? _selected;
+        _change = ""; _search = ""; _reviewOnly = false;
+        _changeSelectRevision++;
         _detail = null; _revision++;
+    }
+    private void SelectChange(string key)
+    {
+        if (Enum.TryParse<RunChange>(key, out var value) && value != RunChange.Unchanged)
+        {
+            _change = value.ToString();
+            _changeSelectRevision++;
+            _focusChangeFilter = true;
+            Reload();
+        }
+    }
+    private void ClearChange() { _change = ""; _changeSelectRevision++; _focusChangeFilter = true; Reload(); }
+
+    private async Task<IReadOnlyList<CategoryBarChart.Category>> ChangeCategoriesAsync(Guid id, string search, bool reviewOnly, CancellationToken token)
+    {
+        var counts = (await Comparisons.ChangeCountsAsync(ProjectId, id, search, reviewOnly, token)).ToDictionary(x => x.Change, x => x.Count);
+        if (counts.Count == 0) { return []; }
+        return Enum.GetValues<RunChange>().Where(change => change != RunChange.Unchanged)
+            .Select(change => new CategoryBarChart.Category(change.ToString(), Text[$"ChartRunChange_{change}"], counts.GetValueOrDefault(change),
+                change switch
+                {
+                    RunChange.Added => DataVizPalette.Success,
+                    RunChange.Modified => DataVizPalette.Warning,
+                    RunChange.Removed => DataVizPalette.Error,
+                    RunChange.NewlyObserved => DataVizPalette.Info,
+                    _ => DataVizPalette.Disabled
+                })).ToArray();
     }
 
     private Task LoadRunsAsync() => RunAsync(LoadRunsCoreAsync);
@@ -193,6 +249,8 @@
         _operation = Guid.NewGuid();
         _comparisons = await Comparisons.ComparisonsAsync(ProjectId, Side);
         _selected = _comparisons.FirstOrDefault(c => c.Id == id);
+        _change = ""; _search = ""; _reviewOnly = false;
+        _changeSelectRevision++;
         _detail = null; _revision++;
         await NotifySuccessAsync(Messages["RunsCompared"]);
     });

@@ -16,6 +16,7 @@ public sealed record TargetComparisonSummary(Guid Id, Guid SourceEnvironmentId, 
     IReadOnlyList<TargetRuleInput> Rules);
 public sealed record TargetItemRow(Guid Id, string ObjectType, TargetOutcome? Outcome, CollisionKind? Collision, Guid? SourceId, string? Label,
     Guid? TargetId, string? TargetLabel, Guid? OtherId, string? OtherLabel, string Key, int CandidateCount, string Reason, Guid? RuleId);
+public sealed record TargetOutcomeCount(TargetOutcome Outcome, int Count);
 
 /// <summary>
 /// Documents a project's source-to-target mapping rules and compares a source environment with a planned or existing target. Data
@@ -244,11 +245,9 @@ public sealed class TargetComparisonService(IDbContextFactory<ClarityDbContext> 
         await using var db = await factory.CreateDbContextAsync(token);
         var comparison = await db.TargetComparisons.AsNoTracking().SingleOrDefaultAsync(c => c.WorkspaceId == project.WorkspaceId
             && c.ProjectId == project.Id && c.Id == comparisonId, token) ?? throw new AccessDeniedException();
-        var term = page.Search.Trim();
-        var query = db.TargetComparisonItems.AsNoTracking().Where(i => i.WorkspaceId == project.WorkspaceId && i.ComparisonId == comparison.Id
-            && (collisions ? i.Collision != null && (collision == null || i.Collision == collision)
-                : i.Outcome != null && (outcome == null || i.Outcome == outcome))
-            && (term == "" || i.Label!.Contains(term) || i.TargetLabel!.Contains(term) || i.Key.Contains(term)));
+        var query = ItemQuery(db, project.WorkspaceId, comparison.Id, page.Search)
+            .Where(i => collisions ? i.Collision != null && (collision == null || i.Collision == collision)
+                : i.Outcome != null && (outcome == null || i.Outcome == outcome));
         var ordered = collisions
             ? query.OrderBy(i => i.Collision).ThenBy(i => i.Key).ThenBy(i => i.Label).ThenBy(i => i.Id)
             : query.OrderBy(i => i.Outcome).ThenBy(i => i.Label).ThenBy(i => i.Id);
@@ -256,6 +255,26 @@ public sealed class TargetComparisonService(IDbContextFactory<ClarityDbContext> 
             i.SourceObjectId, i.Label, i.TargetObjectId, i.TargetLabel, i.OtherObjectId, i.OtherLabel, i.Key, i.CandidateCount, i.Reason, i.RuleId))
             .ToListAsync(token);
         return new(rows, await query.CountAsync(token));
+    }
+
+    /// <summary>Counts all matching source-object outcomes, excluding collision rows and the selected outcome filter.</summary>
+    public async Task<IReadOnlyList<TargetOutcomeCount>> OutcomeCountsAsync(Guid projectId, Guid comparisonId, string search,
+        CancellationToken token = default)
+    {
+        new PageRequest(Search: search).Validate();
+        var project = await access.RequireAsync(projectId, WorkspaceOperation.Read, token);
+        await using var db = await factory.CreateDbContextAsync(token);
+        var comparison = await db.TargetComparisons.AsNoTracking().SingleOrDefaultAsync(c => c.WorkspaceId == project.WorkspaceId
+            && c.ProjectId == project.Id && c.Id == comparisonId, token) ?? throw new AccessDeniedException();
+        return await ItemQuery(db, project.WorkspaceId, comparison.Id, search).Where(i => i.Outcome != null)
+            .GroupBy(i => i.Outcome!.Value).Select(g => new TargetOutcomeCount(g.Key, g.Count())).ToListAsync(token);
+    }
+
+    private static IQueryable<TargetComparisonItem> ItemQuery(ClarityDbContext db, Guid workspaceId, Guid comparisonId, string search)
+    {
+        var term = search.Trim();
+        return db.TargetComparisonItems.AsNoTracking().Where(i => i.WorkspaceId == workspaceId && i.ComparisonId == comparisonId
+            && (term == "" || i.Label!.Contains(term) || i.TargetLabel!.Contains(term) || i.Key.Contains(term)));
     }
 
     private sealed record Side(TargetSideData Data, IReadOnlyDictionary<(Guid, string), Guid> Observations, int Sections);

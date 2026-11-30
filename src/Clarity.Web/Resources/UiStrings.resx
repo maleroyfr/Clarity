@@ -947,6 +947,21 @@
   <data name="ComparedRelations" xml:space="preserve"><value>Relations (+ ajoutées · − retirées · ? non comparables)</value></data>
   <data name="ComparisonChanges" xml:space="preserve"><value>Évolutions</value></data>
   <data name="ComparisonChange" xml:space="preserve"><value>Évolution</value></data>
+  <data name="ComparisonChangesChart" xml:space="preserve"><value>Évolutions par catégorie, nombre d’objets</value></data>
+  <data name="ChartRunChange_Added" xml:space="preserve"><value>Ajouté</value></data>
+  <data name="ChartRunChange_Modified" xml:space="preserve"><value>Modifié</value></data>
+  <data name="ChartRunChange_Removed" xml:space="preserve"><value>Supprimé</value></data>
+  <data name="ChartRunChange_NewlyObserved" xml:space="preserve"><value>Nouvellement observé</value></data>
+  <data name="ChartRunChange_NotObserved" xml:space="preserve"><value>Non observé</value></data>
+  <data name="ChartRunChange_NotCompared" xml:space="preserve"><value>Non comparé</value></data>
+  <data name="TargetOutcomesChart" xml:space="preserve"><value>Résultats source-cible, nombre d’objets source</value></data>
+  <data name="ComparisonChartHint" xml:space="preserve"><value>La recherche et les autres filtres s’appliquent au graphique. Les objets inchangés ne figurent pas dans le détail.</value></data>
+  <data name="TargetChartHint" xml:space="preserve"><value>La recherche s’applique au graphique. Une absence n’est établie que si la couverture le permet.</value></data>
+  <data name="ChartSelectCategory" xml:space="preserve"><value>Filtrer les résultats</value></data>
+  <data name="ChartFilterUnavailable" xml:space="preserve"><value>Le filtre du graphique est indisponible. Utilisez la liste de filtres.</value></data>
+  <data name="ChartNoResults" xml:space="preserve"><value>Aucun résultat pour ces filtres.</value></data>
+  <data name="ActiveCategoryFilter" xml:space="preserve"><value>Filtre actif</value></data>
+  <data name="ClearCategoryFilter" xml:space="preserve"><value>Effacer ce filtre</value></data>
   <data name="ReviewOnly" xml:space="preserve">  <value>Décisions à revoir uniquement</value></data>
   <data name="ChangedFields" xml:space="preserve"><value>Champs modifiés</value></data>
   <data name="SourceTombstone" xml:space="preserve"><value>Suppression signalée par la source</value></data>

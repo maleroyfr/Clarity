@@ -13,6 +13,7 @@ public sealed record ComparisonSummary(Guid Id, Guid EnvironmentId, string Envir
     IReadOnlyList<ComparisonUnit> Units);
 public sealed record ComparisonItemRow(Guid ObjectId, string Type, string? DisplayName, RunChange Change, bool Tombstone, string ChangedFields,
     IReadOnlyList<FieldChange> Changes, bool ScopeReview, bool MappingReview, bool AssessmentReview, bool HasAffectedDecision);
+public sealed record ComparisonChangeCount(RunChange Change, int Count);
 /// <summary>A live consultant decision on a changed object; Label is the resource key of its current value.</summary>
 public sealed record ComparisonDecisionRow(DecisionKind Kind, Guid ObjectId, string? DisplayName, string Type, RunChange Change, string ChangedFields,
     string Label, string? Detail);
@@ -166,27 +167,50 @@ public sealed class RunComparisonService(IDbContextFactory<ClarityDbContext> fac
         var project = await access.RequireAsync(projectId, WorkspaceOperation.Read, token);
         await using var db = await factory.CreateDbContextAsync(token);
         var comparison = await RequireAsync(db, project, comparisonId, token);
-        var term = page.Search.Trim();
+        var query = ItemQuery(db, project, comparison.Id, page.Search, reviewOnly);
+        if (change is not null) { query = query.Where(x => x.Item.Change == change); }
+        var rows = await query.OrderBy(x => x.Item.Change).ThenBy(x => x.Item.DisplayName).ThenBy(x => x.Item.ObjectId).Skip(page.Start).Take(page.Count)
+            .ToListAsync(token);
+        return new(rows.Select(x => new ComparisonItemRow(x.Item.ObjectId, x.Item.Type, x.Item.DisplayName, x.Item.Change, x.Item.Tombstone, x.Item.ChangedFields,
+            JsonSerializer.Deserialize<List<FieldChange>>(x.Item.ChangesJson, ContractJson.Options)!, x.Item.ScopeReview, x.Item.MappingReview,
+            x.Item.AssessmentReview, x.Affected)).ToList(), await query.CountAsync(token));
+    }
+
+    /// <summary>Counts the full filtered change set before applying a change-category selection.</summary>
+    public async Task<IReadOnlyList<ComparisonChangeCount>> ChangeCountsAsync(Guid projectId, Guid comparisonId, string search, bool reviewOnly,
+        CancellationToken token = default)
+    {
+        new PageRequest(Search: search).Validate();
+        var project = await access.RequireAsync(projectId, WorkspaceOperation.Read, token);
+        await using var db = await factory.CreateDbContextAsync(token);
+        var comparison = await RequireAsync(db, project, comparisonId, token);
+        return await ItemQuery(db, project, comparison.Id, search, reviewOnly).GroupBy(x => x.Item.Change)
+            .Select(g => new ComparisonChangeCount(g.Key, g.Count())).ToListAsync(token);
+    }
+
+    private sealed class ItemQueryRow
+    {
+        public required RunComparisonItem Item { get; init; }
+        public bool Affected { get; init; }
+    }
+
+    private static IQueryable<ItemQueryRow> ItemQuery(ClarityDbContext db, Project project, Guid comparisonId, string search, bool reviewOnly)
+    {
+        var term = search.Trim();
         var ws = project.WorkspaceId;
         var query = from i in db.RunComparisonItems.AsNoTracking()
-                    where i.WorkspaceId == ws && i.ComparisonId == comparison.Id && (change == null || i.Change == change)
-                        && (term == "" || i.DisplayName!.Contains(term))
-                    select new
+                    where i.WorkspaceId == ws && i.ComparisonId == comparisonId && (term == "" || i.DisplayName!.Contains(term))
+                    select new ItemQueryRow
                     {
-                        i,
+                        Item = i,
                         Affected = i.ScopeReview && db.ScopeDecisions.Any(d => d.WorkspaceId == ws && d.ProjectId == project.Id
-                                && d.EnvironmentId == i.EnvironmentId && d.ObjectId == i.ObjectId)
-                            || i.MappingReview && db.MappingDecisions.Any(m => m.WorkspaceId == ws && m.ProjectId == project.Id
-                                && (m.AdObjectId == i.ObjectId || m.EntraObjectId == i.ObjectId))
-                            || i.AssessmentReview && db.Assessments.Any(a => a.WorkspaceId == ws && a.ProjectId == project.Id
-                                && a.EnvironmentId == i.EnvironmentId && a.ObjectId == i.ObjectId)
+                            && d.EnvironmentId == i.EnvironmentId && d.ObjectId == i.ObjectId)
+                        || i.MappingReview && db.MappingDecisions.Any(m => m.WorkspaceId == ws && m.ProjectId == project.Id
+                            && (m.AdObjectId == i.ObjectId || m.EntraObjectId == i.ObjectId))
+                        || i.AssessmentReview && db.Assessments.Any(a => a.WorkspaceId == ws && a.ProjectId == project.Id
+                            && a.EnvironmentId == i.EnvironmentId && a.ObjectId == i.ObjectId)
                     };
-        if (reviewOnly) { query = query.Where(x => x.Affected); }
-        var rows = await query.OrderBy(x => x.i.Change).ThenBy(x => x.i.DisplayName).ThenBy(x => x.i.ObjectId).Skip(page.Start).Take(page.Count)
-            .ToListAsync(token);
-        return new(rows.Select(x => new ComparisonItemRow(x.i.ObjectId, x.i.Type, x.i.DisplayName, x.i.Change, x.i.Tombstone, x.i.ChangedFields,
-            JsonSerializer.Deserialize<List<FieldChange>>(x.i.ChangesJson, ContractJson.Options)!, x.i.ScopeReview, x.i.MappingReview,
-            x.i.AssessmentReview, x.Affected)).ToList(), await query.CountAsync(token));
+        return reviewOnly ? query.Where(x => x.Affected) : query;
     }
 
     /// <summary>Live decisions whose review the comparison calls for: scope decisions, mappings, then each current assessment.</summary>

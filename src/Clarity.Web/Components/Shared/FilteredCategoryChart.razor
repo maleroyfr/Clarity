@@ -1,0 +1,37 @@
+@inherits FoundationPage
+@implements IDisposable
+
+@if (Busy)
+{
+    <FluentSpinner Label="@Text["Loading"]" />
+}
+else if (Error is not null)
+{
+    <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar>
+}
+else if (_items.Count == 0)
+{
+    <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ChartNoResults"]</FluentText>
+}
+else
+{
+    <CategoryBarChart Title="@Title" Items="@_items" Selected="@Selected" SelectedChanged="@SelectedChanged" />
+}
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public Func<CancellationToken, Task<IReadOnlyList<CategoryBarChart.Category>>> Load { get; set; } = default!;
+    [Parameter] public string? Selected { get; set; }
+    [Parameter] public EventCallback<string> SelectedChanged { get; set; }
+
+    private readonly CancellationTokenSource _cancellation = new();
+    private IReadOnlyList<CategoryBarChart.Category> _items = [];
+
+    protected override Task OnInitializedAsync() => RunAsync(async () => _items = await Load(_cancellation.Token));
+
+    public void Dispose()
+    {
+        _cancellation.Cancel();
+        _cancellation.Dispose();
+    }
+}
