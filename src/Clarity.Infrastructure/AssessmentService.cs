@@ -17,8 +17,12 @@ internal sealed class AssessmentService(IDbContextFactory<ClarityDbContext> fact
         await using var db = await factory.CreateDbContextAsync(token);
         var item = await SubjectAsync(db, project, objectId, token);
         var current = await Rows(db, project, objectId).OrderByDescending(x => x.Revision).FirstOrDefaultAsync(token);
-        var fingerprint = await FingerprintAsync(db, item, token);
-        return new(current, fingerprint, current != null && current.MetadataFingerprint != fingerprint);
+        var basis = await BasisAsync(db, item, token);
+        var fingerprint = DecisionBasis.Fingerprint(basis);
+        var needsReview = current is not null && (definition.Kind == AssessmentKind.SsoDependency
+            ? SsoDecisionBasis.RequiresReview(current.BasisJson, basis)
+            : current.MetadataFingerprint != fingerprint);
+        return new(current, fingerprint, needsReview);
     }
 
     public async Task<PageResult<Assessment>> HistoryAsync(Guid projectId, Guid objectId, PageRequest page, CancellationToken token = default)
@@ -114,12 +118,15 @@ internal sealed class AssessmentService(IDbContextFactory<ClarityDbContext> fact
 
     private async Task<string> BasisAsync(ClarityDbContext db, InventoryObject item, CancellationToken token)
     {
+        if (definition.Kind == AssessmentKind.SsoDependency)
+        {
+            var facts = await DecisionReviewProjection.FactsAsync(db, item.WorkspaceId, [item.Id], token);
+            return facts[item.Id].Basis(DecisionKind.SsoDependency);
+        }
         var values = await db.CurrentValues.AsNoTracking()
             .Where(x => x.WorkspaceId == item.WorkspaceId && x.ObjectId == item.Id && definition.CriticalFields.Contains(x.Field))
             .Select(x => new { x.Field, x.ValueJson, x.Conflicting }).ToListAsync(token);
         return DecisionBasis.Serialize(item.Presence, values.Select(x => new BasisValue(x.Field, x.ValueJson, x.Conflicting)));
     }
 
-    private async Task<string> FingerprintAsync(ClarityDbContext db, InventoryObject item, CancellationToken token) =>
-        DecisionBasis.Fingerprint(await BasisAsync(db, item, token));
 }

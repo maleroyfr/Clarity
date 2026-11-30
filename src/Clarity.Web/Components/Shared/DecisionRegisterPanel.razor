@@ -64,7 +64,7 @@
                 {
                     <ul aria-label="@Text["ChangedFields"]">
                         @foreach (var change in changes)
-                        { <li>@change.Field : @Value(change, change.Before) → @Value(change, change.After)</li> }
+                        { <li>@Field(change) : @Value(change, change.Before) → @Value(change, change.After)</li> }
                     </ul>
                 }
                 else { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["DecisionChangesUnknown"]</FluentText> }
@@ -143,8 +143,12 @@
 
     private string Sheet(Guid id) => $"/projects/{ProjectId}/inventory?side={Side}&object={id}";
 
+    private string Field(BasisChange change) => change.Field == SsoDecisionBasis.BasisToComplete
+        ? Text["SsoBasisToComplete"].Value : change.Field;
+
     private string? Value(BasisChange change, string? value) => value is null ? "∅"
-        : change.Field == DecisionBasis.PresenceField ? Text[value].Value : value;
+        : change.Field == DecisionBasis.PresenceField ? Text[value].Value
+        : change.Field == SsoDecisionBasis.BasisToComplete ? string.Format(Text["SsoBasisVersion"].Value, value) : value;
 
     private void ChangeKind(DecisionKind kind)
     {

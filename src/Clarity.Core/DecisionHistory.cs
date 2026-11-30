@@ -58,6 +58,75 @@ public static class DecisionBasis
     }
 }
 
+/// <summary>Versioned, evidence-aware basis for an application dependency qualification.</summary>
+public static class SsoDecisionBasis
+{
+    public const int Version = 2;
+    public const string BasisToComplete = "ssoBasisToComplete";
+    public static readonly string[] Fields =
+    [
+        .. DecisionReview.SsoFields,
+        "isFallbackPublicClient", "identifierUriHashes", "webRedirectUriHashes", "spaRedirectUriHashes",
+        "publicClientRedirectUriHashes", "appRoleDefinitions", "exposedScopes", "requestedPermissions",
+        "appOwnerOrganizationId", "applicationTemplateId"
+    ];
+    public static readonly string[] Relations =
+    [
+        "servicePrincipalForApplication", "appRoleAssignmentPrincipal", "appRoleAssignmentResource",
+        "applicationOwner", "servicePrincipalOwner", "delegatedGrantClient", "delegatedGrantResource",
+        "delegatedGrantPrincipal"
+    ];
+
+    public static string Serialize(InventoryPresence presence, IEnumerable<BasisValue> values)
+    {
+        var fields = values.OrderBy(v => v.Field, StringComparer.Ordinal).ThenBy(v => v.ValueJson, StringComparer.Ordinal)
+            .Select(v => new { v.Field, v.ValueJson, v.Conflicting }).ToList();
+        return JsonSerializer.Serialize(new { Version, Presence = presence, fields });
+    }
+
+    /// <summary>
+    /// Missing, null or conflicting current evidence cannot prove a change. Newly available evidence requires a
+    /// justified completion of the basis, while a legacy basis is never silently treated as a current one.
+    /// </summary>
+    public static IReadOnlyList<BasisChange> Changes(string? recorded, string current)
+    {
+        if (recorded is null || !IsCurrent(recorded))
+        { return [new(BasisToComplete, null, Version.ToString(System.Globalization.CultureInfo.InvariantCulture))]; }
+        var (oldPresence, before) = Parse(recorded);
+        var (newPresence, after) = Parse(current);
+        var changes = new List<BasisChange>();
+        if (oldPresence != newPresence && (oldPresence == InventoryPresence.Deleted || newPresence == InventoryPresence.Deleted))
+        { changes.Add(new(DecisionBasis.PresenceField, oldPresence.ToString(), newPresence.ToString())); }
+        foreach (var (field, value) in after.OrderBy(x => x.Key, StringComparer.Ordinal))
+        {
+            if (value.Conflicting || value.ValueJson == "null") { continue; }
+            if (!before.TryGetValue(field, out var previous) || previous.Conflicting || previous.ValueJson == "null")
+            { changes.Add(new(BasisToComplete, null, field)); }
+            else if (!string.Equals(previous.ValueJson, value.ValueJson, StringComparison.Ordinal))
+            { changes.Add(new(field, previous.ValueJson, value.ValueJson)); }
+        }
+        return changes;
+    }
+
+    public static bool IsCurrent(string basis)
+    {
+        using var document = JsonDocument.Parse(basis);
+        return document.RootElement.TryGetProperty("Version", out var version) && version.TryGetInt32(out var number) && number == Version;
+    }
+
+    public static bool RequiresReview(string? recorded, string current) => Changes(recorded, current).Count > 0;
+
+    private static (InventoryPresence Presence, Dictionary<string, BasisValue> Fields) Parse(string basis)
+    {
+        using var document = JsonDocument.Parse(basis);
+        var root = document.RootElement;
+        var fields = root.GetProperty("fields").EnumerateArray().Select(field => new BasisValue(
+                field.GetProperty("Field").GetString()!, field.GetProperty("ValueJson").GetString()!, field.GetProperty("Conflicting").GetBoolean()))
+            .ToDictionary(field => field.Field, StringComparer.Ordinal);
+        return ((InventoryPresence)root.GetProperty("Presence").GetInt32(), fields);
+    }
+}
+
 /// <summary>
 /// Materialized re-review condition of one current scope decision or assessment: the inventory facts it was based on changed since it was
 /// recorded. Refreshes only add, update or clear flags; they never alter the decision or its history.

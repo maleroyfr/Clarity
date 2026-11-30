@@ -617,6 +617,8 @@
   <data name="SsoQualification" xml:space="preserve"><value>Qualification des dépendances SSO</value></data>
   <data name="SsoManualOnly" xml:space="preserve"><value>Constat du consultant pour cet objet et cet environnement, distinct des observations Microsoft Graph. Il ne prouve ni un SSO opérationnel ni un accès effectif. Décrivez les systèmes, populations et dépendances à conserver ou à adapter, sans secret.</value></data>
   <data name="SsoMetadataChanged" xml:space="preserve"><value>Les métadonnées SSO ont changé depuis cette qualification. Réexaminez le constat ; son historique reste conservé.</value></data>
+  <data name="SsoBasisToComplete" xml:space="preserve"><value>Base de référence à compléter</value></data>
+  <data name="SsoBasisVersion" xml:space="preserve"><value>version {0}</value></data>
   <data name="SsoNotQualified" xml:space="preserve"><value>Aucune qualification SSO enregistrée.</value></data>
   <data name="SsoDependencyValue" xml:space="preserve"><value>Dépendance SSO selon le consultant</value></data>
   <data name="SsoDependency_Unknown" xml:space="preserve"><value>À qualifier</value></data>
