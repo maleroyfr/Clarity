@@ -62,10 +62,10 @@ public class AuthorizationEndpointTests
         }
         using var reader = await app.CreatePersonaClientAsync("reader");
         var parser = new AngleSharp.Html.Parser.HtmlParser();
-        var home = parser.ParseDocument(await reader.GetStringAsync("/", ct));
-        home.QuerySelector("main")!.TextContent.ShouldContain("Synthetic Alpha");
-        home.QuerySelector("main")!.TextContent.ShouldNotContain("Synthetic Beta");
-        home.QuerySelector("main")!.TextContent.ShouldNotContain("Attribuer un accès");
+        var clients = parser.ParseDocument(await reader.GetStringAsync("/clients", ct));
+        clients.QuerySelector("main")!.TextContent.ShouldContain("Synthetic Alpha");
+        clients.QuerySelector("main")!.TextContent.ShouldNotContain("Synthetic Beta");
+        clients.QuerySelector("main")!.TextContent.ShouldNotContain("Attribuer un accès");
         var projects = parser.ParseDocument(await reader.GetStringAsync($"/clients/{workspace}/projects", ct));
         projects.Title.ShouldNotBeNull().ShouldContain("Synthetic Alpha");
         var row = projects.QuerySelectorAll("tbody tr").Single(x => x.TextContent.Contains("Alpha audit", StringComparison.Ordinal));
@@ -86,13 +86,55 @@ public class AuthorizationEndpointTests
         var ct = TestContext.Current.CancellationToken;
         var parser = new AngleSharp.Html.Parser.HtmlParser();
 
-        var found = parser.ParseDocument(await reader.GetStringAsync("/?q=Alpha", ct));
-        found.QuerySelector("form[action='/'][method='get'] [name='q']").ShouldNotBeNull();
+        using var legacy = await reader.GetAsync("/?q=Alpha", ct);
+        legacy.RequestMessage!.RequestUri!.PathAndQuery.ShouldBe("/clients?q=Alpha");
+        using var empty = await reader.GetAsync("/?q=", ct);
+        empty.RequestMessage!.RequestUri!.PathAndQuery.ShouldBe("/clients?q=");
+        var found = parser.ParseDocument(await legacy.Content.ReadAsStringAsync(ct));
+        found.QuerySelector("form[action='/clients'][method='get'] [name='q']").ShouldNotBeNull();
         found.QuerySelector("main tbody")!.TextContent.ShouldContain("Synthetic Alpha");
         found.QuerySelector("main fluent-text-input[value='Alpha']").ShouldNotBeNull();
-        var excluded = parser.ParseDocument(await reader.GetStringAsync("/?q=Beta", ct));
+        var excluded = parser.ParseDocument(await reader.GetStringAsync("/clients?q=Beta", ct));
         excluded.QuerySelector("main")!.TextContent.ShouldNotContain("Synthetic Alpha");
         excluded.QuerySelector("main")!.TextContent.ShouldNotContain("Synthetic Beta");
+    }
+
+    [Fact]
+    public async Task Home_resumes_only_the_current_accounts_visits_and_links_to_its_available_actions()
+    {
+        await using var app = new FoundationApplication();
+        var (alpha, beta) = await app.SeedAsync();
+        var ct = TestContext.Current.CancellationToken;
+        using var reader = await app.CreatePersonaClientAsync("reader");
+        using var manager = await app.CreatePersonaClientAsync("manager");
+        using var betaManager = await app.CreatePersonaClientAsync("beta-manager");
+        using var admin = await app.CreatePersonaClientAsync("platform-admin");
+        var parser = new AngleSharp.Html.Parser.HtmlParser();
+        var workspace = DevelopmentAuthenticationHandler.AlphaWorkspace;
+        await manager.GetStringAsync($"/api/projects/{alpha}", ct);
+        await betaManager.GetStringAsync($"/api/projects/{beta}", ct);
+
+        var readerHome = parser.ParseDocument(await reader.GetStringAsync("/", ct));
+        readerHome.QuerySelector("main h1")!.TextContent.ShouldBe("Accueil");
+        readerHome.QuerySelector("main")!.TextContent.ShouldContain("Synthetic Alpha");
+        readerHome.QuerySelector("main")!.TextContent.ShouldNotContain("Alpha audit");
+        readerHome.QuerySelector("main [href*='new=']").ShouldBeNull();
+        var deniedCreate = parser.ParseDocument(await reader.GetStringAsync($"/clients/{workspace}/projects?new=project", ct));
+        deniedCreate.QuerySelector(".detail-drawer").ShouldBeNull();
+
+        await manager.GetStringAsync($"/api/projects/{alpha}", ct);
+        var home = parser.ParseDocument(await manager.GetStringAsync("/", ct));
+        home.QuerySelectorAll($"main [href='/projects/{alpha}']").Count().ShouldBe(1);
+        home.QuerySelector("main")!.TextContent.ShouldNotContain("Beta");
+        home.QuerySelector($"main [href='/clients/{workspace}/projects?new=project']").ShouldNotBeNull();
+        home.QuerySelector("main [href='/clients?new=client']").ShouldBeNull();
+        var detail = parser.ParseDocument(await manager.GetStringAsync($"/projects/{alpha}", ct));
+        var breadcrumb = detail.QuerySelector("nav[aria-label='Fil d’Ariane']")!;
+        breadcrumb.QuerySelectorAll("fluent-link").Select(x => x.GetAttribute("href")).ShouldBe(["/", "/clients", $"/clients/{workspace}/projects"]);
+        breadcrumb.QuerySelector("[aria-current='page']")!.TextContent.ShouldBe("Alpha audit");
+        var adminHome = parser.ParseDocument(await admin.GetStringAsync("/", ct));
+        adminHome.QuerySelector("main [href='/clients?new=client']").ShouldNotBeNull();
+        adminHome.QuerySelector("main")!.TextContent.ShouldNotContain("Alpha audit");
     }
 
     [Fact]
@@ -191,8 +233,8 @@ public class AuthorizationEndpointTests
         await using var app = new FoundationApplication();
         var (alpha, _) = await app.SeedAsync();
         using var admin = await app.CreatePersonaClientAsync("platform-admin");
-        var home = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(await admin.GetStringAsync("/", TestContext.Current.CancellationToken));
-        var workspaceRow = home.QuerySelectorAll("tbody tr").Single(row => row.TextContent.Contains("Synthetic Alpha", StringComparison.Ordinal));
+        var clients = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(await admin.GetStringAsync("/clients", TestContext.Current.CancellationToken));
+        var workspaceRow = clients.QuerySelectorAll("tbody tr").Single(row => row.TextContent.Contains("Synthetic Alpha", StringComparison.Ordinal));
         workspaceRow.TextContent.ShouldContain("Attribuer un accès");
         workspaceRow.QuerySelector("fluent-link").ShouldBeNull();
         (await admin.GetAsync($"/api/projects/{alpha}", TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);

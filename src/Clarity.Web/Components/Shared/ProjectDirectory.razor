@@ -5,21 +5,14 @@
 @inject ProjectDeletionService Deletion
 @inject RetentionOptions Retention
 @inject WorkspaceAuthorization Authorization
+@inject NavigationManager Navigation
 
 <PageTitle>@Text["Projects"] @(_workspace is null ? "" : $"· {_workspace.Name}") · Clarity</PageTitle>
-<nav aria-label="@Text["Breadcrumb"]">
-    <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalS)">
-        <FluentLink Href="/">@Text["Clients"]</FluentLink>
-        @if (_workspace is not null)
-        {
-            <FluentIcon Value="@(new Icons.Regular.Size12.ChevronRight())" aria-hidden="true" />
-            <FluentText>@_workspace.Name</FluentText>
-        }
-    </FluentStack>
-</nav>
+@if (_workspace is not null)
+{ <WorkspaceBreadcrumb WorkspaceId="WorkspaceId" ClientName="@_workspace.Name" /> }
 <PageHeading Title="@Text["Projects"]" Description="@(_workspace is null ? null : Text["ProjectDirectoryIntro", _workspace.Name].Value)">
     <Actions>@if (CanCreate)
-    { <FluentButton Appearance="ButtonAppearance.Primary" IconStart="@(new Icons.Regular.Size16.Add())" OnClick="@(() => _create = true)">@Text["NewProject"]</FluentButton> }</Actions>
+    { <FluentAnchorButton Appearance="ButtonAppearance.Primary" IconStart="@(new Icons.Regular.Size16.Add())" Href="@Navigation.GetUriWithQueryParameter("new", "project")">@Text["NewProject"]</FluentAnchorButton> }</Actions>
 </PageHeading>
 @if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
 @if (_workspace is null)
@@ -60,9 +53,9 @@
         else { <p>@Text["NoResults"]</p> }
     </EmptyContent>
 </ClarityGrid>
-@if (_create)
+@if (CanCreate && New == "project")
 {
-    <DetailPanel Title="@Text["NewProject"]" Error="@Error" Close="@(() => _create = false)">
+    <DetailPanel Title="@Text["NewProject"]" Error="@Error" Close="CloseCreate">
         <form @onsubmit="CreateAsync" @onsubmit:preventDefault>
             <FluentTextInput Label="@Text["Name"]" Required="true" @bind-Value="_name" />
             <FluentSelect TOption="ProjectScenario" TValue="ProjectScenario" Items="Enum.GetValues<ProjectScenario>()" OptionText="@(scenario => Text[scenario.ToString()])" @bind-Value="_scenario" Label="@Text["Scenario"]" />
@@ -92,7 +85,8 @@
     [Parameter, EditorRequired] public Guid WorkspaceId { get; set; }
     private string _search = "", _name = "", _description = "";
     private ProjectScenario _scenario = ProjectScenario.AuditOnly;
-    private bool _create;
+    [SupplyParameterFromQuery(Name = "new")] private string? New { get; set; }
+    private void CloseCreate() => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("new", (string?)null), replace: true);
     private Guid _operationId = Guid.NewGuid();
     private ClientWorkspace? _workspace;
     private bool CanQualify => Authorization.Allows(WorkspaceId, WorkspaceOperation.Qualify);
@@ -107,7 +101,7 @@
     private Task CreateAsync() => RunAsync(async () =>
     {
         await Service.CreateProjectAsync(WorkspaceId, _operationId, _name, _scenario, _description);
-        _create = false; _name = ""; _description = ""; _operationId = Guid.NewGuid(); await RefreshAsync();
+        _name = ""; _description = ""; _operationId = Guid.NewGuid(); await RefreshAsync(); CloseCreate();
         await Notifications.ShowSuccessToastAsync(Text["ChangesSaved"]);
     });
     private Task ArchiveAsync() => RunAsync(async () =>

@@ -5,6 +5,14 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
   <data name="Clients" xml:space="preserve"><value>Clients</value></data>
+  <data name="Home" xml:space="preserve"><value>Accueil</value></data>
+  <data name="HomeIntro" xml:space="preserve"><value>Reprenez un dossier ou ouvrez un espace client.</value></data>
+  <data name="OpenClients" xml:space="preserve"><value>Ouvrir l’annuaire des clients</value></data>
+  <data name="RecentlyViewed" xml:space="preserve"><value>Dossiers consultés récemment</value></data>
+  <data name="NoRecentProjects" xml:space="preserve"><value>Les dossiers que vous ouvrez depuis un espace client apparaîtront ici.</value></data>
+  <data name="MyClients" xml:space="preserve"><value>Mes espaces clients</value></data>
+  <data name="NoMemberClients" xml:space="preserve"><value>Vous n’êtes membre d’aucun espace client. Un administrateur peut vous attribuer un accès.</value></data>
+  <data name="CreateProjectFor" xml:space="preserve"><value>Créer un dossier pour {0}</value></data>
   <data name="Navigation" xml:space="preserve"><value>Navigation principale</value></data>
   <data name="WorkspaceNavigation" xml:space="preserve"><value>Espace de travail</value></data>
   <data name="ProjectShortcuts" xml:space="preserve"><value>Raccourcis du dossier</value></data>
@@ -14,7 +22,7 @@
   <data name="SetupHeading" xml:space="preserve"><value>Connecter la base de données</value></data>
   <data name="SetupConnection" xml:space="preserve"><value>Renseignez la connexion à votre base SQL de développement dans</value></data>
   <data name="SetupMigration" xml:space="preserve"><value>Appliquez les migrations à cette base.</value></data>
-  <data name="SetupRestart" xml:space="preserve"><value>Redémarrez Clarity, puis revenez sur la liste des clients.</value></data>
+  <data name="SetupRestart" xml:space="preserve"><value>Redémarrez Clarity, puis revenez à l’accueil.</value></data>
   <data name="LocalGuideLink" xml:space="preserve"><value>Consulter le guide de configuration (en anglais)</value></data>
   <data name="SetupAccessHeading" xml:space="preserve"><value>Accès aux dossiers</value></data>
   <data name="SetupAccessHint" xml:space="preserve"><value>Une fois la base connectée, un administrateur peut créer un espace client et y attribuer les premiers accès. Seuls les membres de cet espace peuvent consulter ses dossiers.</value></data>

@@ -1,0 +1,23 @@
+<nav aria-label="@Text["Breadcrumb"]">
+    <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalS)">
+        <FluentLink Href="/">@Text["Home"]</FluentLink>
+        @Separator
+        <FluentLink Href="/clients">@Text["Clients"]</FluentLink>
+        @Separator
+        @if (ProjectName is null)
+        { <FluentText aria-current="page">@ClientName</FluentText> }
+        else
+        {
+            <FluentLink Href="@($"/clients/{WorkspaceId}/projects")">@ClientName</FluentLink>
+            @Separator
+            <FluentText aria-current="page">@ProjectName</FluentText>
+        }
+    </FluentStack>
+</nav>
+
+@code {
+    [Parameter, EditorRequired] public Guid WorkspaceId { get; set; }
+    [Parameter, EditorRequired] public string ClientName { get; set; } = "";
+    [Parameter] public string? ProjectName { get; set; }
+    private RenderFragment Separator => @<FluentIcon Value="@(new Icons.Regular.Size12.ChevronRight())" aria-hidden="true" />;
+}

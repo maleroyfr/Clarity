@@ -9,10 +9,38 @@ namespace Clarity.Web.Services;
 
 public sealed record ProjectListRow(Project Project, PublishedInventory? LastInventory, bool HasTarget);
 public sealed record PublishedInventory(DateTimeOffset ObservedAtUtc, int SectionsToVerify);
+public sealed record RecentProject(Guid Id, string Name, string ClientName, ProjectScenario Scenario, bool NeedsSource);
+public sealed record WorkspaceHome(IReadOnlyList<RecentProject> Recent, IReadOnlyList<ClientWorkspace> Clients);
 
 public sealed class FoundationService(
     IDbContextFactory<ClarityDbContext> factory, WorkspaceAuthorization authorization, IWorkspaceContext scope)
 {
+    public async Task<WorkspaceHome> GetHomeAsync(CancellationToken cancellationToken = default)
+    {
+        const int limit = 6;
+        await authorization.RefreshAsync(cancellationToken);
+        var readable = scope.WorkspaceIds.Where(id => authorization.Allows(id, WorkspaceOperation.Read)).ToArray();
+        if (readable.Length == 0) { return new([], []); }
+
+        await using var db = await factory.CreateDbContextAsync(cancellationToken);
+        var clients = db.Workspaces.AsNoTracking().Where(w => readable.Contains(w.Id));
+        var visits = from audit in db.AuditEvents
+                     where audit.Action == "ProjectRead" && audit.ActorTenantId == scope.Identity.TenantId
+                         && audit.ActorObjectId == scope.Identity.ObjectId && readable.Contains(audit.WorkspaceId)
+                     group audit by new { audit.WorkspaceId, audit.ResourceId } into history
+                     select new { history.Key.WorkspaceId, history.Key.ResourceId, LastVisit = history.Max(a => a.OccurredAtUtc) };
+        var recent = from visit in visits
+                     join project in db.Projects on new { visit.WorkspaceId, Id = visit.ResourceId } equals new { project.WorkspaceId, Id = (Guid?)project.Id }
+                     join client in clients on project.WorkspaceId equals client.Id
+                     where project.Status != ProjectStatus.Deleting
+                     orderby visit.LastVisit descending, project.Id
+                     select new RecentProject(project.Id, project.Name, client.Name, project.Scenario,
+                         project.Status == ProjectStatus.Active && client.Status == WorkspaceStatus.Active
+                         && !db.Environments.Any(e => e.WorkspaceId == project.WorkspaceId && e.ProjectId == project.Id && e.Role == EnvironmentRole.Source));
+        return new(await recent.Take(limit).ToListAsync(cancellationToken),
+            await clients.OrderBy(w => w.Name).ThenBy(w => w.Id).Take(limit).ToListAsync(cancellationToken));
+    }
+
     public async Task<ClientWorkspace> GetWorkspaceAsync(Guid workspaceId, CancellationToken cancellationToken = default)
     {
         await authorization.RefreshAsync(cancellationToken);

@@ -1,0 +1,103 @@
+@page "/clients"
+@attribute [Authorize]
+@inherits FoundationPage
+@inject FoundationService Service
+@inject IConfiguration Configuration
+@inject IWebHostEnvironment Environment
+@inject WorkspaceAuthorization Authorization
+
+<PageTitle>@Text["Clients"] · Clarity</PageTitle>
+<PageHeading Title="@Text["Clients"]" Description="@Text["ClientIntro"]">
+    <Actions>@if (IsPlatformAdmin)
+    { <FluentAnchorButton Appearance="ButtonAppearance.Primary" IconStart="@(new Icons.Regular.Size16.Add())" Href="@Navigation.GetUriWithQueryParameter("new", "client")">@Text["NewClient"]</FluentAnchorButton> }</Actions>
+</PageHeading>
+@if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
+@if (!Configured)
+{
+    <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false">@Text["SqlRequired"]</FluentMessageBar>
+    <FluentLink Href="/">@Text["SetupHeading"]</FluentLink>
+}
+else
+{
+    <DirectorySearch Value="@_search" ValueChanged="ChangeSearch" />
+    <ClarityGrid TGridItem="ClientWorkspace" @key="_search" Load="LoadAsync" Search="@_search" @ref="_grid">
+        <Columns>
+            <PropertyColumn Property="@(x => x.Name)" Title="@Text["Name"]" Sortable="true" />
+            <TemplateColumn Title="@Text["Status"]"><FluentBadge Appearance="BadgeAppearance.Tint" Color="@(context.Status == WorkspaceStatus.Active ? BadgeColor.Success : BadgeColor.Informative)" Content="@Text[context.Status.ToString()]" /></TemplateColumn>
+            <TemplateColumn Title="@Text["Actions"]">
+                <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalS)">
+                    @if (Authorization.Allows(context.Id, WorkspaceOperation.Read))
+                    { <FluentLink Href="@($"/clients/{context.Id}/projects")">@Text["Projects"]</FluentLink> }
+                    @if (context.Status == WorkspaceStatus.Active && (IsPlatformAdmin || Authorization.Allows(context.Id, WorkspaceOperation.ManageMembers)))
+                    { <FluentButton OnClick="@(() => _memberWorkspace = context)">@Text["ManageMembers"]</FluentButton> }
+                    @if (context.Status == WorkspaceStatus.Active && IsPlatformAdmin)
+                    { <FluentButton OnClick="@(() => _archive = context)">@Text["Archive"]</FluentButton> }
+                </FluentStack>
+            </TemplateColumn>
+        </Columns>
+        <EmptyContent>
+            @if (_search.Length == 0) { <EmptyState Title="@Text["NoClients"]" Description="@Text["NoClientsHint"]" /> }
+            else { <p>@Text["NoResults"]</p> }
+        </EmptyContent>
+    </ClarityGrid>
+}
+@if (Configured && IsPlatformAdmin && New == "client")
+{
+    <DetailPanel Title="@Text["NewClient"]" Error="@Error" Close="CloseCreate">
+        <form @onsubmit="CreateAsync" @onsubmit:preventDefault>
+            <FluentTextInput Label="@Text["Name"]" Required="true" @bind-Value="_name" />
+            <FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary" Disabled="Busy">@Text["Save"]</FluentButton>
+        </form>
+    </DetailPanel>
+}
+@if (_archive is not null)
+{
+    <DetailPanel Title="@Text["ArchiveNamed", _archive.Name]" Error="@Error" Close="@(() => _archive = null)">
+        <p>@Text["ArchiveWorkspaceHint"]</p><FluentButton Disabled="Busy" OnClick="ArchiveAsync">@Text["Archive"]</FluentButton>
+    </DetailPanel>
+}
+@if (_memberWorkspace is not null)
+{
+    <DetailPanel Title="@($"{Text["ManageMembers"]} · {_memberWorkspace.Name}")" Error="@Error" Close="@(() => _memberWorkspace = null)">
+        <form @onsubmit="SetMemberAsync" @onsubmit:preventDefault>
+            <FluentTextInput Label="@Text["TenantId"]" Required="true" @bind-Value="_tenantId" />
+            <FluentTextInput Label="@Text["ObjectId"]" Required="true" @bind-Value="_objectId" />
+            <FluentSelect TOption="WorkspaceRole" TValue="WorkspaceRole" Items="Enum.GetValues<WorkspaceRole>()" OptionText="@(role => Text[role.ToString()])" @bind-Value="_role" Label="@Text["Role"]" />
+            <FluentButton Type="ButtonType.Submit" Disabled="Busy">@Text["Save"]</FluentButton>
+        </form>
+    </DetailPanel>
+}
+
+@code {
+    private bool Configured => !Environment.IsDevelopment() || !string.IsNullOrWhiteSpace(Configuration.GetConnectionString("Clarity"));
+    [SupplyParameterFromQuery(Name = "q")] private string? Query { get; set; }
+    [Inject] private NavigationManager Navigation { get; set; } = default!;
+    private string _search => Query is { Length: > 200 } ? Query[..200].Trim() : Query?.Trim() ?? "";
+    private void ChangeSearch(string value) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("q", value.Length == 0 ? null : value));
+    private string _name = "", _tenantId = "", _objectId = "";
+    [SupplyParameterFromQuery(Name = "new")] private string? New { get; set; }
+    private void CloseCreate() => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("new", (string?)null), replace: true);
+    private Guid _operationId = Guid.NewGuid();
+    private ClientWorkspace? _archive, _memberWorkspace;
+    private bool IsPlatformAdmin => Authorization.Allows(Guid.Empty, WorkspaceOperation.AdministerPlatform);
+    protected override Task OnInitializedAsync() => Configured ? RunAsync(() => Authorization.RefreshAsync()) : Task.CompletedTask;
+    private WorkspaceRole _role = WorkspaceRole.WorkspaceManager;
+    private ClarityGrid<ClientWorkspace>? _grid;
+    private Task<PageResult<ClientWorkspace>> LoadAsync(PageRequest request, CancellationToken ct) => Service.ListWorkspacesAsync(request, ct);
+    private Task RefreshAsync() => _grid?.RefreshAsync() ?? Task.CompletedTask;
+    private Task CreateAsync() => RunAsync(async () =>
+    {
+        await Service.CreateWorkspaceAsync(_operationId, _name);
+        _name = ""; _operationId = Guid.NewGuid(); await RefreshAsync(); CloseCreate();
+    });
+    private Task ArchiveAsync() => RunAsync(async () =>
+    {
+        await Service.ArchiveWorkspaceAsync(_archive!.Id); _archive = null; await RefreshAsync();
+    });
+    private Task SetMemberAsync() => RunAsync(async () =>
+    {
+        if (!Guid.TryParse(_tenantId, out var tenant) || !Guid.TryParse(_objectId, out var subject)) { throw new ArgumentException("Invalid identity."); }
+        await Service.SetMemberAsync(_memberWorkspace!.Id, new(tenant, subject), _role);
+        _memberWorkspace = null; await RefreshAsync();
+    });
+}

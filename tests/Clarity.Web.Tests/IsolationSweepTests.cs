@@ -82,7 +82,7 @@ public sealed partial class IsolationSweepTests
     ];
 
     private static readonly string[] Pages =
-        ["/", "/Error", "/clients/{WorkspaceId:guid}/projects", "/not-found", "/projects/{ProjectId:guid}", "/projects/{ProjectId:guid}/{Section}"];
+        ["/", "/Error", "/clients", "/clients/{WorkspaceId:guid}/projects", "/not-found", "/projects/{ProjectId:guid}", "/projects/{ProjectId:guid}/{Section}"];
 
     private static readonly (string Section, string? View)[] Views =
     [
@@ -142,7 +142,7 @@ public sealed partial class IsolationSweepTests
         violations.AddRange(sweep.Violations);
         sweep.Swept.ShouldBeGreaterThanOrEqualTo(70);
 
-        foreach (var path in PagePaths(beta).Append($"/clients/{Beta}/projects").Append("/"))
+        foreach (var path in PagePaths(beta).Append($"/clients/{Beta}/projects").Append("/clients").Append("/"))
         {
             using var response = await manager.GetAsync(path, token);
             var body = await response.Content.ReadAsByteArrayAsync(token);
@@ -201,6 +201,9 @@ public sealed partial class IsolationSweepTests
         }
         var environments = await manager.GetByteArrayAsync($"/api/projects/{alphaProject}/environments", token);
         alphaFingerprint.Find(environments, "").ShouldNotBeNull();
+        var home = await manager.GetStringAsync("/", token);
+        home.ShouldContain($"/projects/{alphaProject}");
+        home.ShouldNotContain(betaProject.ToString());
         var download = await manager.GetByteArrayAsync($"/api/projects/{alphaProject}/discovery/runs/{alpha.Run}/download", token);
         alphaFingerprint.Find(download, "").ShouldBe("payload");
         var auditBefore = await AuditIdsAsync(app, token);

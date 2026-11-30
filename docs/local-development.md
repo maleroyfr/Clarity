@@ -11,7 +11,14 @@ dotnet restore
 dotnet run --project src\Clarity.Web -- --environment Development
 ```
 
-The first screen is the client directory. No client data is seeded during
+Home (`/`) shows up to six dossiers the signed-in user recently viewed, newest first,
+and up to six client spaces where they are a member. The list uses retained project
+read events and current permissions; opening Home does not record a visit. The
+directory at `/clients` lists all accessible clients. Header search targets
+`/clients?q=…`; older `/?q=…` bookmarks redirect there. The logo and **Accueil**
+always return to Home. Dossiers keep their existing `/projects/...` deep links.
+
+No client data is seeded during
 application startup. Without `ConnectionStrings:Clarity`, Development displays a
 configuration notice and disables creation; it never substitutes an in-memory
 database. Use a reachable SQL Server/Azure SQL database to persist real local work.

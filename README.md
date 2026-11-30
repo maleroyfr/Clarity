@@ -23,7 +23,8 @@ dotnet run --project src\Clarity.Web -- --environment Development
 
 Local startup and authentication configuration are documented in
 [local development](docs/local-development.md). A new database starts with no
-clients. Without a SQL connection, the local client directory shows setup guidance;
+clients. Home shows your recently viewed dossiers and links to the client directory.
+Without a SQL connection, the local home page shows setup guidance;
 synthetic workspaces belong only in tests.
 
 ## Validation

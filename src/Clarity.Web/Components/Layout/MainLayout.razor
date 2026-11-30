@@ -2,6 +2,7 @@
 @using Microsoft.AspNetCore.Components.Sections
 @inject IWebHostEnvironment Environment
 @inject IConfiguration Configuration
+@inject NavigationManager Navigation
 
 <a class="skip-link" href="#main-content" @onclick="FocusMainAsync" @onclick:preventDefault>@Text["SkipNavigation"]</a>
 <FluentLayout Id="app-layout" NavigationDeferredLoading="true">
@@ -18,7 +19,7 @@
             <AuthorizeView>
                 @if (!Environment.IsDevelopment() || !string.IsNullOrWhiteSpace(Configuration.GetConnectionString("Clarity")))
                 {
-                    <form class="masthead-search" action="/" method="get" role="search" aria-label="@Text["ClientSearch"]">
+                    <form class="masthead-search" action="/clients" method="get" role="search" aria-label="@Text["ClientSearch"]">
                         <FluentTextInput Name="q" TextInputType="TextInputType.Search" Width="100%" MaxLength="200" AriaLabel="@Text["ClientSearch"]" Placeholder="@Text["ClientSearchHint"]">
                             <StartTemplate><FluentIcon Value="@(new Icons.Regular.Size16.Search())" aria-hidden="true" /></StartTemplate>
                         </FluentTextInput>
@@ -38,7 +39,11 @@
     <FluentLayoutItem Id="workspace-navigation" Area="LayoutArea.Navigation" Width="248px" Class="navigation-pane">
         <FluentNav aria-label="@Text["Navigation"]" UseIcons="true" Padding="@Padding.Bottom3">
             <FluentNavSectionHeader Title="@Text["WorkspaceNavigation"]" />
-            <FluentNavItem Href="/" Match="NavLinkMatch.All" IconRest="@(new Icons.Regular.Size20.FolderPeople())">
+            <FluentNavItem Href="/" Match="NavLinkMatch.All" IconRest="@(new Icons.Regular.Size20.Home())">
+                @Text["Home"]
+            </FluentNavItem>
+            <FluentNavItem Href="/clients" Match="NavLinkMatch.Prefix" IconRest="@(new Icons.Regular.Size20.FolderPeople())"
+                           Class="@(InProject ? "active" : null)" aria-current="@(InProject ? "location" : null)">
                 @Text["Clients"]
             </FluentNavItem>
         </FluentNav>
@@ -64,6 +69,7 @@
 
 @code {
     private ElementReference _main;
+    private bool InProject => Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("projects/", StringComparison.OrdinalIgnoreCase);
     private async Task FocusMainAsync() => await _main.FocusAsync();
     private bool IsLocal => Environment.IsDevelopment() || Environment.IsEnvironment("Testing");
 }

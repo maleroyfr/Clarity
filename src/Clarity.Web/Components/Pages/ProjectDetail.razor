@@ -12,13 +12,7 @@
 @if (_project is not null)
 {
     <ProjectShortcuts ProjectId="@_project.Id" Side="_side" />
-    <nav aria-label="@Text["Breadcrumb"]">
-        <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalM)">
-            <FluentLink Href="/">@Text["Clients"]</FluentLink>
-            <FluentIcon Value="@(new Icons.Regular.Size12.ChevronRight())" aria-hidden="true" />
-            <FluentLink Href="@($"/clients/{_project.WorkspaceId}/projects")">@_clientName · @Text["Projects"]</FluentLink>
-        </FluentStack>
-    </nav>
+    <WorkspaceBreadcrumb WorkspaceId="_project.WorkspaceId" ClientName="@_clientName" ProjectName="@_project.Name" />
     <PageHeading Title="@_project.Name" Description="@_project.Description">
         <Metadata>
             <FluentBadge Appearance="BadgeAppearance.Outline" Color="BadgeColor.Informative" Content="@Text[_project.Scenario.ToString()]" />

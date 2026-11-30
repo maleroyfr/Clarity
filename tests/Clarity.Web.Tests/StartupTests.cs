@@ -17,7 +17,7 @@ public class StartupTests
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         var document = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html);
-        document.QuerySelector("main h1").ShouldNotBeNull().TextContent.ShouldBe("Clients");
+        document.QuerySelector("main h1").ShouldNotBeNull().TextContent.ShouldBe("Accueil");
         document.QuerySelector("body[use-reboot]").ShouldNotBeNull();
         html.ShouldContain("La liste des clients est indisponible");
         html.ShouldContain("ConnectionStrings:Clarity");

@@ -2,16 +2,24 @@
 @attribute [Authorize]
 @inherits FoundationPage
 @inject FoundationService Service
+@inject WorkspaceAuthorization Authorization
 @inject IConfiguration Configuration
 @inject IWebHostEnvironment Environment
-@inject WorkspaceAuthorization Authorization
+@inject NavigationManager Navigation
 
-<PageTitle>@Text["Clients"] · Clarity</PageTitle>
-<PageHeading Title="@Text["Clients"]" Description="@Text["ClientIntro"]">
-    <Actions>@if (IsPlatformAdmin)
-    { <FluentButton Appearance="ButtonAppearance.Primary" IconStart="@(new Icons.Regular.Size16.Add())" OnClick="@(() => _create = true)">@Text["NewClient"]</FluentButton> }</Actions>
+<PageTitle>@Text["Home"] · Clarity</PageTitle>
+<PageHeading Title="@Text["Home"]" Description="@(Configured ? Text["HomeIntro"].Value : null)">
+    <Actions>
+        @if (Configured)
+        {
+            <FluentStack Width="auto" Wrap="true" HorizontalGap="var(--spacingHorizontalS)">
+                <FluentAnchorButton Href="/clients" Appearance="ButtonAppearance.Primary" IconStart="@(new Icons.Regular.Size20.FolderPeople())">@Text["OpenClients"]</FluentAnchorButton>
+                @if (Authorization.Allows(Guid.Empty, WorkspaceOperation.AdministerPlatform))
+                { <FluentAnchorButton Href="/clients?new=client" IconStart="@(new Icons.Regular.Size16.Add())">@Text["NewClient"]</FluentAnchorButton> }
+            </FluentStack>
+        }
+    </Actions>
 </PageHeading>
-@if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
 @if (!Configured)
 {
     <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false">@Text["SqlRequired"]</FluentMessageBar>
@@ -32,86 +40,62 @@
         </FluentCard></aside>
     </section>
 }
+else if (Error is not null)
+{ <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
+else if (_home is null)
+{ <FluentSpinner Label="@Text["Loading"]" /> }
 else
 {
-    <DirectorySearch Value="@_search" ValueChanged="ChangeSearch" />
-    <ClarityGrid TGridItem="ClientWorkspace" @key="_search" Load="LoadAsync" Search="@_search" @ref="_grid">
-        <Columns>
-            <PropertyColumn Property="@(x => x.Name)" Title="@Text["Name"]" Sortable="true" />
-            <TemplateColumn Title="@Text["Status"]"><FluentBadge Appearance="BadgeAppearance.Tint" Color="@(context.Status == WorkspaceStatus.Active ? BadgeColor.Success : BadgeColor.Informative)" Content="@Text[context.Status.ToString()]" /></TemplateColumn>
-            <TemplateColumn Title="@Text["Actions"]">
-                <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalS)">
-                    @if (Authorization.Allows(context.Id, WorkspaceOperation.Read))
-                    { <FluentLink Href="@($"/clients/{context.Id}/projects")">@Text["Projects"]</FluentLink> }
-                    @if (context.Status == WorkspaceStatus.Active && (IsPlatformAdmin || Authorization.Allows(context.Id, WorkspaceOperation.ManageMembers)))
-                    { <FluentButton OnClick="@(() => _memberWorkspace = context)">@Text["ManageMembers"]</FluentButton> }
-                    @if (context.Status == WorkspaceStatus.Active && IsPlatformAdmin)
-                    { <FluentButton OnClick="@(() => _archive = context)">@Text["Archive"]</FluentButton> }
-                </FluentStack>
-            </TemplateColumn>
-        </Columns>
-        <EmptyContent>
-            @if (_search.Length == 0) { <EmptyState Title="@Text["NoClients"]" Description="@Text["NoClientsHint"]" /> }
-            else { <p>@Text["NoResults"]</p> }
-        </EmptyContent>
-    </ClarityGrid>
-}
-@if (_create)
-{
-    <DetailPanel Title="@Text["NewClient"]" Error="@Error" Close="@(() => _create = false)">
-        <form @onsubmit="CreateAsync" @onsubmit:preventDefault>
-            <FluentTextInput Label="@Text["Name"]" Required="true" @bind-Value="_name" />
-            <FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Primary" Disabled="Busy">@Text["Save"]</FluentButton>
-        </form>
-    </DetailPanel>
-}
-@if (_archive is not null)
-{
-    <DetailPanel Title="@Text["ArchiveNamed", _archive.Name]" Error="@Error" Close="@(() => _archive = null)">
-        <p>@Text["ArchiveWorkspaceHint"]</p><FluentButton Disabled="Busy" OnClick="ArchiveAsync">@Text["Archive"]</FluentButton>
-    </DetailPanel>
-}
-@if (_memberWorkspace is not null)
-{
-    <DetailPanel Title="@($"{Text["ManageMembers"]} · {_memberWorkspace.Name}")" Error="@Error" Close="@(() => _memberWorkspace = null)">
-        <form @onsubmit="SetMemberAsync" @onsubmit:preventDefault>
-            <FluentTextInput Label="@Text["TenantId"]" Required="true" @bind-Value="_tenantId" />
-            <FluentTextInput Label="@Text["ObjectId"]" Required="true" @bind-Value="_objectId" />
-            <FluentSelect TOption="WorkspaceRole" TValue="WorkspaceRole" Items="Enum.GetValues<WorkspaceRole>()" OptionText="@(role => Text[role.ToString()])" @bind-Value="_role" Label="@Text["Role"]" />
-            <FluentButton Type="ButtonType.Submit" Disabled="Busy">@Text["Save"]</FluentButton>
-        </form>
-    </DetailPanel>
+    <section aria-labelledby="recent-heading">
+        <FluentText As="TextTag.H2" Id="recent-heading" Size="TextSize.Size600" Weight="TextWeight.Semibold" Block="true" Margin="@Margin.Bottom3">@Text["RecentlyViewed"]</FluentText>
+        @if (_home.Recent.Count == 0)
+        { <FluentText>@Text["NoRecentProjects"]</FluentText> }
+        else
+        {
+            <div class="summary-cards">
+                @foreach (var project in _home.Recent)
+                {
+                    <FluentCard Padding="@Padding.All4" @key="project.Id">
+                        <FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Start" VerticalGap="var(--spacingVerticalS)">
+                            <FluentText Size="TextSize.Size200">@project.ClientName</FluentText>
+                            <FluentLink Href="@($"/projects/{project.Id}")"><FluentText Size="TextSize.Size500" Weight="TextWeight.Semibold">@project.Name</FluentText></FluentLink>
+                            <FluentBadge Appearance="BadgeAppearance.Outline" Content="@Text[project.Scenario.ToString()]" />
+                            @if (project.NeedsSource)
+                            { <FluentText>@Text["ScenarioNextStep"] : @Text["Step_Source"]</FluentText> }
+                        </FluentStack>
+                    </FluentCard>
+                }
+            </div>
+        }
+    </section>
+    <section aria-labelledby="clients-heading">
+        <FluentText As="TextTag.H2" Id="clients-heading" Size="TextSize.Size600" Weight="TextWeight.Semibold" Block="true" Margin="@Margin.Bottom3">@Text["MyClients"]</FluentText>
+        @if (_home.Clients.Count == 0)
+        { <FluentText>@Text["NoMemberClients"]</FluentText> }
+        @foreach (var client in _home.Clients)
+        {
+            <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalL)" Margin="@Margin.Bottom2">
+                <FluentIcon Value="@(new Icons.Regular.Size20.FolderPeople())" Color="Color.Primary" aria-hidden="true" />
+                <FluentLink Href="@($"/clients/{client.Id}/projects")">@client.Name</FluentLink>
+                @if (client.Status == WorkspaceStatus.Active && Authorization.Allows(client.Id, WorkspaceOperation.Qualify))
+                { <FluentAnchorButton Appearance="ButtonAppearance.Subtle" IconStart="@(new Icons.Regular.Size16.Add())" Href="@($"/clients/{client.Id}/projects?new=project")" aria-label="@Text["CreateProjectFor", client.Name]">@Text["NewProject"]</FluentAnchorButton> }
+            </FluentStack>
+        }
+    </section>
 }
 
 @code {
-    private bool Configured => !Environment.IsDevelopment() || !string.IsNullOrWhiteSpace(Configuration.GetConnectionString("Clarity"));
     [SupplyParameterFromQuery(Name = "q")] private string? Query { get; set; }
-    [Inject] private NavigationManager Navigation { get; set; } = default!;
-    private string _search => Query is { Length: > 200 } ? Query[..200].Trim() : Query?.Trim() ?? "";
-    private void ChangeSearch(string value) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("q", value.Length == 0 ? null : value));
-    private string _name = "", _tenantId = "", _objectId = "";
-    private bool _create;
-    private Guid _operationId = Guid.NewGuid();
-    private ClientWorkspace? _archive, _memberWorkspace;
-    private bool IsPlatformAdmin => Authorization.Allows(Guid.Empty, WorkspaceOperation.AdministerPlatform);
-    protected override Task OnInitializedAsync() => Configured ? RunAsync(() => Authorization.RefreshAsync()) : Task.CompletedTask;
-    private WorkspaceRole _role = WorkspaceRole.WorkspaceManager;
-    private ClarityGrid<ClientWorkspace>? _grid;
-    private Task<PageResult<ClientWorkspace>> LoadAsync(PageRequest request, CancellationToken ct) => Service.ListWorkspacesAsync(request, ct);
-    private Task RefreshAsync() => _grid?.RefreshAsync() ?? Task.CompletedTask;
-    private Task CreateAsync() => RunAsync(async () =>
+    private bool Configured => !Environment.IsDevelopment() || !string.IsNullOrWhiteSpace(Configuration.GetConnectionString("Clarity"));
+    private WorkspaceHome? _home;
+
+    protected override Task OnParametersSetAsync()
     {
-        await Service.CreateWorkspaceAsync(_operationId, _name);
-        _create = false; _name = ""; _operationId = Guid.NewGuid(); await RefreshAsync();
-    });
-    private Task ArchiveAsync() => RunAsync(async () =>
-    {
-        await Service.ArchiveWorkspaceAsync(_archive!.Id); _archive = null; await RefreshAsync();
-    });
-    private Task SetMemberAsync() => RunAsync(async () =>
-    {
-        if (!Guid.TryParse(_tenantId, out var tenant) || !Guid.TryParse(_objectId, out var subject)) { throw new ArgumentException("Invalid identity."); }
-        await Service.SetMemberAsync(_memberWorkspace!.Id, new(tenant, subject), _role);
-        _memberWorkspace = null; await RefreshAsync();
-    });
+        if (Query is not null)
+        {
+            Navigation.NavigateTo(Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString("/clients", "q", Query), replace: true);
+            return Task.CompletedTask;
+        }
+        return Configured ? RunAsync(async () => _home = await Service.GetHomeAsync()) : Task.CompletedTask;
+    }
 }
