@@ -197,6 +197,34 @@ Use environment variables or .NET user-secrets for private configuration; never
 commit connection strings with credentials, real tenant identifiers or customer
 data. Production uses Entra authentication and managed identities.
 
+## Synthetic local scenarios
+
+The optional `tools\Seed-LocalDemo.ps1` command loads **one fictional client per
+scenario**, not one client per test case: Contoso (tenant-to-tenant), Relecloud
+(carve-out), Adventure Works (carve-in), and Fabrikam (audit). It creates four active
+dossiers and one empty archived audit dossier under the same Fabrikam client.
+Source/target environments reuse 16 fictional people; the five local personas
+remain below the global limit of 50. Fixtures include disabled/guest users,
+included/excluded/undecided scope, partial/failed sections, a planned target and a
+target with a complete, known-zero user section.
+
+Start Development with `DevelopmentDemo__Enabled=true` and a local integrated-auth
+SQL connection to **ClarityDev**, then run the script against its loopback URL.
+It obtains antiforgery protection and uses the explicit platform-administrator
+persona. The endpoint is absent in Testing/Production and without the opt-in.
+It refuses other databases/servers and any existing client outside its current
+deterministic scenario set. It never resets or deletes a database; replacing an
+older dataset requires a separately authorized reset of ClarityDev and explicit
+migrations first.
+
+The synthetic packages use the versioned Discovery catalog and normal publication
+and scoping services. Their provenance identifies simulated data. Replaying the
+command preserves completed scenarios; it does not overwrite subsequent user
+edits. No tenant, Graph endpoint, script or Blob service is contacted, and no fake
+source ZIP or export artifact is created. OneDrive/GPO types and namespaces match
+their collectors. Fields not supplied by those collectors remain unknown rather
+than receiving invented names.
+
 ## Health and telemetry
 
 `/health/live` checks the running host without dependencies. `/health/ready` returns

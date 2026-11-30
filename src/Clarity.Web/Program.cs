@@ -48,6 +48,10 @@ else
     builder.Services.AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
         .AddMicrosoftIdentityWebApp(builder.Configuration.GetSection("AzureAd"));
 }
+if (builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("DevelopmentDemo:Enabled"))
+{
+    builder.Services.AddScoped<DevelopmentDemoService>();
+}
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
@@ -72,6 +76,19 @@ app.MapClarityHealth();
 app.MapFoundationEndpoints();
 app.MapDiscoveryEndpoints();
 app.MapExportEndpoints();
+if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("DevelopmentDemo:Enabled"))
+{
+    app.MapPost("/development/demo", async (HttpContext context, DevelopmentDemoService demo,
+        Microsoft.AspNetCore.Antiforgery.IAntiforgery antiforgery, CancellationToken token) =>
+    {
+        await antiforgery.ValidateRequestAsync(context);
+        if (context.User.Identity?.AuthenticationType != DevelopmentAuthenticationHandler.SchemeName)
+        {
+            return Results.Forbid();
+        }
+        return Results.Ok(await demo.SeedAsync(token));
+    }).RequireAuthorization();
+}
 app.MapGet("/authentication/login", () => Results.Challenge(new AuthenticationProperties { RedirectUri = "/" }));
 if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
 {
