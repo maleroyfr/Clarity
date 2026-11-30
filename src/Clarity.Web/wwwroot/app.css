@@ -4,7 +4,7 @@
 .masthead .wordmark { --colorBrandForegroundLink: var(--colorNeutralForegroundOnBrand); --colorBrandForegroundLinkHover: var(--colorNeutralForegroundOnBrand); }
 .masthead-search { width: min(15rem, 40vw); min-width: 0; }
 .account-details { overflow-wrap: anywhere; }
-.navigation-pane { background-color: var(--colorNeutralBackground4); border-inline-end: var(--strokeWidthThin) solid var(--colorNeutralStroke2); }
+.fluent-layout-item[area=nav].navigation-pane { background-color: var(--colorNeutralBackground4); border-inline-end: var(--strokeWidthThin) solid var(--colorNeutralStroke2); }
 .workspace { min-width: 0; }
 #main-content { display: grid; align-content: start; gap: var(--spacingVerticalXL); min-width: 0; max-width: 90rem; margin-inline: auto; padding: clamp(var(--spacingHorizontalL), 3vw, var(--spacingHorizontalXXXL)); }
 #main-content > *, .grid-container { min-width: 0; }
