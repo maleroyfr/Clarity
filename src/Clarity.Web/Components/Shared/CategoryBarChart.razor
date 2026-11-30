@@ -5,6 +5,12 @@
 
 <FluentHorizontalBarChart Id="@_chartId" ChartData="@Data" Variant="HorizontalBarChartVariant.AbsoluteScale"
                           Width="100%" HideLegends="true" ChartTitle="@Title" />
+<ul aria-label="@Title">
+    @foreach (var item in Items)
+    {
+        <li>@item.Label : @item.Count.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)</li>
+    }
+</ul>
 @if (_bindingFailed)
 {
     <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false">
@@ -14,7 +20,7 @@
 }
 
 @code {
-    public sealed record Category(string Key, string Label, int Count, DataVizPalette Color = DataVizPalette.Color1);
+    public sealed record Category(string Key, string Label, long Count, DataVizPalette Color = DataVizPalette.Color1);
 
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter, EditorRequired] public IReadOnlyList<Category> Items { get; set; } = [];

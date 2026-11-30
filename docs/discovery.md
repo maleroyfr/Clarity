@@ -146,6 +146,10 @@ in SQL. Coverage units are capability plus exact scope, never a conflation of
 different domains/OUs. Pending results do not replace a last-valid link; failed
 counts stay unknown. Raw proof, portable parameters and immutable bundles use
 reauthorized, no-store download endpoints without public Blob URLs.
+The coverage chart and table count the latest attempt for each expected capability
+and observed scope, plus one unknown unit for an expected capability with no
+attempt. Unpublished, uncollected and not-applicable states remain distinct.
+The family and state controls filter the full authorized detail, not just a page.
 
 All mutation endpoints validate antiforgery tokens. Interactive callbacks use the
 same authorized services; hiding a button is never the authorization boundary.

@@ -1,6 +1,7 @@
 @using System.Text.Json
 @using Clarity.Contracts
 @using Clarity.Infrastructure
+@using Microsoft.FluentUI.AspNetCore.Components.Charts
 @inherits FoundationPage
 @inject FoundationService Foundation
 @inject DiscoveryQueries Queries
@@ -151,7 +152,7 @@
             @if (SelectedEnvironment.Kind == EnvironmentKind.M365Tenant && _producer == ApplicationsSsoCollector.ProducerId)
             {
                 <ApplicationUsagePanel @key="_environmentId" ProjectId="ProjectId" EnvironmentId="_environmentId"
-                    TenantId="@SelectedEnvironment.ExternalId" CanImport="_canCollect" Storage="@Availability.Storage" />
+                    Side="Side" TenantId="@SelectedEnvironment.ExternalId" CanImport="_canCollect" Storage="@Availability.Storage" />
             }
             <FluentCard>
               <FormLayout>
@@ -250,29 +251,50 @@
         <FluentTab Id="Coverage" Header="@Text["Coverage"]" DeferredLoading="true">
             <FluentText As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold" Block="true">@Text["Coverage"]</FluentText>
             <FluentLabelInfo InfoText="@Text["CoverageLegend"]">@Text["CoverageLegendLabel"]</FluentLabelInfo>
-            @foreach (var capability in _uncollected)
-            { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@SectionName(capability) : @Text["NotCollected"]</FluentText> }
-            <ClarityGrid @key="(_environmentId, _revision)" TGridItem="CoverageView" Load="LoadCoverageAsync" GridTemplateColumns="minmax(12rem,1fr) 12rem 10rem 10rem 16rem 5rem">
+            <FormRow>
+                <FluentSelect @key="(true, _coverageSelectRevision)" @ref="_coverageFamilySelect" Width="min(20rem, 100%)" Margin="@Margin.All0"
+                              TOption="string" TValue="string" Label="@Text["CoverageFamilyFilter"]" Value="@_coverageFamily" ValueChanged="ChangeCoverageFamily">
+                    <FluentOption TValue="string" Value="@("All")">@Text["All"]</FluentOption>
+                    @foreach (var family in CoverageFamilies) { <FluentOption TValue="string" Value="@family">@CoverageFamilyName(family)</FluentOption> }
+                </FluentSelect>
+                <FluentSelect @key="(false, _coverageSelectRevision)" Width="min(20rem, 100%)" Margin="@Margin.All0"
+                              TOption="string" TValue="string" Label="@Text["CoverageStateFilter"]" Value="@_coverageState" ValueChanged="ChangeCoverageState">
+                    <FluentOption TValue="string" Value="@("All")">@Text["All"]</FluentOption>
+                    @foreach (var state in Enum.GetValues<CoverageUnitState>()) { <FluentOption TValue="string" Value="@(state.ToString())">@Text[state.ToString()]</FluentOption> }
+                </FluentSelect>
+                @if (_coverageFamily != "All" || _coverageState != "All")
+                {
+                    <FluentText As="TextTag.Span">@Text["ActiveCategoryFilter"] : @CoverageFamilyLabel · @CoverageStateLabel</FluentText>
+                    <FluentButton OnClick="ClearCoverageFilters">@Text["ClearCategoryFilter"]</FluentButton>
+                }
+            </FormRow>
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["CoverageChartHint"]</FluentText>
+            <FilteredStackedCategoryChart @key="(_environmentId, _revision)" Title="@Text["CoverageChartTitle"]"
+                Load="CoverageCategoriesAsync" SelectedStack="@_coverageFamily" SelectedSegment="@_coverageState" SelectedChanged="SelectCoverageCategory" />
+            <ClarityGrid @key="(_environmentId, _revision, _coverageFamily, _coverageState)" TGridItem="CoverageUnitView" Load="LoadCoverageAsync" GridTemplateColumns="minmax(12rem,1fr) 12rem 10rem 10rem 16rem 5rem">
                 <Columns>
-                    <PropertyColumn Property="@(x => x.CapabilityId)" Title="@Text["Section"]" Sortable="true" />
-                    <TemplateColumn Title="@Text["Scope"]" Context="row">@ScopeValue(row.ScopeJson)</TemplateColumn>
+                    <TemplateColumn Title="@Text["Section"]" Context="row">@SectionName(row.CapabilityId)</TemplateColumn>
+                    <TemplateColumn Title="@Text["Scope"]" Context="row">@(row.Observation is { } observation ? ScopeValue(observation.ScopeJson) : Text["Unknown"].Value)</TemplateColumn>
                     <TemplateColumn Title="@Text["Coverage"]" Context="row">
-                        @if (row.Coverage is { } coverage) { <FluentStack VerticalAlignment="VerticalAlignment.Center"><StatusBadge Status="coverage" /></FluentStack> }
-                        else { @Text["NotPublished"] }
+                        @if (row.Observation?.Coverage is { } coverage) { <FluentStack VerticalAlignment="VerticalAlignment.Center"><StatusBadge Status="coverage" /></FluentStack> }
+                        else { @Text[row.State.ToString()] }
                     </TemplateColumn>
-                    <TemplateColumn Title="@Text["ObjectsRelations"]" Context="row">@Count(row.ObjectCount, row.Coverage) / @Count(row.RelationshipCount, row.Coverage)</TemplateColumn>
+                    <TemplateColumn Title="@Text["ObjectsRelations"]" Context="row">@Count(row.Observation?.ObjectCount, row.Observation?.Coverage) / @Count(row.Observation?.RelationshipCount, row.Observation?.Coverage)</TemplateColumn>
                     <TemplateColumn Title="@Text["LastValidObservation"]" Context="row">
-                        @if (row.LastValidRunId is { } validId) { <FluentButton OnClick="@(() => PreviewAsync(validId))">@Date(row.LastValidAtUtc)</FluentButton> }
+                        @if (row.Observation?.LastValidRunId is { } validId) { <FluentButton OnClick="@(() => PreviewAsync(validId))">@Date(row.Observation.LastValidAtUtc)</FluentButton> }
                         else { @Text["Unknown"] }
                     </TemplateColumn>
                     <TemplateColumn Title="@Text["Actions"]" Context="row">
-                        <GridRowMenu Label="@Text["ClientActionsNamed", row.CapabilityId]">
-                            <FluentMenuItem OnClick="@(() => PreviewAsync(row.RunId))">@Text["SectionResults"]</FluentMenuItem>
-                            @if (row.Coverage.HasValue) { <FluentMenuItem OnClick="@(() => _proof = new(ProofKind.Section, row.SectionRunId))">@Text["Provenance"]</FluentMenuItem> }
-                        </GridRowMenu>
+                        @if (row.Observation is { } result)
+                        {
+                            <GridRowMenu Label="@Text["ClientActionsNamed", SectionName(row.CapabilityId)]">
+                                <FluentMenuItem OnClick="@(() => PreviewAsync(result.RunId))">@Text["SectionResults"]</FluentMenuItem>
+                                @if (result.Coverage.HasValue) { <FluentMenuItem OnClick="@(() => _proof = new(ProofKind.Section, result.SectionRunId))">@Text["Provenance"]</FluentMenuItem> }
+                            </GridRowMenu>
+                        }
                     </TemplateColumn>
                 </Columns>
-                <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoInventory"]</FluentText></EmptyContent>
+                <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ChartNoResults"]</FluentText></EmptyContent>
             </ClarityGrid>
         </FluentTab>
         </FluentTabs>
@@ -369,7 +391,11 @@
     private string _producer = GraphDiscoveryService.EntraProducerId;
     private IReadOnlyList<string> _producerChoices = [], _scriptProducers = [];
     private IEnumerable<string> _sections = [];
-    private IReadOnlyList<string> _uncollected = [];
+    private string _coverageFamily = "All", _coverageState = "All";
+    private (Guid Project, EnvironmentRole Side, Guid Environment)? _coverageContext;
+    private int _coverageSelectRevision;
+    private bool _focusCoverageFilter;
+    private FluentSelect<string, string>? _coverageFamilySelect;
     private IReadOnlyList<ReportProfile> _profiles = [];
     private string _profileKey = "", _reportScope = "";
     private bool _reportAttested;
@@ -395,7 +421,13 @@
     }
     private async Task LoadSelectedAsync()
     {
-        _connection = null; _preview = null; _request = null; _proof = null; _uncollected = [];
+        _connection = null; _preview = null; _request = null; _proof = null;
+        var coverageContext = (ProjectId, Side, _environmentId);
+        if (_coverageContext != coverageContext)
+        {
+            _coverageContext = coverageContext;
+            _coverageFamily = "All"; _coverageState = "All"; _coverageSelectRevision++;
+        }
         _scriptProducers = SelectedEnvironment is null ? [] : Scripts.Producers(SelectedEnvironment.Kind).Select(x => x.Id).ToArray();
         _producerChoices = SelectedEnvironment is null ? [] : (SelectedEnvironment.Kind == EnvironmentKind.M365Tenant ? GraphDiscoveryService.ConnectionProducerIds : []).Concat(_scriptProducers).ToArray();
         if (!_producerChoices.Contains(_producer)) { _producer = _producerChoices.FirstOrDefault() ?? GraphDiscoveryService.EntraProducerId; }
@@ -413,7 +445,6 @@
         if (SelectedEnvironment is not null)
         {
             if (!ScriptProducerSelected) { _connection = await Queries.ConnectionAsync(ProjectId, _environmentId, producerId: _producer); }
-            _uncollected = await Queries.UncollectedAsync(ProjectId, _environmentId);
         }
         _revision++;
     }
@@ -485,7 +516,52 @@
     private Task<PageResult<RunView>> LoadRunsAsync(PageRequest page, CancellationToken ct) => Queries.RunsAsync(ProjectId, _environmentId, page, ct);
     private Task<PageResult<RequestView>> LoadRequestsAsync(PageRequest page, CancellationToken ct) => Queries.RequestsAsync(ProjectId, _environmentId, page, ct);
     private Task<PageResult<JobView>> LoadJobsAsync(PageRequest page, CancellationToken ct) => Queries.JobsAsync(ProjectId, page, ct);
-    private Task<PageResult<CoverageView>> LoadCoverageAsync(PageRequest page, CancellationToken ct) => Queries.CoverageAsync(ProjectId, _environmentId, page, ct);
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusCoverageFilter && _coverageFamilySelect is not null)
+        {
+            _focusCoverageFilter = false;
+            await _coverageFamilySelect.FocusAsync(preventScroll: true);
+        }
+    }
+
+    private IReadOnlyList<string> CoverageFamilies => SelectedEnvironment is null ? [] : Catalog.Families
+        .Where(x => x.EnvironmentKind == SelectedEnvironment.Kind.ToString()
+            && x.Sections.Any(section => section.ProducerIds.Any(id => Catalog.Producers[id].Readiness == "SyntheticValidated")))
+        .Select(x => x.Id).Order(StringComparer.Ordinal).ToArray();
+    private string CoverageFamilyName(string family) => Text[$"CoverageFamily_{family}"];
+    private string CoverageFamilyLabel => _coverageFamily == "All" ? Text["All"] : CoverageFamilyName(_coverageFamily);
+    private string CoverageStateLabel => _coverageState == "All" ? Text["All"] : Text[_coverageState];
+    private void ChangeCoverageFamily(string value) => _coverageFamily = value;
+    private void ChangeCoverageState(string value) => _coverageState = value;
+    private void SelectCoverageCategory(StackedCategoryChart.Selection selection)
+    {
+        _coverageFamily = selection.StackKey; _coverageState = selection.SegmentKey;
+        _coverageSelectRevision++; _focusCoverageFilter = true;
+    }
+    private void ClearCoverageFilters()
+    {
+        _coverageFamily = "All"; _coverageState = "All";
+        _coverageSelectRevision++; _focusCoverageFilter = true;
+    }
+    private async Task<IReadOnlyList<StackedCategoryChart.Stack>> CoverageCategoriesAsync(CancellationToken ct)
+    {
+        var counts = await Queries.CoverageDistributionAsync(ProjectId, _environmentId, ct);
+        return counts.GroupBy(x => x.FamilyId, StringComparer.Ordinal).Select(group =>
+            new StackedCategoryChart.Stack(group.Key, CoverageFamilyName(group.Key), group.Select(count =>
+                new StackedCategoryChart.Segment(count.State.ToString(), Text[count.State.ToString()], count.Count, count.State switch
+                {
+                    CoverageUnitState.Complete => DataVizPalette.Success,
+                    CoverageUnitState.Partial => DataVizPalette.Warning,
+                    CoverageUnitState.Failed => DataVizPalette.Error,
+                    CoverageUnitState.NotPublished => DataVizPalette.Info,
+                    CoverageUnitState.NotApplicable => DataVizPalette.Color1,
+                    _ => DataVizPalette.Disabled
+                })).ToArray())).ToArray();
+    }
+    private Task<PageResult<CoverageUnitView>> LoadCoverageAsync(PageRequest page, CancellationToken ct) =>
+        Queries.CoverageUnitsAsync(ProjectId, _environmentId, _coverageFamily == "All" ? null : _coverageFamily,
+            _coverageState == "All" ? null : Enum.Parse<CoverageUnitState>(_coverageState), page, ct);
     private string RequestUrl(Guid id, string kind) => $"/api/projects/{ProjectId}/discovery/requests/{id}/{kind}";
     private string BundleUrl(string producerId) => $"/api/projects/{ProjectId}/discovery/{_environmentId}/scripts/{Uri.EscapeDataString(producerId)}/bundle";
     private const string OperatorSetupCommand = @".\graphsetup\Initialize-ClarityCollector.ps1 -OperatorTenantId 'OPERATOR_TENANT_GUID' -VaultName 'VAULT_NAME' -CertificateName 'CERTIFICATE_NAME' -DisplayName 'Clarity collector' -ReceiptPath '.\collector-receipt.json'";

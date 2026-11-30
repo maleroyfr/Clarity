@@ -35,6 +35,179 @@ public sealed class DiscoveryEndpointTests
         page.QuerySelector($"#{active}-panel")!.TextContent.ShouldNotBeNullOrWhiteSpace();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Coverage_chart_and_filtered_rows_use_the_same_latest_authorized_units(bool sql)
+    {
+        if (sql && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("CLARITY_TEST_SQL")))
+        {
+            Assert.Skip("SQL integration test skipped: set CLARITY_TEST_SQL to a disposable SQL Server (provided by CI).");
+        }
+        await using var app = new FoundationApplication(sql: sql);
+        var (project, otherProject) = await app.SeedAsync();
+        var environment = await SeedTenantAsync(app, project, Guid.NewGuid().ToString());
+        var otherEnvironment = await SeedTenantAsync(app, project, Guid.NewGuid().ToString());
+        var workspace = DevelopmentAuthenticationHandler.AlphaWorkspace;
+        var now = new DateTimeOffset(2026, 8, 1, 0, 0, 0, TimeSpan.Zero);
+        await using (var db = app.CreateUnscopedContext())
+        {
+            Add("applicationsSso.applications", "scope-00", CoverageStatus.Complete, true, now.AddDays(-1), environment);
+            for (var index = 0; index < 25; index++)
+            {
+                Add("applicationsSso.applications", $"scope-{index:00}", CoverageStatus.Partial, true, now, environment);
+            }
+            Add("applicationsSso.servicePrincipals", "complete", CoverageStatus.Complete, true, now, environment);
+            Add("applicationsSso.servicePrincipals", "unpublished", CoverageStatus.Complete, false, now, environment);
+            Add("applicationsSso.appRoleAssignments", "failed", CoverageStatus.Failed, true, now, environment);
+            Add("entra.users", "not-applicable", CoverageStatus.NotApplicable, true, now, environment);
+            Add("applicationsSso.applications", "foreign", CoverageStatus.Complete, true, now, otherEnvironment);
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            void Add(string capability, string scope, CoverageStatus coverage, bool published, DateTimeOffset started, Guid env)
+            {
+                var scopeJson = DiscoveryScope.Serialize(new("tenant", scope));
+                var scopeHash = DiscoveryScope.Hash(new("tenant", scope));
+                var run = new CollectionRun
+                {
+                    WorkspaceId = workspace,
+                    ProjectId = project,
+                    EnvironmentId = env,
+                    ExternalRunId = Guid.NewGuid(),
+                    ProducerId = "synthetic",
+                    ProducerVersion = "1.0.0",
+                    ScopeJson = scopeJson,
+                    ScopeHash = scopeHash,
+                    ManifestJson = "{}",
+                    ContentHash = new string('a', 64),
+                    State = CollectionRunState.Completed,
+                    StartedAtUtc = started,
+                    CompletedAtUtc = started.AddMinutes(1),
+                    ActorTenantId = Guid.NewGuid(),
+                    ActorObjectId = Guid.NewGuid(),
+                    CorrelationId = "synthetic"
+                };
+                db.CollectionRuns.Add(run);
+                db.SectionRuns.Add(new SectionRun
+                {
+                    WorkspaceId = workspace,
+                    RunId = run.Id,
+                    SectionId = capability,
+                    CapabilityId = capability,
+                    ScopeJson = scopeJson,
+                    ScopeHash = scopeHash,
+                    Coverage = coverage,
+                    ResultJson = "{}",
+                    PublishedAtUtc = published ? started.AddMinutes(1) : null,
+                    ObjectCount = 1
+                });
+            }
+        }
+
+        using var scope = app.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = new DefaultHttpContext
+        {
+            RequestServices = scope.ServiceProvider,
+            User = new ClaimsPrincipal(new ClaimsIdentity(
+            [
+                new Claim("tid", DevelopmentAuthenticationHandler.SyntheticTenant.ToString()),
+                new Claim("oid", DevelopmentAuthenticationHandler.Personas["reader"].ToString()),
+                new Claim(ClaimTypes.Name, "reader")
+            ], DevelopmentAuthenticationHandler.SchemeName))
+        };
+        var queries = scope.ServiceProvider.GetRequiredService<DiscoveryQueries>();
+        var counts = await queries.CoverageDistributionAsync(project, environment, TestContext.Current.CancellationToken);
+        counts.ShouldContain(new CoverageUnitCount("applicationsSso", CoverageUnitState.Partial, 25));
+        counts.ShouldContain(new CoverageUnitCount("applicationsSso", CoverageUnitState.Complete, 1));
+        counts.ShouldContain(new CoverageUnitCount("applicationsSso", CoverageUnitState.NotPublished, 1));
+        counts.ShouldContain(new CoverageUnitCount("applicationsSso", CoverageUnitState.Failed, 1));
+        counts.ShouldContain(new CoverageUnitCount("entra", CoverageUnitState.NotApplicable, 1));
+        counts.ShouldContain(x => x.State == CoverageUnitState.NotCollected);
+        var secondPage = await queries.CoverageUnitsAsync(project, environment, "applicationsSso", CoverageUnitState.Partial,
+            new(20, 20), TestContext.Current.CancellationToken);
+        secondPage.TotalCount.ShouldBe(25);
+        secondPage.Items.Count.ShouldBe(5);
+        secondPage.Items.ShouldAllBe(x => x.CapabilityId == "applicationsSso.applications" && x.State == CoverageUnitState.Partial);
+        var allPartial = await queries.CoverageUnitsAsync(project, environment, "applicationsSso", CoverageUnitState.Partial,
+            new(0, 100), TestContext.Current.CancellationToken);
+        allPartial.Items.ShouldContain(x => x.Observation!.LastValidAtUtc == now.AddMinutes(1));
+        var unpublished = await queries.CoverageUnitsAsync(project, environment, "applicationsSso", CoverageUnitState.NotPublished,
+            new(), TestContext.Current.CancellationToken);
+        unpublished.Items.ShouldHaveSingleItem().Observation!.Coverage.ShouldBeNull();
+        var absent = await queries.CoverageUnitsAsync(project, environment, null, CoverageUnitState.NotCollected,
+            new(0, 100), TestContext.Current.CancellationToken);
+        absent.Items.ShouldAllBe(x => x.Observation == null && x.State == CoverageUnitState.NotCollected);
+        await Should.ThrowAsync<AccessDeniedException>(() => queries.CoverageDistributionAsync(otherProject, environment));
+        await Should.ThrowAsync<AccessDeniedException>(() => queries.CoverageDistributionAsync(project, Guid.NewGuid()));
+        await Should.ThrowAsync<ArgumentException>(() => queries.CoverageUnitsAsync(project, environment, "invalid", null, new()));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Application_ranking_uses_one_snapshot_and_never_combines_duplicate_ids(bool sql)
+    {
+        if (sql && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("CLARITY_TEST_SQL")))
+        {
+            Assert.Skip("SQL integration test skipped: set CLARITY_TEST_SQL to a disposable SQL Server (provided by CI).");
+        }
+        await using var app = new FoundationApplication(sql: sql);
+        var (project, _) = await app.SeedAsync();
+        var tenant = Guid.NewGuid();
+        var environment = await SeedTenantAsync(app, project, tenant.ToString());
+        var workspace = DevelopmentAuthenticationHandler.AlphaWorkspace;
+        var context = new ApplicationUsageContext(ApplicationUsageFormat.SigninV2, tenant,
+            new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), new(2026, 2, 1, 0, 0, 0, TimeSpan.Zero),
+            new(2026, 2, 2, 0, 0, 0, TimeSpan.Zero), "", [], 100, false, true);
+        var snapshot = new ApplicationUsageSnapshot
+        {
+            WorkspaceId = workspace,
+            ProjectId = project,
+            EnvironmentId = environment,
+            ContextJson = JsonSerializer.Serialize(context, ContractJson.Options),
+            DiagnosticsJson = JsonSerializer.Serialize(new ApplicationUsageDiagnostics([], 0, 18, 18, 0, [], false), ContractJson.Options),
+            InterpretationHash = new string('c', 64),
+            ContentHash = new string('d', 64),
+            BlobName = $"{workspace:N}/synthetic.csv",
+            ActorTenantId = Guid.NewGuid(),
+            ActorObjectId = Guid.NewGuid(),
+            CorrelationId = "synthetic"
+        };
+        var duplicate = Guid.NewGuid().ToString();
+        await using (var db = app.CreateUnscopedContext())
+        {
+            db.ApplicationUsageSnapshots.Add(snapshot);
+            db.ApplicationUsageRows.AddRange(Enumerable.Range(1, 18).Select(line => new ApplicationUsageRow
+            {
+                WorkspaceId = workspace,
+                SnapshotId = snapshot.Id,
+                Line = line,
+                AppId = line <= 2 ? duplicate : line == 3 ? null : Guid.NewGuid().ToString(),
+                AppDisplayName = $"Synthetic {line}",
+                IdentifiableUsers = line == 4 ? null : line,
+                SuccessfulEvents = line == 5 ? null : line * 10
+            }));
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        using var scope = app.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = new DefaultHttpContext
+        {
+            RequestServices = scope.ServiceProvider,
+            User = new ClaimsPrincipal(new ClaimsIdentity(
+            [
+                new Claim("tid", DevelopmentAuthenticationHandler.SyntheticTenant.ToString()),
+                new Claim("oid", DevelopmentAuthenticationHandler.Personas["reader"].ToString()),
+                new Claim(ClaimTypes.Name, "reader")
+            ], DevelopmentAuthenticationHandler.SchemeName))
+        };
+        var service = scope.ServiceProvider.GetRequiredService<ApplicationUsageService>();
+        var ranks = await service.RankingAsync(project, snapshot.Id, ApplicationUsageMetric.SuccessfulEvents, TestContext.Current.CancellationToken);
+        ranks.Select(x => x.Count).ShouldBe(Enumerable.Range(9, 10).Reverse().Select(x => (long)x * 10));
+        ranks.ShouldNotContain(x => x.AppId == duplicate);
+        (await service.RowsAsync(project, snapshot.Id, new(), duplicate, TestContext.Current.CancellationToken)).TotalCount.ShouldBe(2);
+        await Should.ThrowAsync<ArgumentException>(() => service.RankingAsync(project, snapshot.Id, ApplicationUsageMetric.MixedEvents));
+    }
+
     [Fact]
     public async Task EveryDiscoveryBoundaryRejectsOtherWorkspaceAndReaderMutations()
     {
@@ -206,7 +379,7 @@ public sealed class DiscoveryEndpointTests
                 WorkspaceId = workspace,
                 SnapshotId = snapshot.Id,
                 Line = line,
-                AppId = line <= 2 ? paired : line == 3 ? ambiguous : foreign,
+                AppId = line <= 2 ? paired : line == 3 ? ambiguous : line == 4 ? foreign : Guid.NewGuid().ToString(),
                 AppDisplayName = line == 25 ? "Last synthetic application" : $"Synthetic application {line}",
                 MixedEvents = line,
                 IdentifiableUsers = 1
@@ -263,6 +436,16 @@ public sealed class DiscoveryEndpointTests
         var searched = await service.RowsAsync(project, snapshot.Id, new(Search: "Last synthetic"), TestContext.Current.CancellationToken);
         searched.TotalCount.ShouldBe(1);
         searched.Items.Single().Row.Line.ShouldBe(25);
+        var ranks = await service.RankingAsync(project, snapshot.Id, ApplicationUsageMetric.MixedEvents, TestContext.Current.CancellationToken);
+        ranks.Count.ShouldBe(10);
+        ranks.Select(x => x.Count).ShouldBe(Enumerable.Range(16, 10).Reverse().Select(x => (long)x));
+        ranks.ShouldNotContain(x => x.AppId == paired);
+        var filtered = await service.RowsAsync(project, snapshot.Id, new(), paired, TestContext.Current.CancellationToken);
+        filtered.TotalCount.ShouldBe(2);
+        filtered.Items.ShouldAllBe(x => x.Row.AppId == paired);
+        await Should.ThrowAsync<ArgumentException>(() => service.RankingAsync(project, snapshot.Id, ApplicationUsageMetric.SuccessfulEvents));
+        await Should.ThrowAsync<ArgumentException>(() => service.RowsAsync(project, snapshot.Id, new(), "not-an-app-id"));
+        await Should.ThrowAsync<AccessDeniedException>(() => service.RankingAsync(Guid.NewGuid(), snapshot.Id, ApplicationUsageMetric.Users));
         await Should.ThrowAsync<AccessDeniedException>(() => service.ConfirmAsync(project, snapshot.Id));
     }
 

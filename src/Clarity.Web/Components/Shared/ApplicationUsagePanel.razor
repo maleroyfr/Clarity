@@ -83,14 +83,35 @@
             @if (preview.Diagnostics.IssuesTruncated) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["IssuesTruncated"]</FluentText> }
         }
         <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold" Block="true">@Text["UsageRows"]</FluentText>
-        <ClarityGrid @key="preview.Snapshot.Id" TGridItem="ApplicationUsagePreviewRow"
-                     Load="@((page, ct) => Usage.RowsAsync(ProjectId, preview.Snapshot.Id, page, ct))"
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["UsageRankingHint"]</FluentText>
+        <FormRow>
+            <FluentSelect TOption="ApplicationUsageMetric" TValue="ApplicationUsageMetric" Items="@Metrics(preview.Context.Format)"
+                OptionText="@(metric => Text[$"UsageMetric_{metric}"])" Value="@_metric" ValueChanged="ChangeMetric"
+                Label="@Text["UsageMetric"]" Width="min(20rem, 100%)" Margin="@Margin.All0" />
+            <FluentTextInput @ref="_appFilterInput" Label="@Text["UsageAppFilter"]" @bind-Value="_appFilterInputValue"
+                Width="min(24rem, 100%)" Margin="@Margin.All0" Name="usage-app-id" AutoComplete="off" />
+            <FluentButton OnClick="ApplyAppFilter">@Text["ApplyFilter"]</FluentButton>
+            @if (_selectedAppId is not null)
+            {
+                <FluentText As="TextTag.Span">@Text["ActiveCategoryFilter"] : @_selectedAppId</FluentText>
+                <FluentButton OnClick="ClearAppFilter">@Text["ClearCategoryFilter"]</FluentButton>
+            }
+        </FormRow>
+        @if (_appFilterError) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Text["UsageInvalidAppFilter"]</FluentMessageBar> }
+        <FilteredCategoryChart @key="(preview.Snapshot.Id, _metric)" Title="@Text["UsageRankingTitle"]" Selected="@_selectedAppId"
+            Load="@((ct) => RankingAsync(preview.Snapshot.Id, _metric, ct))" SelectedChanged="SelectApplication" />
+        <ClarityGrid @key="(preview.Snapshot.Id, _selectedAppId)" TGridItem="ApplicationUsagePreviewRow"
+                     Load="@((page, ct) => Usage.RowsAsync(ProjectId, preview.Snapshot.Id, page, _selectedAppId, ct))"
                      GridTemplateColumns="@(preview.Context.Format == ApplicationUsageFormat.Legacy
                          ? "6rem minmax(12rem,1fr) 18rem 12rem 12rem 14rem 16rem"
                          : "6rem minmax(12rem,1fr) 18rem 12rem 12rem 11rem 11rem 11rem 16rem")">
             <Columns>
                 <TemplateColumn Title="@Text["Line"]" Context="item">@item.Row.Line</TemplateColumn>
-                <TemplateColumn Title="@Text["Name"]" Context="item">@(item.Row.AppDisplayName ?? Text["Unknown"].Value)</TemplateColumn>
+                <TemplateColumn Title="@Text["Name"]" Context="item">
+                    @if (item.RegistrationId.HasValue || item.ServicePrincipalId.HasValue)
+                    { <FluentLink Href="@($"/projects/{ProjectId}/inventory?side={Side}&object={item.RegistrationId ?? item.ServicePrincipalId}")">@(item.Row.AppDisplayName ?? Text["Unknown"].Value)</FluentLink> }
+                    else { @(item.Row.AppDisplayName ?? Text["Unknown"].Value) }
+                </TemplateColumn>
                 <TemplateColumn Title="AppId" Context="item">@(item.Row.AppId ?? Text["Unknown"].Value)</TemplateColumn>
                 <TemplateColumn Title="@Text["Status"]" Context="item">@Text[$"UsageMatch_{item.Match}"]</TemplateColumn>
                 <TemplateColumn Title="@Text["UsageUsers"]" Context="item">@Count(item.Row.IdentifiableUsers)</TemplateColumn>
@@ -131,18 +152,29 @@
 @code {
     [Parameter] public Guid ProjectId { get; set; }
     [Parameter] public Guid EnvironmentId { get; set; }
+    [Parameter] public EnvironmentRole Side { get; set; }
     [Parameter] public string TenantId { get; set; } = "";
     [Parameter] public bool CanImport { get; set; }
     [Parameter] public bool Storage { get; set; }
     private ApplicationUsageFormat _format = ApplicationUsageFormat.SigninV2;
     private string _start = "", _end = "", _exported = "", _domain = "", _excluded = "", _sampleLimit = "100";
     private bool _retainUsers, _attested;
+    private ApplicationUsageMetric _metric = ApplicationUsageMetric.Users;
+    private string? _selectedAppId;
+    private string _appFilterInputValue = "";
+    private bool _appFilterError, _focusAppFilter;
+    private FluentTextInput? _appFilterInput;
     private int _revision;
     private ApplicationUsagePreview? _preview;
 
     private Task<PageResult<ApplicationUsageSnapshotView>> LoadSnapshotsAsync(PageRequest page, CancellationToken ct) =>
         Usage.SnapshotsAsync(ProjectId, EnvironmentId, page with { Descending = true }, ct);
-    private Task PreviewAsync(Guid id) => RunAsync(async () => _preview = await Usage.PreviewAsync(ProjectId, id));
+    private Task PreviewAsync(Guid id) => RunAsync(async () =>
+    {
+        _metric = ApplicationUsageMetric.Users;
+        _selectedAppId = null; _appFilterInputValue = ""; _appFilterError = false;
+        _preview = await Usage.PreviewAsync(ProjectId, id);
+    });
     private Task UploadAsync(InputFileChangeEventArgs args) => RunAsync(async () =>
     {
         if (args.File.Size > ApplicationUsageReport.Limits.Bytes) { throw new ContractException("ReportFileTooLarge", CsvReportReader.FileName); }
@@ -151,6 +183,8 @@
         var id = await Usage.StageAsync(ProjectId, EnvironmentId, context, stream);
         _attested = false;
         _retainUsers = false;
+        _metric = ApplicationUsageMetric.Users;
+        _selectedAppId = null; _appFilterInputValue = ""; _appFilterError = false;
         _preview = await Usage.PreviewAsync(ProjectId, id);
         _revision++;
     });
@@ -161,6 +195,37 @@
         _revision++;
         await NotifySuccessAsync(Text["ChangesSaved"]);
     });
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusAppFilter && _appFilterInput is not null)
+        {
+            _focusAppFilter = false;
+            await _appFilterInput.FocusAsync(preventScroll: true);
+        }
+    }
+    private static ApplicationUsageMetric[] Metrics(ApplicationUsageFormat format) => format == ApplicationUsageFormat.Legacy
+        ? [ApplicationUsageMetric.Users, ApplicationUsageMetric.MixedEvents]
+        : [ApplicationUsageMetric.Users, ApplicationUsageMetric.SuccessfulEvents];
+    private void ChangeMetric(ApplicationUsageMetric metric) => _metric = metric;
+    private void SelectApplication(string id)
+    {
+        _selectedAppId = id; _appFilterInputValue = id; _appFilterError = false; _focusAppFilter = true;
+    }
+    private void ApplyAppFilter()
+    {
+        if (!Guid.TryParse(_appFilterInputValue, out var id) || id == Guid.Empty) { _appFilterError = true; return; }
+        _selectedAppId = id.ToString(); _appFilterInputValue = _selectedAppId; _appFilterError = false;
+    }
+    private void ClearAppFilter()
+    {
+        _selectedAppId = null; _appFilterInputValue = ""; _appFilterError = false; _focusAppFilter = true;
+    }
+    private async Task<IReadOnlyList<CategoryBarChart.Category>> RankingAsync(Guid snapshot, ApplicationUsageMetric metric, CancellationToken ct)
+    {
+        var ranks = await Usage.RankingAsync(ProjectId, snapshot, metric, ct);
+        return ranks.Select(rank => new CategoryBarChart.Category(rank.AppId,
+            $"{rank.DisplayName ?? Text["Unknown"].Value} · {rank.AppId}", rank.Count)).ToArray();
+    }
     private ApplicationUsageContext NewContext()
     {
         if (!Guid.TryParse(TenantId, out var tenant) || !int.TryParse(_sampleLimit, NumberStyles.None, CultureInfo.InvariantCulture, out var limit))

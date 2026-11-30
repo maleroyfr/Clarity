@@ -25,6 +25,12 @@ AppId in the selected environment only; missing and ambiguous matches remain
 visible. SigninLogs does not cover non-interactive or workload sign-ins and is
 not proof of effective access or that a missing application is unused.
 
+The snapshot preview ranks up to ten client AppIds by one reported metric. It
+does not combine rows: repeated or missing AppIds are omitted from the ranking
+and remain available in the paged detail. Users and successful events are shown
+only where reported; legacy mixed events have their own metric. Selecting a bar
+filters that snapshot's rows by AppId, and the same filter can be entered directly.
+
 The default import reconstructs an allowlisted aggregate-only CSV in memory
 before private storage. User samples and unknown columns never reach the retained
 artifact, rows, preview, logs or exports. The displayed SHA-256 identifies that

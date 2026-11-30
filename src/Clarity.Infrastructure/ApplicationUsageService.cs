@@ -8,6 +8,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Clarity.Infrastructure;
 
 public enum ApplicationUsageMatch { Unresolved, Matched, Ambiguous }
+public enum ApplicationUsageMetric { Users, SuccessfulEvents, MixedEvents }
+public sealed record ApplicationUsageRank(string AppId, string? DisplayName, long Count);
 public sealed record ApplicationUsageSnapshotView(Guid Id, Guid EnvironmentId, DateTimeOffset CreatedAtUtc,
     DateTimeOffset? ConfirmedAtUtc, DateTimeOffset? PurgedAtUtc, string ContentHash, ApplicationUsageContext Context);
 public sealed record ApplicationUsagePreviewRow(ApplicationUsageRow Row, ApplicationUsageMatch Match,
@@ -126,14 +128,23 @@ public sealed class ApplicationUsageService(IDbContextFactory<ClarityDbContext> 
         return new(View(snapshot), context, diagnostics, resolution, matched, samples, truncated);
     }
 
+    public Task<PageResult<ApplicationUsagePreviewRow>> RowsAsync(Guid projectId, Guid snapshotId, PageRequest page,
+        CancellationToken ct = default) => RowsAsync(projectId, snapshotId, page, null, ct);
+
     public async Task<PageResult<ApplicationUsagePreviewRow>> RowsAsync(Guid projectId, Guid snapshotId, PageRequest page,
-        CancellationToken ct = default)
+        string? appId, CancellationToken ct = default)
     {
         page.Validate();
+        if (appId is not null && (!Guid.TryParse(appId, out var parsed) || parsed == Guid.Empty))
+        {
+            throw new ArgumentException("Invalid application identifier.");
+        }
+        var normalizedAppId = appId is null ? null : Guid.Parse(appId).ToString();
         var project = await access.RequireAsync(projectId, WorkspaceOperation.Read, ct);
         await using var db = await factory.CreateDbContextAsync(ct);
         var snapshot = await SnapshotAsync(db, project, snapshotId, ct);
         var query = db.ApplicationUsageRows.AsNoTracking().Where(x => x.WorkspaceId == project.WorkspaceId && x.SnapshotId == snapshot.Id);
+        if (normalizedAppId is not null) { query = query.Where(x => x.AppId == normalizedAppId); }
         if (page.Search.Length > 0)
         {
             query = query.Where(x => x.AppId != null && x.AppId.Contains(page.Search)
@@ -142,6 +153,30 @@ public sealed class ApplicationUsageService(IDbContextFactory<ClarityDbContext> 
         var count = await query.CountAsync(ct);
         var rows = await query.OrderBy(x => x.Line).Skip(page.Start).Take(page.Count).ToListAsync(ct);
         return new(await MatchAsync(db, snapshot, rows, ct), count);
+    }
+
+    public async Task<IReadOnlyList<ApplicationUsageRank>> RankingAsync(Guid projectId, Guid snapshotId,
+        ApplicationUsageMetric metric, CancellationToken ct = default)
+    {
+        var project = await access.RequireAsync(projectId, WorkspaceOperation.Read, ct);
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var snapshot = await SnapshotAsync(db, project, snapshotId, ct);
+        var context = Context(snapshot);
+        if (!Enum.IsDefined(metric) || metric == ApplicationUsageMetric.SuccessfulEvents && context.Format != ApplicationUsageFormat.SigninV2
+            || metric == ApplicationUsageMetric.MixedEvents && context.Format != ApplicationUsageFormat.Legacy)
+        {
+            throw new ArgumentException("Metric is unavailable for this snapshot.");
+        }
+        var rows = db.ApplicationUsageRows.AsNoTracking().Where(x => x.WorkspaceId == project.WorkspaceId && x.SnapshotId == snapshot.Id);
+        var unique = rows.Where(row => row.AppId != null && rows.Count(other => other.AppId == row.AppId) == 1);
+        var values = metric switch
+        {
+            ApplicationUsageMetric.Users => unique.Select(x => new { x.AppId, x.AppDisplayName, Count = x.IdentifiableUsers }),
+            ApplicationUsageMetric.SuccessfulEvents => unique.Select(x => new { x.AppId, x.AppDisplayName, Count = x.SuccessfulEvents }),
+            _ => unique.Select(x => new { x.AppId, x.AppDisplayName, Count = x.MixedEvents })
+        };
+        var top = await values.Where(x => x.Count != null).OrderByDescending(x => x.Count).ThenBy(x => x.AppId).Take(10).ToListAsync(ct);
+        return top.Select(x => new ApplicationUsageRank(x.AppId!, x.AppDisplayName, x.Count!.Value)).ToArray();
     }
 
     public async Task ConfirmAsync(Guid projectId, Guid snapshotId, CancellationToken ct = default)

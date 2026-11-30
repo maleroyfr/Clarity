@@ -14,6 +14,9 @@ public sealed record JobView(Guid Id, CollectionJobKind Kind, CollectionRunState
     bool CancellationRequested, string? ErrorCode, string CorrelationId, DateTimeOffset CreatedAtUtc);
 public sealed record CoverageView(Guid RunId, string CapabilityId, string ScopeJson, CoverageStatus? Coverage,
     long? ObjectCount, long? RelationshipCount, DateTimeOffset? LastValidAtUtc, Guid? LastValidRunId, Guid SectionRunId);
+public enum CoverageUnitState { NotCollected, NotPublished, Complete, Partial, Failed, NotApplicable }
+public sealed record CoverageUnitView(string FamilyId, string CapabilityId, CoverageUnitState State, CoverageView? Observation);
+public sealed record CoverageUnitCount(string FamilyId, CoverageUnitState State, int Count);
 public sealed record ConnectionView(Guid Id, string Name, Guid TenantId, DateTimeOffset? TestedAtUtc, IReadOnlyList<SectionAccess> Checks);
 public sealed record PreviewView(RunView Run, IReadOnlyList<SectionResult> Sections, IReadOnlyList<ObjectRecord> Objects,
     IReadOnlyList<RelationshipRecord> Relationships, int NewObjects, int ExistingObjects, ReportDiagnostics? Report = null);
@@ -110,6 +113,145 @@ public sealed class DiscoveryQueries(IDbContextFactory<ClarityDbContext> factory
             .SelectMany(x => x.Sections).Where(x => x.ProducerIds.Any(id => catalog.Producers[id].Readiness == "SyntheticValidated"))
             .Select(x => x.Id).Except(collected, StringComparer.Ordinal).ToArray();
     }
+
+    public async Task<IReadOnlyList<CoverageUnitCount>> CoverageDistributionAsync(Guid projectId, Guid environmentId, CancellationToken ct = default)
+    {
+        var project = await access.RequireAsync(projectId, WorkspaceOperation.Read, ct);
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var expected = await ExpectedCoverageAsync(db, project, environmentId, ct);
+        var ids = expected.Keys.ToArray();
+        var latest = LatestCoverage(db, project, environmentId).Where(x => ids.Contains(x.CapabilityId));
+        var counts = await latest.GroupBy(x => new { x.CapabilityId, Published = x.PublishedAtUtc != null, x.Coverage })
+            .Select(group => new { group.Key.CapabilityId, group.Key.Published, group.Key.Coverage, Count = group.Count() })
+            .ToListAsync(ct);
+        var collected = counts.Select(x => x.CapabilityId).ToHashSet(StringComparer.Ordinal);
+        var units = counts.Select(x => new CoverageUnitCount(expected[x.CapabilityId],
+                State(x.Published, x.Coverage), x.Count))
+            .Concat(expected.Where(x => !collected.Contains(x.Key)).Select(x => new CoverageUnitCount(x.Value, CoverageUnitState.NotCollected, 1)));
+        return units.GroupBy(x => new { x.FamilyId, x.State })
+            .Select(group => new CoverageUnitCount(group.Key.FamilyId, group.Key.State, group.Sum(x => x.Count)))
+            .OrderBy(x => x.FamilyId, StringComparer.Ordinal).ThenBy(x => x.State).ToArray();
+    }
+
+    public async Task<PageResult<CoverageUnitView>> CoverageUnitsAsync(Guid projectId, Guid environmentId,
+        string? familyId, CoverageUnitState? state, PageRequest page, CancellationToken ct = default)
+    {
+        page.Validate();
+        if (state.HasValue && !Enum.IsDefined(state.Value)) { throw new ArgumentException("Invalid coverage state."); }
+        var project = await access.RequireAsync(projectId, WorkspaceOperation.Read, ct);
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var expected = await ExpectedCoverageAsync(db, project, environmentId, ct);
+        if (familyId is not null && !expected.Values.Contains(familyId, StringComparer.Ordinal))
+        {
+            throw new ArgumentException("Invalid coverage family.");
+        }
+        var ids = expected.Where(x => familyId is null || x.Value == familyId).Select(x => x.Key).ToArray();
+        var all = LatestCoverage(db, project, environmentId).Where(x => ids.Contains(x.CapabilityId));
+        var collected = await all.Select(x => x.CapabilityId).Distinct().ToListAsync(ct);
+        var missing = state is null or CoverageUnitState.NotCollected
+            ? ids.Except(collected, StringComparer.Ordinal).Where(id => id.Contains(page.Search, StringComparison.OrdinalIgnoreCase))
+                .Order(StringComparer.Ordinal).ToArray()
+            : [];
+        var observed = all.Where(x => x.CapabilityId.Contains(page.Search));
+        if (state == CoverageUnitState.NotCollected) { observed = observed.Where(_ => false); }
+        else if (state == CoverageUnitState.NotPublished) { observed = observed.Where(x => x.PublishedAtUtc == null); }
+        else if (state.HasValue)
+        {
+            var coverage = state.Value switch
+            {
+                CoverageUnitState.Complete => CoverageStatus.Complete,
+                CoverageUnitState.Partial => CoverageStatus.Partial,
+                CoverageUnitState.Failed => CoverageStatus.Failed,
+                CoverageUnitState.NotApplicable => CoverageStatus.NotApplicable,
+                _ => throw new ArgumentException("Invalid coverage state.")
+            };
+            observed = observed.Where(x => x.PublishedAtUtc != null && x.Coverage == coverage);
+        }
+        var total = missing.Length + await observed.CountAsync(ct);
+        var missingPage = missing.Skip(page.Start).Take(page.Count)
+            .Select(id => new CoverageUnitView(expected[id], id, CoverageUnitState.NotCollected, null)).ToList();
+        var remaining = page.Count - missingPage.Count;
+        if (remaining > 0)
+        {
+            var start = Math.Max(0, page.Start - missing.Length);
+            var ordered = page.Descending ? observed.OrderByDescending(x => x.CapabilityId).ThenBy(x => x.ScopeHash)
+                : observed.OrderBy(x => x.CapabilityId).ThenBy(x => x.ScopeHash);
+            var rows = await ordered.Skip(start).Take(remaining).ToListAsync(ct);
+            foreach (var row in rows)
+            {
+                var valid = await (from section in db.SectionRuns.AsNoTracking()
+                                   join run in db.CollectionRuns.AsNoTracking() on new { section.WorkspaceId, Id = section.RunId } equals new { run.WorkspaceId, run.Id }
+                                   where run.WorkspaceId == project.WorkspaceId && run.ProjectId == project.Id && run.EnvironmentId == environmentId
+                                       && section.CapabilityId == row.CapabilityId && section.ScopeHash == row.ScopeHash
+                                       && section.PublishedAtUtc != null && (section.Coverage == CoverageStatus.Complete || section.Coverage == CoverageStatus.Partial)
+                                   orderby run.CompletedAtUtc descending
+                                   select new { run.CompletedAtUtc, run.Id }).FirstOrDefaultAsync(ct);
+                var published = row.PublishedAtUtc is not null;
+                var view = new CoverageView(row.RunId, row.CapabilityId, row.ScopeJson, published ? row.Coverage : null,
+                    published ? row.ObjectCount : null, published ? row.RelationshipCount : null, valid?.CompletedAtUtc, valid?.Id, row.SectionRunId);
+                missingPage.Add(new(expected[row.CapabilityId], row.CapabilityId, State(published, row.Coverage), view));
+            }
+        }
+        return new(missingPage, total);
+    }
+
+    private async Task<Dictionary<string, string>> ExpectedCoverageAsync(ClarityDbContext db, Project project, Guid environmentId, CancellationToken ct)
+    {
+        var environment = await db.Environments.AsNoTracking().SingleOrDefaultAsync(x => x.WorkspaceId == project.WorkspaceId
+            && x.ProjectId == project.Id && x.Id == environmentId, ct) ?? throw new AccessDeniedException();
+        return catalog.Families.Where(x => x.EnvironmentKind == environment.Kind.ToString())
+            .SelectMany(family => family.Sections.Where(section => section.ProducerIds.Any(id => catalog.Producers[id].Readiness == "SyntheticValidated"))
+                .Select(section => (section.Id, FamilyId: family.Id)))
+            .ToDictionary(x => x.Id, x => x.FamilyId, StringComparer.Ordinal);
+    }
+
+    private sealed class LatestCoverageUnit
+    {
+        public required string CapabilityId { get; init; }
+        public required string ScopeHash { get; init; }
+        public required string ScopeJson { get; init; }
+        public Guid RunId { get; init; }
+        public Guid SectionRunId { get; init; }
+        public DateTimeOffset? PublishedAtUtc { get; init; }
+        public CoverageStatus Coverage { get; init; }
+        public long? ObjectCount { get; init; }
+        public long? RelationshipCount { get; init; }
+    }
+
+    private static IQueryable<LatestCoverageUnit> LatestCoverage(ClarityDbContext db, Project project, Guid environmentId)
+    {
+        var sections = from section in db.SectionRuns.AsNoTracking()
+                       join run in db.CollectionRuns.AsNoTracking() on new { section.WorkspaceId, Id = section.RunId } equals new { run.WorkspaceId, run.Id }
+                       where run.WorkspaceId == project.WorkspaceId && run.ProjectId == project.Id && run.EnvironmentId == environmentId
+                       select new { section, run };
+        return from candidate in sections
+               where candidate.section.Id == sections.Where(x => x.section.CapabilityId == candidate.section.CapabilityId
+                       && x.section.ScopeHash == candidate.section.ScopeHash)
+                   .OrderByDescending(x => x.run.StartedAtUtc).ThenByDescending(x => x.run.UploadedAtUtc)
+                   .ThenByDescending(x => x.run.Id).ThenByDescending(x => x.section.Id).Select(x => x.section.Id).First()
+               select new LatestCoverageUnit
+               {
+                   CapabilityId = candidate.section.CapabilityId,
+                   ScopeHash = candidate.section.ScopeHash,
+                   ScopeJson = candidate.section.ScopeJson,
+                   RunId = candidate.run.Id,
+                   SectionRunId = candidate.section.Id,
+                   PublishedAtUtc = candidate.section.PublishedAtUtc,
+                   Coverage = candidate.section.Coverage,
+                   ObjectCount = candidate.section.ObjectCount,
+                   RelationshipCount = candidate.section.RelationshipCount
+               };
+    }
+
+    private static CoverageUnitState State(bool published, CoverageStatus coverage) => !published
+        ? CoverageUnitState.NotPublished : coverage switch
+        {
+            CoverageStatus.Complete => CoverageUnitState.Complete,
+            CoverageStatus.Partial => CoverageUnitState.Partial,
+            CoverageStatus.Failed => CoverageUnitState.Failed,
+            CoverageStatus.NotApplicable => CoverageUnitState.NotApplicable,
+            _ => throw new InvalidOperationException("Unknown coverage status.")
+        };
 
     public async Task<ConnectionView?> ConnectionAsync(Guid projectId, Guid environmentId, CancellationToken ct = default,
         string producerId = GraphDiscoveryService.EntraProducerId)
