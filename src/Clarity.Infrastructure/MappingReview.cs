@@ -3,10 +3,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Clarity.Infrastructure;
 
-public sealed record MappingSelection(Guid Id, long Revision);
+public sealed record MappingSelection(Guid Id, long Revision, string? EvidenceStamp = null);
 public sealed record MappingRow(Guid Id, long Revision, MappingState State, AssociationRule Rule, Guid AdId, Guid EntraId,
     string AdLabel, string EntraLabel, string Forest, string Tenant);
 public sealed record CorrectionPreview(MappingSelection Original, Guid ReplacementId, string ReplacementLabel, string EvidenceStamp, MappingSelection? Existing);
+public sealed record MappingBatchPreview(IReadOnlyList<MappingSelection> Selection, bool Validate, int Count,
+    IReadOnlyList<ApplicationMappingReview> ApplicationReviews);
 
 public sealed class MappingReview(IDbContextFactory<ClarityDbContext> factory, IProjectAccess access, IWorkspaceContext scope)
 {
@@ -49,6 +51,23 @@ public sealed class MappingReview(IDbContextFactory<ClarityDbContext> factory, I
         return (await AffectedAsync(db, project, selected, validate, token)).Count;
     }
 
+    public async Task<MappingBatchPreview> PreviewBatchAsync(Guid projectId, IReadOnlyList<MappingSelection> selected, bool validate,
+        CancellationToken token = default)
+    {
+        var project = await access.RequireAsync(projectId, WorkspaceOperation.Qualify, token);
+        await using var db = await factory.CreateDbContextAsync(token);
+        var rows = await AffectedAsync(db, project, selected, validate, token);
+        var reviews = new List<ApplicationMappingReview>();
+        if (validate)
+        {
+            foreach (var row in rows.Where(ApplicationMapping.IsManualApplication))
+            { reviews.Add(await ApplicationMapping.ReviewAsync(db, project, row, token)); }
+        }
+        var stamps = reviews.ToDictionary(review => review.DecisionId, review => review.EvidenceStamp);
+        return new(selected.Select(item => item with { EvidenceStamp = stamps.GetValueOrDefault(item.Id) }).ToArray(),
+            validate, rows.Count, reviews);
+    }
+
     public async Task ApplyAsync(Guid projectId, IReadOnlyList<MappingSelection> selected, bool validate, int expectedCount, string reason,
         CancellationToken token = default)
     {
@@ -60,7 +79,14 @@ public sealed class MappingReview(IDbContextFactory<ClarityDbContext> factory, I
         var rows = await AffectedAsync(db, project, selected, validate, token);
         if (rows.Count != expectedCount) { throw new ConflictException(); }
         foreach (var row in rows)
-        { InventoryMatching.Record(db, row, validate ? MappingState.Validated : MappingState.Rejected, reason.Trim(), scope.Identity); }
+        {
+            if (validate && ApplicationMapping.IsManualApplication(row))
+            {
+                var stamp = selected.Single(item => item.Id == row.Id).EvidenceStamp;
+                await ApplicationMapping.RebaseAsync(db, project, row, stamp, token);
+            }
+            InventoryMatching.Record(db, row, validate ? MappingState.Validated : MappingState.Rejected, reason.Trim(), scope.Identity);
+        }
         await db.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
     }

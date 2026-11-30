@@ -27,6 +27,7 @@ public sealed class PublicationService(
         await DecisionReviewProjection.RefreshAsync(db, project.WorkspaceId, project.Id, affected, token);
         await RelationshipProjection.RefreshAsync(db, catalog, project.WorkspaceId, environmentId, token);
         await db.SaveChangesAsync(token);
+        await ApplicationMapping.RefreshAsync(db, project, environmentId, token);
         await InventoryMatching.RefreshAsync(db, project, token);
         await db.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
@@ -97,6 +98,7 @@ public sealed class PublicationService(
         }
         using (Stage("Publication.Matching"))
         {
+            await ApplicationMapping.RefreshAsync(db, project, run.EnvironmentId, cancellationToken);
             await InventoryMatching.RefreshAsync(db, project, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         }

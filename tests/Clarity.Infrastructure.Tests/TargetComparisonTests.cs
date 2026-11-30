@@ -117,6 +117,153 @@ public sealed class TargetComparisonTests
     }
 
     [SqlFact]
+    public async Task ApplicationCorrespondenceIsExplicitIsolatedAndSurvivesUnrelatedComparison()
+    {
+        await using var fixture = await DiscoveryFixture.CreateAsync();
+        var seed = await SeedAsync(fixture);
+        var ws = fixture.Workspace.Id;
+        var source = new InventoryObject
+        {
+            WorkspaceId = ws,
+            EnvironmentId = seed.Source,
+            Type = "application",
+            DisplayName = "Synthetic source",
+            Presence = InventoryPresence.Observed
+        };
+        var target = new InventoryObject
+        {
+            WorkspaceId = ws,
+            EnvironmentId = seed.Target,
+            Type = "application",
+            DisplayName = "Synthetic target",
+            Presence = InventoryPresence.Observed
+        };
+        var otherTarget = new InventoryObject
+        {
+            WorkspaceId = ws,
+            EnvironmentId = seed.Target,
+            Type = "application",
+            DisplayName = "Synthetic second target",
+            Presence = InventoryPresence.Observed
+        };
+        var wrongType = new InventoryObject
+        {
+            WorkspaceId = ws,
+            EnvironmentId = seed.Target,
+            Type = "servicePrincipal",
+            DisplayName = "Synthetic principal",
+            Presence = InventoryPresence.Observed
+        };
+        await using (var db = await fixture.Factory.CreateDbContextAsync())
+        {
+            db.InventoryObjects.AddRange(source, target, otherTarget, wrongType);
+            db.ExternalKeys.AddRange(
+                new ExternalKey
+                {
+                    WorkspaceId = ws,
+                    EnvironmentId = seed.Source,
+                    ObjectId = source.Id,
+                    Type = source.Type,
+                    Namespace = "microsoft.graph",
+                    ExternalId = Guid.NewGuid().ToString()
+                },
+                new ExternalKey
+                {
+                    WorkspaceId = ws,
+                    EnvironmentId = seed.Target,
+                    ObjectId = target.Id,
+                    Type = target.Type,
+                    Namespace = "microsoft.graph",
+                    ExternalId = Guid.NewGuid().ToString()
+                },
+                new ExternalKey
+                {
+                    WorkspaceId = ws,
+                    EnvironmentId = seed.Target,
+                    ObjectId = otherTarget.Id,
+                    Type = otherTarget.Type,
+                    Namespace = "microsoft.graph",
+                    ExternalId = Guid.NewGuid().ToString()
+                },
+                new ExternalKey
+                {
+                    WorkspaceId = ws,
+                    EnvironmentId = seed.Target,
+                    ObjectId = wrongType.Id,
+                    Type = wrongType.Type,
+                    Namespace = "microsoft.graph",
+                    ExternalId = Guid.NewGuid().ToString()
+                });
+            await db.SaveChangesAsync();
+        }
+        var mappings = new ApplicationMapping(fixture.Factory, fixture.Access, fixture.Scope);
+        var candidates = await mappings.CandidatesAsync(fixture.Project.Id, source.Id, new(Count: 1));
+        candidates.TotalCount.ShouldBe(2);
+        candidates.Items.ShouldHaveSingleItem().Id.ShouldBe(otherTarget.Id);
+        (await mappings.CandidatesAsync(fixture.Project.Id, source.Id, new(Search: "Synthetic target")))
+            .Items.ShouldHaveSingleItem().Id.ShouldBe(target.Id);
+        await Should.ThrowAsync<ArgumentException>(() => mappings.PreviewAsync(fixture.Project.Id, source.Id, wrongType.Id));
+        var stale = await mappings.PreviewAsync(fixture.Project.Id, source.Id, target.Id);
+        await using (var db = await fixture.Factory.CreateDbContextAsync())
+        {
+            await db.InventoryObjects.Where(i => i.Id == target.Id)
+                .ExecuteUpdateAsync(update => update.SetProperty(i => i.DisplayName, "Synthetic renamed target"));
+        }
+        await Should.ThrowAsync<ConflictException>(() => mappings.ConfirmAsync(fixture.Project.Id, Guid.NewGuid(), stale, "Stale preview"));
+        var preview = await mappings.PreviewAsync(fixture.Project.Id, source.Id, target.Id);
+        var operation = Guid.NewGuid();
+        var id = await mappings.ConfirmAsync(fixture.Project.Id, operation, preview, "Confirmed synthetic counterpart");
+        var sourceSheet = await new InventorySheet(fixture.Factory, fixture.Access).ReadAsync(fixture.Project.Id, source.Id);
+        sourceSheet.Associations.ShouldHaveSingleItem().OtherSide.ShouldBe(EnvironmentRole.Target);
+        var targetSheet = await new InventorySheet(fixture.Factory, fixture.Access).ReadAsync(fixture.Project.Id, target.Id);
+        targetSheet.Associations.ShouldHaveSingleItem().OtherSide.ShouldBe(EnvironmentRole.Source);
+        (await mappings.ConfirmAsync(fixture.Project.Id, operation, preview, "Confirmed synthetic counterpart")).ShouldBe(id);
+        await Should.ThrowAsync<ConflictException>(() => mappings.ConfirmAsync(fixture.Project.Id, operation, preview, "Changed replay"));
+        await Should.ThrowAsync<ConflictException>(() => mappings.ConfirmAsync(fixture.Project.Id, Guid.NewGuid(), preview, "Duplicate"));
+        await Should.ThrowAsync<AccessDeniedException>(() => mappings.PreviewAsync(fixture.Project.Id, target.Id, source.Id));
+
+        await Service(fixture).CompareAsync(fixture.Project.Id, seed.Source, seed.Target, Guid.NewGuid());
+        await using (var db = await fixture.Factory.CreateDbContextAsync())
+        {
+            (await db.MappingDecisions.SingleAsync(d => d.Id == id)).State.ShouldBe(MappingState.Validated);
+            await db.InventoryObjects.Where(i => i.Id == source.Id)
+                .ExecuteUpdateAsync(update => update.SetProperty(i => i.Presence, InventoryPresence.Deleted));
+            await ApplicationMapping.RefreshAsync(db, fixture.Project, seed.Source, default);
+            await db.SaveChangesAsync();
+            var changed = await db.MappingDecisions.AsNoTracking().SingleAsync(d => d.Id == id);
+            (changed.State, changed.Revision).ShouldBe((MappingState.ToReview, 2));
+            (await db.MappingRevisions.Where(r => r.DecisionId == id).OrderBy(r => r.Number).Select(r => r.Reason).ToListAsync())
+                .ShouldBe(["Confirmed synthetic counterpart", "AssociationEvidenceChanged"]);
+        }
+        var review = new MappingReview(fixture.Factory, fixture.Access, fixture.Scope);
+        await Should.ThrowAsync<ArgumentException>(() => review.ApplyAsync(fixture.Project.Id, [new(id, 2)], true, 1, "Still missing"));
+        await using (var db = await fixture.Factory.CreateDbContextAsync())
+        {
+            await db.InventoryObjects.Where(i => i.Id == source.Id)
+                .ExecuteUpdateAsync(update => update.SetProperty(i => i.Presence, InventoryPresence.Observed));
+        }
+        var reviewPreview = await review.PreviewBatchAsync(fixture.Project.Id, [new(id, 2)], true);
+        reviewPreview.Count.ShouldBe(1);
+        reviewPreview.ApplicationReviews.ShouldHaveSingleItem();
+        await Should.ThrowAsync<ConflictException>(() => review.ApplyAsync(fixture.Project.Id,
+            [reviewPreview.Selection.Single() with { EvidenceStamp = new string('0', 64) }], true, 1, "Stale basis"));
+        await review.ApplyAsync(fixture.Project.Id, reviewPreview.Selection, true, 1, "Reconfirmed current basis");
+        await using (var db = await fixture.Factory.CreateDbContextAsync())
+        {
+            var reconfirmed = await db.MappingDecisions.SingleAsync(d => d.Id == id);
+            (reconfirmed.State, reconfirmed.Revision).ShouldBe((MappingState.Validated, 3));
+        }
+        var other = await fixture.OtherWorkspaceAsync();
+        await Should.ThrowAsync<AccessDeniedException>(() => new ApplicationMapping(other.Factory, other.Access, other.Scope)
+            .PreviewAsync(other.Project.Id, source.Id, target.Id));
+        await using (var db = await fixture.Factory.CreateDbContextAsync())
+        {
+            await db.Members.ExecuteUpdateAsync(update => update.SetProperty(x => x.Role, WorkspaceRole.Reader));
+        }
+        await Should.ThrowAsync<AccessDeniedException>(() => mappings.PreviewAsync(fixture.Project.Id, source.Id, target.Id));
+    }
+
+    [SqlFact]
     [Trait("Recette", "R09")]
     public async Task ComparisonsAreWorkspaceIsolatedAndReadersCannotDocumentOrCompare()
     {

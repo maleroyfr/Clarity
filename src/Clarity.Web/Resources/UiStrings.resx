@@ -615,6 +615,13 @@
   <data name="Issue_SsoPrincipalTypeUnknown" xml:space="preserve"><value>Type de principal non fourni ou inconnu : référence conservée, couverture partielle.</value></data>
   <data name="Issue_SsoResourceMismatch" xml:space="preserve"><value>Une attribution ne correspond pas au principal de service interrogé. Relancez la section.</value></data>
   <data name="SsoQualification" xml:space="preserve"><value>Qualification des dépendances SSO</value></data>
+  <data name="ApplicationMappingTitle" xml:space="preserve"><value>Correspondance cible</value></data>
+  <data name="ApplicationMappingHint" xml:space="preserve"><value>Confirmez l’objet cible avec son propriétaire. Les identifiants peuvent différer ; ce rapprochement ne vérifie pas le fonctionnement.</value></data>
+  <data name="ApplicationMappingSearch" xml:space="preserve"><value>Rechercher un objet cible</value></data>
+  <data name="ApplicationMappingSelect" xml:space="preserve"><value>Sélectionner</value></data>
+  <data name="ApplicationMappingSelectNamed" xml:space="preserve"><value>Sélectionner {0} comme cible</value></data>
+  <data name="ApplicationMappingEmpty" xml:space="preserve"><value>Aucun objet cible observé</value></data>
+  <data name="ApplicationMappingConfirm" xml:space="preserve"><value>Confirmer la correspondance</value></data>
   <data name="SsoManualOnly" xml:space="preserve"><value>Constat du consultant pour cet objet et cet environnement, distinct des observations Microsoft Graph. Il ne prouve ni un SSO opérationnel ni un accès effectif. Décrivez les systèmes, populations et dépendances à conserver ou à adapter, sans secret.</value></data>
   <data name="SsoMetadataChanged" xml:space="preserve"><value>Les métadonnées SSO ont changé depuis cette qualification. Réexaminez le constat ; son historique reste conservé.</value></data>
   <data name="SsoBasisToComplete" xml:space="preserve"><value>Base de référence à compléter</value></data>

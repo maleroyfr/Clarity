@@ -48,6 +48,7 @@ public static class DiscoveryRegistration
         services.AddScoped<InventoryQueries>();
         services.AddScoped<InventorySheet>();
         services.AddScoped<MappingReview>();
+        services.AddScoped<ApplicationMapping>();
         services.AddScoped<SsoQualificationService>();
         services.AddScoped<TeamsQualificationService>();
         services.AddScoped<InventoryOverview>();

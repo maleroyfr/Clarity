@@ -48,6 +48,21 @@
         @if (_batch is { } batch)
         {
             <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">@Text["AffectedAssociations"] : @batch.Count · @Text[batch.Validate ? "Validated" : "Rejected"]</FluentMessageBar>
+            @foreach (var review in batch.ApplicationReviews)
+            {
+                <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@review.SourceLabel → @review.TargetLabel</FluentText>
+                @foreach (var (side, changes) in new[] { (EnvironmentRole.Source, review.SourceChanges), (EnvironmentRole.Target, review.TargetChanges) })
+                {
+                    @if (changes.Count > 0)
+                    {
+                        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text[side.ToString()] · @Text["ChangedFields"]</FluentText>
+                        <ul>
+                            @foreach (var change in changes)
+                            { <li>@ChangeField(change) : @ChangeValue(change, change.Before) → @ChangeValue(change, change.After)</li> }
+                        </ul>
+                    }
+                }
+            }
             <FluentButton OnClick="ApplyAsync" Disabled="@(Busy || batch.Count == 0 || string.IsNullOrWhiteSpace(_reason))">@Text["ConfirmDecisions"]</FluentButton>
         }
         @if (_original is { } original)
@@ -101,7 +116,7 @@
     [SupplyParameterFromQuery(Name = "state")] public string? State { get; set; }
     private static readonly string[] States = ["Queue", "Proposed", "ToReview", "Validated", "Rejected", "All"];
     private readonly Dictionary<Guid, MappingSelection> _selected = [];
-    private (MappingSelection[] Selection, bool Validate, int Count)? _batch;
+    private MappingBatchPreview? _batch;
     private MappingRow? _original;
     private CorrectionPreview? _correction;
     private ProofRef? _proof;
@@ -144,13 +159,18 @@
     {
         _batch = null;
         var rows = _selected.Values.ToArray();
-        _batch = (rows, validate, await Review.PreviewAsync(ProjectId, rows, validate));
+        _batch = await Review.PreviewBatchAsync(ProjectId, rows, validate);
     });
     private Task ApplyAsync() => RunAsync(async () =>
     {
-        var batch = _batch!.Value; _batch = null;
+        var batch = _batch!; _batch = null;
         await Review.ApplyAsync(ProjectId, batch.Selection, batch.Validate, batch.Count, _reason); await UpdatedAsync();
     });
+    private string ChangeField(BasisChange change) => change.Field == SsoDecisionBasis.BasisToComplete
+        ? Text["SsoBasisToComplete"].Value : change.Field;
+    private string? ChangeValue(BasisChange change, string? value) => value is null ? "∅"
+        : change.Field == DecisionBasis.PresenceField ? Text[value].Value
+        : change.Field == SsoDecisionBasis.BasisToComplete ? string.Format(Text["SsoBasisVersion"].Value, value) : value;
     private void BeginCorrection(MappingRow row) { ClearSelection(); _original = row; }
     private Task PreviewCorrectionAsync() => RunAsync(async () =>
     {

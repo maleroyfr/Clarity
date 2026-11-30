@@ -38,7 +38,7 @@ else
                 <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["DirectoryAssociations"]</FluentText>
                 @foreach (var a in sheet.Associations)
                 {
-                    <FluentText As="TextTag.Paragraph" Margin="@Margin.All0"><FluentLink Href="@Link(a.OtherId)">@(a.OtherName ?? a.OtherId.ToString())</FluentLink> · @Text[a.State.ToString()] · @Text[a.Rule.ToString()]
+                    <FluentText As="TextTag.Paragraph" Margin="@Margin.All0"><FluentLink Href="@($"/projects/{ProjectId}/inventory?side={a.OtherSide}&object={a.OtherId}")">@(a.OtherName ?? a.OtherId.ToString())</FluentLink> · @Text[a.State.ToString()] · @Text[a.Rule.ToString()]
                         <OpenButton OnClick="@(() => Show(ProofKind.Mapping, a.DecisionId))" Label="@($"{Text["Provenance"]} : {a.OtherName ?? a.OtherId.ToString()}")" /></FluentText>
                 }
             }
@@ -46,6 +46,10 @@ else
             {
                 <SsoQualificationPanel @key="(ProjectId, ObjectId)" ProjectId="ProjectId" ObjectId="ObjectId" Fields="sheet.Fields"
                                        ShowEvidence="@(id => Show(ProofKind.Observation, id))" />
+                @if (sheet.Side == EnvironmentRole.Source && sheet.Presence == InventoryPresence.Observed)
+                {
+                    <ApplicationMappingPanel @key="(ProjectId, ObjectId, nameof(ApplicationMappingPanel))" ProjectId="ProjectId" ObjectId="ObjectId" Changed="ReloadSheetAsync" />
+                }
             }
             @if (sheet.Type == "team" && sheet.Keys.Any(k => k.Namespace == "microsoft.graph"))
             {
@@ -119,6 +123,7 @@ else
     private ProofRef? _proof;
     private IReadOnlyList<MembershipPath>? _paths;
     protected override Task OnParametersSetAsync() => RunAsync(async () => { _sheet = null; _paths = null; _proof = null; _sheet = await Sheets.ReadAsync(ProjectId, ObjectId); });
+    private async Task ReloadSheetAsync() => _sheet = await Sheets.ReadAsync(ProjectId, ObjectId);
     private void Show(ProofKind kind, Guid id) => _proof = new(kind, id);
     private string Link(Guid id) => Navigation.GetUriWithQueryParameter("object", id);
     private Task PathsAsync(bool reverse) => RunAsync(async () => _paths = await Graph.MembershipsAsync(ProjectId, ObjectId, reverse));

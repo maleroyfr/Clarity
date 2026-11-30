@@ -7,7 +7,7 @@ namespace Clarity.Infrastructure;
 
 public sealed record SheetField(string Name, string Json, Guid ObservationId, bool Conflicting);
 public sealed record SheetAlias(string Namespace, string Value, DateTimeOffset From, DateTimeOffset? Until, Guid ObservationId);
-public sealed record SheetAssociation(Guid DecisionId, Guid OtherId, string? OtherName, MappingState State, AssociationRule Rule);
+public sealed record SheetAssociation(Guid DecisionId, Guid OtherId, string? OtherName, EnvironmentRole OtherSide, MappingState State, AssociationRule Rule);
 public sealed record ObjectSheetData(Guid Id, string Type, string? Name, string Environment, EnvironmentRole Side, InventoryPresence Presence,
     Guid? PresenceSection, IReadOnlyList<ExternalReference> Keys, IReadOnlyList<SheetField> Fields, IReadOnlyList<SheetAssociation> Associations);
 public sealed record SheetEdge(Guid Id, string Type, RelationshipOrigin Origin, bool Outgoing, Guid? OtherId, string OtherLabel,
@@ -36,10 +36,11 @@ public sealed class InventorySheet(IDbContextFactory<ClarityDbContext> factory, 
             .Select(v => new SheetField(v.Field, v.ValueJson, v.ObservationId, v.Conflicting)).ToListAsync(token);
         var associations = await (from m in db.MappingDecisions
                                   from i in Items(db, project)
+                                  join e in db.Environments on new { i.WorkspaceId, Id = i.EnvironmentId } equals new { e.WorkspaceId, e.Id }
                                   where m.WorkspaceId == project.WorkspaceId && m.ProjectId == projectId &&
                                      (m.AdObjectId == id && m.EntraObjectId == i.Id || m.EntraObjectId == id && m.AdObjectId == i.Id)
                                   orderby i.DisplayName, i.Id
-                                  select new SheetAssociation(m.Id, i.Id, i.DisplayName ?? i.UserPrincipalName, m.State, m.Rule)).ToListAsync(token);
+                                  select new SheetAssociation(m.Id, i.Id, i.DisplayName ?? i.UserPrincipalName, e.Role, m.State, m.Rule)).ToListAsync(token);
         return new(id, item.Type, item.DisplayName, environment.ExternalId, environment.Role, item.Presence,
             item.PresenceSectionId, keys, fields, associations);
     }

@@ -390,13 +390,21 @@ public sealed class TargetComparisonService(IDbContextFactory<ClarityDbContext> 
     {
         var ws = project.WorkspaceId;
         var kinds = rules.ToDictionary(r => r.Id);
+        var manual = (await db.MappingDecisions.AsNoTracking().Where(m => m.WorkspaceId == ws && m.ProjectId == project.Id
+            && m.Kind == MappingKind.SourceTarget && m.AdEnvironmentId == sourceEnv && m.EntraEnvironmentId == targetEnv
+            && m.ConsultantQualified && m.Rule == AssociationRule.ConsultantQualified)
+            .Select(m => new { m.AdObjectId, m.EntraObjectId }).ToListAsync(token))
+            .Select(m => (m.AdObjectId, m.EntraObjectId)).ToHashSet();
         var existing = await db.MappingDecisions.Where(m => m.WorkspaceId == ws && m.ProjectId == project.Id && m.Kind == MappingKind.SourceTarget
-            && m.AdEnvironmentId == sourceEnv && m.EntraEnvironmentId == targetEnv).ToDictionaryAsync(m => (m.AdObjectId, m.EntraObjectId), token);
+            && m.AdEnvironmentId == sourceEnv && m.EntraEnvironmentId == targetEnv
+            && !(m.ConsultantQualified && m.Rule == AssociationRule.ConsultantQualified))
+            .ToDictionaryAsync(m => (m.AdObjectId, m.EntraObjectId), token);
         foreach (var outcome in result.Outcomes.Where(o => o.Outcome is TargetOutcome.Matched or TargetOutcome.Ambiguous))
         {
             var candidates = outcome.Matches.Select(m => m.TargetId).Order().ToArray();
             foreach (var match in outcome.Matches)
             {
+                if (manual.Contains((outcome.SourceId, match.TargetId))) { continue; }
                 var rule = kinds[match.RuleId];
                 var associationRule = rule.Kind == TargetRuleKind.ComputedUpn ? AssociationRule.ComputedTargetUpn : AssociationRule.MappingRuleAttribute;
                 var proof = new[] { source.Observations.GetValueOrDefault((outcome.SourceId, rule.SourceField)),

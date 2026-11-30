@@ -164,6 +164,18 @@ identifier URI values are retained as hashes, not readable URLs. Unsupported
 federation, provisioning and policy settings require separate evidence and
 consultant review.
 
+For migration projects with an existing target tenant, a consultant can confirm
+an observed application or service-principal counterpart of the same type.
+Selection is explicit, never based on a display name or an assumed matching
+appId. The source-target mapping uses the existing decision history, requires a
+justification and rechecks the current evidence before confirmation. A material
+change in either recorded basis sends the mapping to review; another comparison
+does not replace this manual decision. The review preview identifies changed
+source and target facts, and a reconfirmation rejects a stale preview rather than
+silently rebasing it. The correspondence does not establish that
+the application was recreated, configured, or tested. Audit-only projects do
+not offer target correspondence.
+
 Apply the additive `SsoAssessments` migration explicitly; existing data is not
 rewritten. It includes composite workspace/project/environment/object/proof
 foreign keys, global EF filtering and SQL filter/block predicates. Azure deployment

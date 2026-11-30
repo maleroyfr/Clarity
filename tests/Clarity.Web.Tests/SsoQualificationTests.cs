@@ -9,6 +9,69 @@ namespace Clarity.Web.Tests;
 public sealed class SsoQualificationTests
 {
     [Fact]
+    public async Task CorrespondenceIsAvailableOnlyForConsultantsInMigrationProjectsWithAnExistingTarget()
+    {
+        await using var app = new FoundationApplication();
+        await app.SeedAsync();
+        var workspace = DevelopmentAuthenticationHandler.AlphaWorkspace;
+        var projects = new List<(Guid Project, Guid Item, ProjectScenario Scenario)>();
+        await using (var db = app.CreateUnscopedContext())
+        {
+            foreach (var scenario in new[] { ProjectScenario.TenantToTenant, ProjectScenario.CarveOut, ProjectScenario.CarveIn, ProjectScenario.AuditOnly })
+            {
+                var project = new Project { WorkspaceId = workspace, Name = $"Synthetic {scenario}", Scenario = scenario };
+                var source = new ProjectEnvironment
+                {
+                    WorkspaceId = workspace,
+                    ProjectId = project.Id,
+                    Kind = EnvironmentKind.M365Tenant,
+                    Role = EnvironmentRole.Source,
+                    ExternalId = Guid.NewGuid().ToString()
+                };
+                var target = new ProjectEnvironment
+                {
+                    WorkspaceId = workspace,
+                    ProjectId = project.Id,
+                    Kind = EnvironmentKind.M365Tenant,
+                    Role = EnvironmentRole.Target,
+                    TargetState = TargetState.Existing,
+                    ExternalId = Guid.NewGuid().ToString()
+                };
+                var item = new InventoryObject
+                {
+                    WorkspaceId = workspace,
+                    EnvironmentId = source.Id,
+                    Type = "application",
+                    DisplayName = "Synthetic application",
+                    Presence = InventoryPresence.Observed
+                };
+                db.AddRange(project, source, target, item, new ExternalKey
+                {
+                    WorkspaceId = workspace,
+                    EnvironmentId = source.Id,
+                    ObjectId = item.Id,
+                    Type = item.Type,
+                    Namespace = "microsoft.graph",
+                    ExternalId = Guid.NewGuid().ToString()
+                });
+                projects.Add((project.Id, item.Id, scenario));
+            }
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        using var consultant = await app.CreatePersonaClientAsync("consultant");
+        using var reader = await app.CreatePersonaClientAsync("reader");
+        foreach (var (project, item, scenario) in projects)
+        {
+            var url = $"/projects/{project}/inventory?object={item}";
+            var html = WebUtility.HtmlDecode(await consultant.GetStringAsync(url, TestContext.Current.CancellationToken));
+            if (scenario == ProjectScenario.AuditOnly) { html.ShouldNotContain("Correspondance cible"); }
+            else { html.ShouldContain("Correspondance cible"); }
+            var readOnly = WebUtility.HtmlDecode(await reader.GetStringAsync(url, TestContext.Current.CancellationToken));
+            readOnly.ShouldNotContain("Correspondance cible");
+        }
+    }
+
+    [Fact]
     public async Task SsoObjectSheetShowsFrenchManualProvenanceAndOnlyConsultantsCanEdit()
     {
         await using var app = new FoundationApplication();
