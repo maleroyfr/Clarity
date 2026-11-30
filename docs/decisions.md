@@ -71,6 +71,15 @@ and lists decisions filtered by kind, search prefix and **À revoir uniquement**
 revision, the justification, author and date, and either **À jour** or the changed
 fields with their before and after values.
 
+The **Applications à qualifier** backlog is separate from **À revoir**. It lists
+inventoried registrations and service principals without an SSO assessment,
+including objects absent from the latest scope but excluding confirmed deletions.
+When both linked objects have no assessment, the principal represents the pair and
+links to the registration. Each assessment remains specific to its object: once
+one is qualified, the other remains in the backlog until it is qualified too.
+Unlinked third-party principals and registrations are listed separately. The
+backlog is not a readiness or usage assessment.
+
 Reviewing goes through each decision's own workflow, which writes a new revision:
 
 - **Scope**: **Reconfirmer** records the same value and wave against the current

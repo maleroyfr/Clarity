@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Clarity.Infrastructure;
 
 public sealed record DecisionKindCount(DecisionKind Kind, int Total, int ToReview);
+public sealed record SsoBacklogRow(Guid ObjectId, string Label, string Type, InventoryPresence Presence,
+    Guid? LinkedObjectId, string? LinkedObjectLabel);
 
 /// <summary>
 /// One current consultant decision. <see cref="ValueKey"/> is a localization key; <see cref="Changes"/> lists the critical fields that
@@ -19,6 +21,47 @@ public sealed record DecisionRegisterRow(DecisionKind Kind, Guid ObjectId, Guid 
 /// </summary>
 public sealed class DecisionRegisterService(IDbContextFactory<ClarityDbContext> factory, IProjectAccess access, IWorkspaceContext scope)
 {
+    public async Task<int> SsoBacklogCountAsync(Guid projectId, EnvironmentRole side, CancellationToken token = default)
+    {
+        var project = await access.RequireAsync(projectId, WorkspaceOperation.Read, token);
+        await using var db = await factory.CreateDbContextAsync(token);
+        return await SsoBacklog(db, project, side).CountAsync(token);
+    }
+
+    public async Task<PageResult<SsoBacklogRow>> SsoBacklogAsync(Guid projectId, EnvironmentRole side, PageRequest page,
+        CancellationToken token = default)
+    {
+        page.Validate();
+        var project = await access.RequireAsync(projectId, WorkspaceOperation.Read, token);
+        await using var db = await factory.CreateDbContextAsync(token);
+        var query = SsoBacklog(db, project, side);
+        if (!string.IsNullOrWhiteSpace(page.Search))
+        {
+            var term = page.Search.Trim().ToUpperInvariant();
+            query = query.Where(i => i.SearchName != null && i.SearchName.StartsWith(term));
+        }
+        var links = SsoLinks(db, project);
+        var items = await query.OrderBy(i => i.DisplayName).ThenBy(i => i.Id).Skip(page.Start).Take(page.Count)
+            .Select(i => new
+            {
+                i.Id,
+                i.DisplayName,
+                i.Type,
+                i.Presence,
+                LinkedId = i.Type == "servicePrincipal"
+                    ? links.Where(r => r.EnvironmentId == i.EnvironmentId && r.FromObjectId == i.Id)
+                        .OrderBy(r => r.ToObjectId).Select(r => r.ToObjectId).FirstOrDefault()
+                    : links.Where(r => r.EnvironmentId == i.EnvironmentId && r.ToObjectId == i.Id)
+                        .OrderBy(r => r.FromObjectId).Select(r => r.FromObjectId).FirstOrDefault()
+            }).ToListAsync(token);
+        var linkedIds = items.Where(i => i.LinkedId.HasValue).Select(i => i.LinkedId!.Value).Distinct().ToArray();
+        var labels = await db.InventoryObjects.AsNoTracking().Where(i => i.WorkspaceId == project.WorkspaceId && linkedIds.Contains(i.Id))
+            .ToDictionaryAsync(i => i.Id, i => i.DisplayName, token);
+        return new(items.Select(i => new SsoBacklogRow(i.Id, i.DisplayName ?? i.Id.ToString(), i.Type, i.Presence,
+            i.LinkedId, i.LinkedId is { } id ? labels.GetValueOrDefault(id) ?? id.ToString() : null)).ToList(),
+            await query.CountAsync(token));
+    }
+
     public async Task<IReadOnlyList<DecisionKindCount>> SummaryAsync(Guid projectId, EnvironmentRole side, CancellationToken token = default)
     {
         var project = await access.RequireAsync(projectId, WorkspaceOperation.Read, token);
@@ -114,6 +157,23 @@ public sealed class DecisionRegisterService(IDbContextFactory<ClarityDbContext> 
         where i.WorkspaceId == project.WorkspaceId && e.ProjectId == project.Id && e.Role == side
             && (term == "" || i.SearchName != null && i.SearchName.StartsWith(term))
         select i;
+
+    private static IQueryable<InventoryRelationship> SsoLinks(ClarityDbContext db, Project project) =>
+        db.InventoryRelationships.AsNoTracking().Where(r => r.WorkspaceId == project.WorkspaceId && r.IsCurrent
+            && r.RelationType == "servicePrincipalForApplication" && r.FromObjectId != null && r.ToObjectId != null);
+
+    private static IQueryable<InventoryObject> SsoBacklog(ClarityDbContext db, Project project, EnvironmentRole side)
+    {
+        var eligible = Objects(db, project, side, "").Where(i => DecisionReview.SsoTypes.Contains(i.Type)
+            && i.Presence != InventoryPresence.Deleted);
+        var assessed = db.Assessments.AsNoTracking().Where(a => a.WorkspaceId == project.WorkspaceId && a.ProjectId == project.Id
+            && a.Kind == AssessmentKind.SsoDependency).Select(a => a.ObjectId);
+        var links = SsoLinks(db, project);
+        return eligible.Where(i => !assessed.Contains(i.Id)
+            && !(i.Type == "application" && links.Any(r => r.EnvironmentId == i.EnvironmentId && r.ToObjectId == i.Id
+                && eligible.Any(principal => principal.Id == r.FromObjectId && principal.Type == "servicePrincipal"
+                    && !assessed.Contains(principal.Id)))));
+    }
 
     private static async Task<PageResult<DecisionRegisterRow>> ScopeAsync(ClarityDbContext db, Project project, IQueryable<InventoryObject> objects,
         bool toReviewOnly, PageRequest page, CancellationToken token)

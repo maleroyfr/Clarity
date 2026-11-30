@@ -11,6 +11,29 @@
     @foreach (var count in _summary)
     { <li>@Text[$"DecisionKind_{count.Kind}"] : @count.Total.ToString("N0") · @Text["ToReview"] : @count.ToReview.ToString("N0")</li> }
 </ul>
+<FluentAccordion>
+    <FluentAccordionItem Header="@Text["SsoBacklogTitle", _ssoBacklogCount.ToString("N0")]" @bind-Expanded="_ssoBacklogExpanded">
+      @if (_ssoBacklogExpanded)
+      {
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["SsoBacklogHint"]</FluentText>
+        <ClarityGrid @key="(ProjectId, Side, _revision)" TGridItem="SsoBacklogRow"
+                     Load="@((p, ct) => Register.SsoBacklogAsync(ProjectId, Side, p, ct))">
+            <Columns>
+                <TemplateColumn Width="minmax(18rem,2fr)" Title="@Text["Name"]" Context="r"><FluentLink Href="@Sheet(r.ObjectId)">@r.Label</FluentLink></TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ObjectType"]" Context="r">@Text[$"ObjectType_{r.Type}"] · @Text[r.Presence.ToString()]</TemplateColumn>
+                <TemplateColumn Width="minmax(16rem,1fr)" Title="@Text["SsoLinkedObject"]" Context="r">
+                    @if (r.LinkedObjectId is { } linked) { <FluentLink Href="@Sheet(linked)">@r.LinkedObjectLabel</FluentLink> }
+                    else { @Text["NotApplicable"] }
+                </TemplateColumn>
+                <TemplateColumn Width="12rem" Title="@Text["Actions"]" Context="r">
+                    <FluentLink Href="@Sheet(r.ObjectId)">@Text[CanQualify ? "QualifyFromSheet" : "ObjectSheet"]</FluentLink>
+                </TemplateColumn>
+            </Columns>
+            <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["SsoBacklogEmpty"]</FluentText></EmptyContent>
+        </ClarityGrid>
+      }
+    </FluentAccordionItem>
+</FluentAccordion>
 <FormRow>
 <FluentSelect Width="min(20rem, 100%)" Margin="@Margin.All0" TOption="DecisionKind" TValue="DecisionKind" Label="@Text["DecisionKind"]" Items="@(Enum.GetValues<DecisionKind>())"
               OptionText="@(kind => Text[$"DecisionKind_{kind}"])" Value="@_kind" ValueChanged="ChangeKind" />
@@ -99,6 +122,8 @@
     [Parameter] public EnvironmentRole Side { get; set; }
     [Parameter] public bool CanQualify { get; set; }
     private IReadOnlyList<DecisionKindCount> _summary = [];
+    private int _ssoBacklogCount;
+    private bool _ssoBacklogExpanded;
     private DecisionKind _kind = DecisionKind.Scope;
     private bool _toReviewOnly = true;
     private string _search = "", _reason = "";
@@ -110,7 +135,11 @@
 
     protected override Task OnParametersSetAsync() => RunAsync(LoadAsync);
 
-    private async Task LoadAsync() => _summary = await Register.SummaryAsync(ProjectId, Side);
+    private async Task LoadAsync()
+    {
+        _summary = await Register.SummaryAsync(ProjectId, Side);
+        _ssoBacklogCount = await Register.SsoBacklogCountAsync(ProjectId, Side);
+    }
 
     private string Sheet(Guid id) => $"/projects/{ProjectId}/inventory?side={Side}&object={id}";
 

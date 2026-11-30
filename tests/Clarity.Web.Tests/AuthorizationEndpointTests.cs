@@ -325,6 +325,14 @@ internal sealed class FoundationApplication(string environment = "Testing", bool
     internal ClarityDbContext CreateScopedContext(params Guid[] workspaces) =>
         new TestContextFactory(_options, new WorkspaceScope(default, workspaces)).CreateDbContext();
 
+    internal DecisionRegisterService CreateDecisionRegister(string persona, bool useAdministrator = false)
+    {
+        var scope = new WorkspaceScope(new UserIdentity(DevelopmentAuthenticationHandler.SyntheticTenant,
+            DevelopmentAuthenticationHandler.Personas[persona]), [DevelopmentAuthenticationHandler.AlphaWorkspace]);
+        var factory = new TestContextFactory(useAdministrator ? _options : ApplicationOptions, scope);
+        return new DecisionRegisterService(factory, new StoredProjectAccess(factory, scope), scope);
+    }
+
     internal async Task<(Guid Alpha, Guid Beta)> SeedAsync()
     {
         await using var db = CreateUnscopedContext();

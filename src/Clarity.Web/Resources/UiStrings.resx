@@ -1061,6 +1061,10 @@
   <data name="DecisionRegister" xml:space="preserve"><value>Registre des décisions</value></data>
   <data name="DecisionRegisterHint" xml:space="preserve">  <value>Les collectes ne modifient pas les décisions. Les changements d’attributs signalent celles à réexaminer.</value></data>
   <data name="DecisionRegisterSummary" xml:space="preserve"><value>Synthèse des décisions</value></data>
+  <data name="SsoBacklogTitle" xml:space="preserve"><value>Applications à qualifier : {0}</value></data>
+  <data name="SsoBacklogHint" xml:space="preserve"><value>Une inscription et son principal non qualifiés sont regroupés. Chaque décision reste propre à son objet.</value></data>
+  <data name="SsoLinkedObject" xml:space="preserve"><value>Objet lié</value></data>
+  <data name="SsoBacklogEmpty" xml:space="preserve"><value>Aucune application à qualifier dans ce périmètre.</value></data>
   <data name="ToReviewOnly" xml:space="preserve"><value>À revoir uniquement</value></data>
   <data name="DecisionUpToDate" xml:space="preserve"><value>À jour</value></data>
   <data name="FlaggedSince" xml:space="preserve"><value>Signalée le</value></data>
