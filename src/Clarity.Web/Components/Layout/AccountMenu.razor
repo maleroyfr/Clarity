@@ -1,6 +1,6 @@
 @using System.Security.Claims
 
-<FluentProfileMenu Id="account-menu" Title="@Text["ProfileOf", DisplayName]" ImageInitials="@Initials" ImageSize="AvatarSize.Size28">
+<FluentProfileMenu Id="account-menu" Title="@Text["ProfileOf", DisplayName]" ImageInitials="@Initials" ImageSize="AvatarSize.Size32">
     <FluentProfilePopover Class="account-details" HeaderLabel="@Text[Local ? "LocalPersona" : "SignedInAccount"]"
                           FullName="@DisplayName" EMail="@Email" ImageInitials="@Initials" Width="min(20rem, 90vw)"
                           FooterTemplate="@(Local ? LocalAccountActions : null)" />

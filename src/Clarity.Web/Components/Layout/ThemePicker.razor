@@ -1,10 +1,10 @@
 @inject IThemeService Themes
 
 <FluentMenu>
-    <FluentMenuButton Id="theme-picker" IconOnly="true" Appearance="ButtonAppearance.Transparent"
-                      Color="@SystemColors.Neutral.ForegroundOnBrand"
-                      IconStart="@(new Icons.Regular.Size20.DarkTheme().WithColor(SystemColors.Neutral.ForegroundOnBrand))"
-                      Title="@Text["ThemePreference"]" aria-label="@Text["ThemePreference"]" />
+    @* An icon-only FluentMenuButton keeps its chevron; the documented trigger slot keeps the icon button square. *@
+    <FluentButton Id="theme-picker" slot="@FluentSlot.Trigger" IconOnly="true" Appearance="ButtonAppearance.Transparent"
+                  IconStart="@(new Icons.Regular.Size20.DarkTheme().WithColor(SystemColors.Neutral.ForegroundOnBrand))"
+                  Title="@Text["ThemePreference"]" aria-label="@Text["ThemePreference"]" />
     <FluentMenuList>
         @foreach (var mode in Modes)
         {
