@@ -43,7 +43,8 @@
     {
         _available = false;
         var project = await Foundation.GetProjectAsync(ProjectId);
-        if (project.Scenario == ProjectScenario.AuditOnly || !Authorization.Allows(project.WorkspaceId, WorkspaceOperation.Export)) { return; }
+        if (project.Scenario == ProjectScenario.AuditOnly || project.Status != ProjectStatus.Active
+            || !Authorization.Allows(project.WorkspaceId, WorkspaceOperation.Export)) { return; }
         _targets = (await Foundation.ListEnvironmentsAsync(ProjectId))
             .Where(e => e.Role == EnvironmentRole.Target && e.Kind == EnvironmentKind.M365Tenant).ToArray();
         _available = _targets.Count > 0;

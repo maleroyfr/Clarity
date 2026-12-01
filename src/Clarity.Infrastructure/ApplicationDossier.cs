@@ -94,7 +94,9 @@ public sealed class ApplicationDossier(IDbContextFactory<ClarityDbContext> facto
         if (values.Count == 0) { output.AppendLine(text["Dossier_NoConfiguration"]); }
         foreach (var value in values)
         {
-            output.AppendLine($"{Safe(value.Field)}: {Safe(value.ValueJson)}{(value.Conflicting ? " · " + text["Dossier_Conflict"] : "")}");
+            var key = "Field_" + value.Field;
+            var label = text[key];
+            output.AppendLine($"{Safe(label == key ? value.Field : label)}: {Safe(value.ValueJson)}{(value.Conflicting ? " · " + text["Dossier_Conflict"] : "")}");
         }
         output.AppendLine().AppendLine(text["Dossier_Checklist"]);
         foreach (var key in new[] { "Dossier_CheckOwnership", "Dossier_CheckIdentity", "Dossier_CheckAccess", "Dossier_CheckConfiguration",

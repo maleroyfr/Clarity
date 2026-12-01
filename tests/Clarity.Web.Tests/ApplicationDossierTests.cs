@@ -107,6 +107,13 @@ public sealed class ApplicationDossierTests
                     WorkspaceId = workspace,
                     ObjectId = item.Id,
                     ObservationId = observation.Id,
+                    Field = "webRedirectUriHashes",
+                    ValueJson = "[\"synthetic-hash\"]"
+                }, new CurrentValue
+                {
+                    WorkspaceId = workspace,
+                    ObjectId = item.Id,
+                    ObservationId = observation.Id,
                     Field = "unrelatedPrivateField",
                     ValueJson = "\"must-not-appear\""
                 }, new Assessment
@@ -147,6 +154,8 @@ public sealed class ApplicationDossierTests
             content.ShouldContain("Aucun script");
             content.ShouldContain("Identifiant technique");
             content.ShouldContain("À revoir");
+            content.ShouldContain("Empreintes SHA-256 des URI de redirection Web");
+            content.ShouldNotContain("webRedirectUriHashes");
             content.ShouldNotContain("must-not-appear");
             (await reader.GetAsync(url, TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
             (await administrator.GetAsync(url, TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
@@ -156,6 +165,18 @@ public sealed class ApplicationDossierTests
         var foreign = fixtures[1];
         var crossProject = $"/api/projects/{fixtures[0].Project.Id}/discovery/applications/{foreign.Item.Id}/dossier?targetEnvironmentId={foreign.Target.Id}";
         (await consultant.GetAsync(crossProject, TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        await using (var db = app.CreateUnscopedContext())
+        {
+            var archived = await db.Projects.SingleAsync(p => p.Id == fixtures[0].Project.Id, TestContext.Current.CancellationToken);
+            archived.Archive();
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        var archivedFixture = fixtures[0];
+        var html = WebUtility.HtmlDecode(await consultant.GetStringAsync(
+            $"/projects/{archivedFixture.Project.Id}/inventory?object={archivedFixture.Item.Id}", TestContext.Current.CancellationToken));
+        html.ShouldNotContain("Dossier de préparation applicative");
+        var archivedUrl = $"/api/projects/{archivedFixture.Project.Id}/discovery/applications/{archivedFixture.Item.Id}/dossier?targetEnvironmentId={archivedFixture.Target.Id}";
+        (await consultant.GetAsync(archivedUrl, TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         await using var verification = app.CreateUnscopedContext();
         (await verification.AuditEvents.CountAsync(a => a.Action == "ApplicationDossier.Downloaded", TestContext.Current.CancellationToken))
             .ShouldBe(3);
