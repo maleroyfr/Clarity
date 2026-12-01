@@ -132,8 +132,18 @@
             <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["UsageSampleLimitHint"]</FluentText>
             <ul>@foreach (var sample in preview.Samples)
             {
-                <li>@Text["Line"] @sample.Line · @(sample.User.DisplayName ?? Text["Unknown"].Value) · @(sample.User.UserPrincipalName ?? sample.User.UserId)
-                    · @(sample.User.UserId is null ? Text["UsageIdentityUpn"] : Text["UsageIdentityId"]) · @Text[$"UsageUserMatch_{sample.Match}"]</li>
+                <li>@Text["Line"] @sample.Line ·
+                    @if (sample.UserObjectId is { } userId)
+                    { <FluentLink Href="@($"/projects/{ProjectId}/inventory?side={Side}&object={userId}")">@(sample.User.DisplayName ?? sample.User.UserPrincipalName ?? sample.User.UserId ?? Text["Unknown"].Value)</FluentLink> }
+                    else { @(sample.User.DisplayName ?? Text["Unknown"].Value) }
+                    · @(sample.User.UserPrincipalName ?? sample.User.UserId)
+                    · @(sample.User.UserId is null ? Text["UsageIdentityUpn"] : Text["UsageIdentityId"]) · @Text[$"UsageUserMatch_{sample.Match}"]
+                    @if (sample.UserObjectId.HasValue)
+                    {
+                        <span> · @Text["ScopeDecisionValue"] : @(sample.Scope.HasValue ? Text[$"ScopeDecision_{sample.Scope}"].Value : Text["ScopeUnqualified"].Value)</span>
+                        @if (sample.Scope.HasValue) { <span> · @Text["MigrationWave"] : @(sample.Wave ?? Text["NoWave"].Value)</span> }
+                    }
+                </li>
             }</ul>
             @if (preview.SamplesTruncated) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["UsagePreviewLimited"]</FluentText> }
         }
@@ -191,7 +201,7 @@
     private Task ConfirmAsync() => RunAsync(async () =>
     {
         await Usage.ConfirmAsync(ProjectId, _preview!.Snapshot.Id);
-        _preview = await Usage.PreviewAsync(ProjectId, _preview.Snapshot.Id);
+        _preview = await Usage.PreviewAsync(ProjectId, _preview.Snapshot.Id, _selectedAppId);
         _revision++;
         await NotifySuccessAsync(Text["ChangesSaved"]);
     });
@@ -207,19 +217,22 @@
         ? [ApplicationUsageMetric.Users, ApplicationUsageMetric.MixedEvents]
         : [ApplicationUsageMetric.Users, ApplicationUsageMetric.SuccessfulEvents];
     private void ChangeMetric(ApplicationUsageMetric metric) => _metric = metric;
-    private void SelectApplication(string id)
+    private Task SelectApplication(string id) => SetFilterAsync(id, true);
+    private Task ApplyAppFilter()
     {
-        _selectedAppId = id; _appFilterInputValue = id; _appFilterError = false; _focusAppFilter = true;
+        if (!Guid.TryParse(_appFilterInputValue, out var id) || id == Guid.Empty) { _appFilterError = true; return Task.CompletedTask; }
+        return SetFilterAsync(id.ToString(), false);
     }
-    private void ApplyAppFilter()
+    private Task ClearAppFilter() => SetFilterAsync(null, true);
+    private Task SetFilterAsync(string? appId, bool focus) => RunAsync(async () =>
     {
-        if (!Guid.TryParse(_appFilterInputValue, out var id) || id == Guid.Empty) { _appFilterError = true; return; }
-        _selectedAppId = id.ToString(); _appFilterInputValue = _selectedAppId; _appFilterError = false;
-    }
-    private void ClearAppFilter()
-    {
-        _selectedAppId = null; _appFilterInputValue = ""; _appFilterError = false; _focusAppFilter = true;
-    }
+        var current = _preview ?? throw new ConflictException();
+        var filtered = current.Context.RetainUserDetails && current.Snapshot.PurgedAtUtc is null
+            ? await Usage.PreviewAsync(ProjectId, current.Snapshot.Id, appId) : current;
+        if (!ReferenceEquals(_preview, current)) { return; }
+        _preview = filtered;
+        _selectedAppId = appId; _appFilterInputValue = appId ?? ""; _appFilterError = false; _focusAppFilter = focus;
+    });
     private async Task<IReadOnlyList<CategoryBarChart.Category>> RankingAsync(Guid snapshot, ApplicationUsageMetric metric, CancellationToken ct)
     {
         var ranks = await Usage.RankingAsync(ProjectId, snapshot, metric, ct);

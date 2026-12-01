@@ -1453,7 +1453,7 @@
   <data name="UsageUserMatch_Ambiguous" xml:space="preserve"><value>Utilisateur ambigu</value></data>
   <data name="UsageIdentityUpn" xml:space="preserve"><value>Rapprochement par UPN normalisé</value></data>
   <data name="UsageIdentityId" xml:space="preserve"><value>Rapprochement par identifiant utilisateur</value></data>
-  <data name="UsageSampleLimitHint" xml:space="preserve"><value>Échantillon limité, sans preuve d'accès effectif ni de dépendance complète.</value></data>
+  <data name="UsageSampleLimitHint" xml:space="preserve"><value>Échantillon limité aux 50 premières observations du filtre, sans preuve d'accès effectif ni de dépendance complète. Le périmètre indiqué est une décision, pas une migration constatée.</value></data>
   <data name="UsagePreviewLimited" xml:space="preserve"><value>Aperçu limité aux 50 premiers utilisateurs.</value></data>
   <data name="UsageConfirmHint" xml:space="preserve"><value>La confirmation conserve cet import comme observation distincte, sans modifier l'inventaire ni les décisions.</value></data>
   <data name="UsageConfirm" xml:space="preserve"><value>Confirmer l'observation</value></data>

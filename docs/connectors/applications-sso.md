@@ -156,6 +156,13 @@ and service principal resolve to that AppId, counts appear on the registration
 only, while both objects retain their separate decisions. Missing, ambiguous
 and duplicate observations are not zeros and are shown as unattributed.
 
+For imports with explicit user-detail consent, the bounded preview shows at most
+50 sampled observations for the selected application filter. A uniquely resolved
+same-environment user links to its inventory object and its current scope decision
+and wave, if recorded. Unmatched and ambiguous users are not assigned a scope.
+These decisions are not evidence that a user has migrated, and the sample is not
+configured access or complete population coverage.
+
 A version-2 decision basis includes appId, audience, service-principal type,
 enabled state, assignment requirement, configured SSO mode, recreation-relevant
 application configuration and supported owner, assignment and grant relations.

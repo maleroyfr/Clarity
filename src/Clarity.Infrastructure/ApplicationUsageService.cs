@@ -14,7 +14,8 @@ public sealed record ApplicationUsageSnapshotView(Guid Id, Guid EnvironmentId, D
     DateTimeOffset? ConfirmedAtUtc, DateTimeOffset? PurgedAtUtc, string ContentHash, ApplicationUsageContext Context);
 public sealed record ApplicationUsagePreviewRow(ApplicationUsageRow Row, ApplicationUsageMatch Match,
     Guid? RegistrationId, Guid? ServicePrincipalId);
-public sealed record ApplicationUsageSample(int Line, ApplicationUsageUser User, ApplicationUsageMatch Match, Guid? UserObjectId);
+public sealed record ApplicationUsageSample(int Line, ApplicationUsageUser User, ApplicationUsageMatch Match, Guid? UserObjectId,
+    ScopeValue? Scope, string? Wave);
 public sealed record ApplicationUsageResolutionCounts(int Matched, int Unresolved, int Ambiguous);
 public sealed record ApplicationUsagePreview(ApplicationUsageSnapshotView Snapshot, ApplicationUsageContext Context,
     ApplicationUsageDiagnostics Diagnostics, ApplicationUsageResolutionCounts Resolution, IReadOnlyList<ApplicationUsagePreviewRow> Rows,
@@ -109,8 +110,15 @@ public sealed class ApplicationUsageService(IDbContextFactory<ClarityDbContext> 
         }
     }
 
-    public async Task<ApplicationUsagePreview> PreviewAsync(Guid projectId, Guid snapshotId, CancellationToken ct = default)
+    public Task<ApplicationUsagePreview> PreviewAsync(Guid projectId, Guid snapshotId, CancellationToken ct = default) =>
+        PreviewAsync(projectId, snapshotId, null, ct);
+
+    public async Task<ApplicationUsagePreview> PreviewAsync(Guid projectId, Guid snapshotId, string? appId, CancellationToken ct = default)
     {
+        if (appId is not null && (!Guid.TryParse(appId, out var parsed) || parsed == Guid.Empty))
+        {
+            throw new ContractException("UsageInvalidAppFilter", "appId");
+        }
         var project = await access.RequireAsync(projectId, WorkspaceOperation.Read, ct);
         await using var db = await factory.CreateDbContextAsync(ct);
         var snapshot = await SnapshotAsync(db, project, snapshotId, ct);
@@ -121,8 +129,9 @@ public sealed class ApplicationUsageService(IDbContextFactory<ClarityDbContext> 
         var resolution = await ResolutionAsync(db, snapshot, sourceRows, ct);
         var rows = await sourceRows.OrderBy(x => x.Line).Take(20).ToListAsync(ct);
         var matched = await MatchAsync(db, snapshot, rows, ct);
+        var normalizedAppId = appId is null ? null : Guid.Parse(appId).ToString();
         var (samples, truncated) = context.RetainUserDetails && snapshot.PurgedAtUtc is null
-            ? await SamplesAsync(db, snapshot, context, ct) : (Array.Empty<ApplicationUsageSample>(), false);
+            ? await SamplesAsync(db, snapshot, context, normalizedAppId, ct) : (Array.Empty<ApplicationUsageSample>(), false);
         Audit(db, project.WorkspaceId, snapshot.Id, "ApplicationUsagePreviewed", Correlation());
         await db.SaveChangesAsync(ct);
         return new(View(snapshot), context, diagnostics, resolution, matched, samples, truncated);
@@ -304,7 +313,7 @@ public sealed class ApplicationUsageService(IDbContextFactory<ClarityDbContext> 
     }
 
     private async Task<(ApplicationUsageSample[], bool)> SamplesAsync(ClarityDbContext db, ApplicationUsageSnapshot snapshot,
-        ApplicationUsageContext context, CancellationToken ct)
+        ApplicationUsageContext context, string? appId, CancellationToken ct)
     {
         await using var source = await store.OpenAsync(snapshot.WorkspaceId, snapshot.BlobName, ct);
         await using var bounded = new LimitedReadStream(source, ApplicationUsageReport.Limits.Bytes);
@@ -316,7 +325,8 @@ public sealed class ApplicationUsageService(IDbContextFactory<ClarityDbContext> 
             throw new ConflictException();
         }
         var converted = ApplicationUsageReport.Convert(bytes, context);
-        var sampled = converted.Rows.SelectMany(row => row.Users.Select(user => (row.Line, User: user))).Take(51).ToArray();
+        var sampled = converted.Rows.Where(row => appId is null || string.Equals(row.AppId, appId, StringComparison.OrdinalIgnoreCase))
+            .SelectMany(row => row.Users.Select(user => (row.Line, User: user))).Take(51).ToArray();
         var visible = sampled.Take(50).ToArray();
         var userIds = visible.Where(x => x.User.UserId is not null).Select(x => x.User.UserId!).Distinct().ToArray();
         var upns = visible.Where(x => x.User.UserId is null && x.User.UserPrincipalName is not null)
@@ -342,9 +352,17 @@ public sealed class ApplicationUsageService(IDbContextFactory<ClarityDbContext> 
                 : byUpn.Where(x => string.Equals(x.Key, entry.User.UserPrincipalName, StringComparison.OrdinalIgnoreCase))
                     .Select(x => x.ObjectId).Distinct().ToArray();
             var state = matches.Length switch { 0 => ApplicationUsageMatch.Unresolved, 1 => ApplicationUsageMatch.Matched, _ => ApplicationUsageMatch.Ambiguous };
-            return new ApplicationUsageSample(entry.Line, entry.User, state, matches.Length == 1 ? matches[0] : null);
+            return (entry.Line, entry.User, State: state, ObjectId: matches.Length == 1 ? (Guid?)matches[0] : null);
         }).ToArray();
-        return (result, sampled.Length > visible.Length);
+        var objectIds = result.Where(x => x.ObjectId.HasValue).Select(x => x.ObjectId!.Value).Distinct().ToArray();
+        var decisions = await db.ScopeDecisions.AsNoTracking().Where(d => d.WorkspaceId == snapshot.WorkspaceId
+            && d.ProjectId == snapshot.ProjectId && d.EnvironmentId == snapshot.EnvironmentId && objectIds.Contains(d.ObjectId))
+            .Select(d => new { d.ObjectId, d.Value, d.Wave }).ToDictionaryAsync(d => d.ObjectId, ct);
+        return (result.Select(entry =>
+        {
+            var decision = entry.ObjectId is { } objectId && decisions.TryGetValue(objectId, out var found) ? found : null;
+            return new ApplicationUsageSample(entry.Line, entry.User, entry.State, entry.ObjectId, decision?.Value, decision?.Wave);
+        }).ToArray(), sampled.Length > visible.Length);
     }
 
     private void Audit(ClarityDbContext db, Guid workspaceId, Guid resourceId, string action, string correlation) =>

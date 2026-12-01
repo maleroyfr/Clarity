@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Clarity.Contracts;
 using Clarity.Core;
 using Microsoft.EntityFrameworkCore;
@@ -83,6 +84,75 @@ public sealed class ApplicationUsageTests
         }
         await Should.ThrowAsync<AccessDeniedException>(() => service.ConfirmAsync(fixture.Project.Id, id));
         (await service.PreviewAsync(fixture.Project.Id, id)).Rows.ShouldHaveSingleItem();
+    }
+
+    [SqlFact]
+    public async Task ConsentedSamplesFilterBeforeTheLimitAndShowOnlyResolvedUserScope()
+    {
+        await using var fixture = await DiscoveryFixture.CreateAsync();
+        var environment = await AddTenantAsync(fixture);
+        var ws = fixture.Workspace.Id;
+        var includedId = Guid.NewGuid().ToString();
+        var excludedId = Guid.NewGuid().ToString();
+        var unknownId = Guid.NewGuid().ToString();
+        var included = new InventoryObject { WorkspaceId = ws, EnvironmentId = environment.Id, Type = "user", Presence = InventoryPresence.Observed };
+        var excluded = new InventoryObject { WorkspaceId = ws, EnvironmentId = environment.Id, Type = "user", Presence = InventoryPresence.Observed };
+        await using (var db = await fixture.Factory.CreateDbContextAsync())
+        {
+            db.InventoryObjects.AddRange(included, excluded);
+            db.ExternalKeys.AddRange(Key(included, includedId), Key(excluded, excludedId));
+            db.ScopeDecisions.AddRange(Decision(included, ScopeValue.Include, "Wave 1"), Decision(excluded, ScopeValue.Exclude, null));
+            await db.SaveChangesAsync();
+        }
+        var otherApp = Guid.NewGuid().ToString();
+        var firstUsers = Enumerable.Repeat(includedId, 51).ToArray();
+        var secondUsers = new[] { includedId, excludedId, unknownId };
+        var csv = "AppDisplayName,AppId,NombreConnexions,UtilisateursUniques,PremiereConnexion,DerniereConnexion,DetailUsers\r\n"
+            + Row(App, firstUsers) + Row(otherApp, secondUsers);
+        var service = Service(fixture, new MemoryArtifactStore());
+        var snapshot = await service.StageAsync(fixture.Project.Id, environment.Id,
+            Context with { RetainUserDetails = true, SampleLimit = 60 }, new MemoryStream(Encoding.UTF8.GetBytes(csv)));
+        var all = await service.PreviewAsync(fixture.Project.Id, snapshot);
+        all.Samples.Count.ShouldBe(50);
+        all.SamplesTruncated.ShouldBeTrue();
+        var filtered = await service.PreviewAsync(fixture.Project.Id, snapshot, otherApp);
+        filtered.Samples.Count.ShouldBe(3);
+        filtered.SamplesTruncated.ShouldBeFalse();
+        (filtered.Samples[0].UserObjectId, filtered.Samples[0].Scope, filtered.Samples[0].Wave)
+            .ShouldBe((included.Id, ScopeValue.Include, "Wave 1"));
+        (filtered.Samples[1].UserObjectId, filtered.Samples[1].Scope, filtered.Samples[1].Wave)
+            .ShouldBe((excluded.Id, ScopeValue.Exclude, null));
+        filtered.Samples[2].Match.ShouldBe(ApplicationUsageMatch.Unresolved);
+        filtered.Samples[2].Scope.ShouldBeNull();
+        var aggregate = await service.StageAsync(fixture.Project.Id, environment.Id,
+            Context with { SampleLimit = 60 }, new MemoryStream(Encoding.UTF8.GetBytes(csv)));
+        (await service.PreviewAsync(fixture.Project.Id, aggregate, otherApp)).Samples.ShouldBeEmpty();
+
+        ExternalKey Key(InventoryObject user, string externalId) => new()
+        {
+            WorkspaceId = ws,
+            EnvironmentId = environment.Id,
+            ObjectId = user.Id,
+            Namespace = "microsoft.graph",
+            Type = "user",
+            ExternalId = externalId
+        };
+        ScopeDecision Decision(InventoryObject user, ScopeValue value, string? wave) => new()
+        {
+            WorkspaceId = ws,
+            ProjectId = fixture.Project.Id,
+            EnvironmentId = environment.Id,
+            ObjectId = user.Id,
+            Value = value,
+            Wave = wave,
+            Fingerprint = new string('a', 64),
+            Revision = 1
+        };
+        static string Row(string appId, string[] users)
+        {
+            var json = JsonSerializer.Serialize(users.Select(userId => new { UserId = userId }));
+            return $"App,{appId},3,3,2026-01-02T00:00:00Z,2026-01-03T00:00:00Z,\"{json.Replace("\"", "\"\"")}\"\r\n";
+        }
     }
 
     [SqlFact]
