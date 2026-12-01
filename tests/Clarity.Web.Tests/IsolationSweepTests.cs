@@ -42,6 +42,7 @@ public sealed partial class IsolationSweepTests
         new("GET", "/api/workspaces"),
         new("POST", "/api/workspaces", _ => JsonContent.Create(new WorkspaceInput(Guid.NewGuid(), "Synthetic hostile client"))),
         new("POST", "/api/workspaces/{workspaceId:guid}/archive"),
+        new("POST", "/api/workspaces/{workspaceId:guid}/delete", _ => JsonContent.Create(new DeletionInput("Beta"))),
         new("GET", "/api/workspaces/{workspaceId:guid}/projects"),
         new("POST", "/api/workspaces/{workspaceId:guid}/projects",
             _ => JsonContent.Create(new ProjectInput(Guid.NewGuid(), "Synthetic hostile project", ProjectScenario.AuditOnly, ""))),

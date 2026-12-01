@@ -13,7 +13,7 @@ public sealed class SafeExceptionHandler(ILogger<SafeExceptionHandler> logger) :
             FileExpiredException => StatusCodes.Status410Gone,
             Clarity.Infrastructure.DiscoveryConfigurationException or Clarity.Infrastructure.GraphReadException =>
                 StatusCodes.Status503ServiceUnavailable,
-            ConflictException => StatusCodes.Status409Conflict,
+            ConflictException or ClientDeletionBlockedException => StatusCodes.Status409Conflict,
             Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 } } =>
                 StatusCodes.Status409Conflict,
             ArgumentException or Clarity.Contracts.ContractException or Microsoft.AspNetCore.Antiforgery.AntiforgeryValidationException => StatusCodes.Status400BadRequest,

@@ -13,7 +13,7 @@ public sealed record RecentProject(Guid Id, string Name, string ClientName, Proj
 public sealed record WorkspaceHome(IReadOnlyList<RecentProject> Recent, IReadOnlyList<ClientWorkspace> Clients);
 
 public sealed class FoundationService(
-    IDbContextFactory<ClarityDbContext> factory, WorkspaceAuthorization authorization, IWorkspaceContext scope)
+    IDbContextFactory<ClarityDbContext> factory, WorkspaceAuthorization authorization, IWorkspaceContext scope, ClientDeletionService clientDeletion)
 {
     public async Task<WorkspaceHome> GetHomeAsync(CancellationToken cancellationToken = default)
     {
@@ -76,9 +76,10 @@ public sealed class FoundationService(
         }
         var workspace = new ClientWorkspace { Id = operationId, Name = name.Trim() };
         await using var db = await factory.CreateDbContextAsync(cancellationToken);
-        var existing = await db.Workspaces.SingleOrDefaultAsync(x => x.Id == operationId, cancellationToken);
+        var existing = await db.Workspaces.IgnoreQueryFilters([QueryFilters.Retired]).SingleOrDefaultAsync(x => x.Id == operationId, cancellationToken);
         if (existing is not null)
         {
+            if (existing.Status == WorkspaceStatus.Deleted) { throw new ConflictException(); }
             // Creation provenance, not today's membership, fixes the meaning of a retry.
             var access = await db.AuditEvents.SingleOrDefaultAsync(x => x.WorkspaceId == operationId
                 && x.Action == "WorkspaceCreatorAccessGranted", cancellationToken);
@@ -118,6 +119,22 @@ public sealed class FoundationService(
         workspace.Archive();
         AddAudit(db, workspaceId, "WorkspaceArchived", workspaceId);
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>What still blocks the deletion of a client, for platform administrators.</summary>
+    public async Task<ClientDeletionReadiness> GetWorkspaceDeletionAsync(Guid workspaceId, CancellationToken cancellationToken = default)
+    {
+        await authorization.RefreshAsync(cancellationToken);
+        await authorization.DemandAsync(workspaceId, WorkspaceOperation.AdministerPlatform);
+        return await clientDeletion.InspectAsync(scope.Identity, workspaceId, cancellationToken);
+    }
+
+    /// <summary>Deletes an archived client without projects; see <see cref="ClientDeletionService"/>.</summary>
+    public async Task DeleteWorkspaceAsync(Guid workspaceId, string confirmationName, CancellationToken cancellationToken = default)
+    {
+        await authorization.RefreshAsync(cancellationToken);
+        await authorization.DemandAsync(workspaceId, WorkspaceOperation.AdministerPlatform);
+        await clientDeletion.DeleteAsync(scope.Identity, workspaceId, confirmationName, cancellationToken);
     }
 
     public Task<PageResult<Project>> ListProjectsAsync(Guid workspaceId, PageRequest request, CancellationToken cancellationToken = default) =>
@@ -174,7 +191,7 @@ public sealed class FoundationService(
         await authorization.RefreshAsync(cancellationToken);
         await authorization.DemandAsync(workspaceId, WorkspaceOperation.Qualify);
         await using var db = await factory.CreateDbContextAsync(cancellationToken);
-        await DemandActiveWorkspaceAsync(db, workspaceId, cancellationToken);
+        await using var fence = await WorkspaceFence.EnterActiveAsync(db, workspaceId, cancellationToken);
         var project = new Project { Id = operationId, WorkspaceId = workspaceId, Name = name.Trim(), Scenario = scenario, Description = description };
         var existing = await db.Projects.SingleOrDefaultAsync(x => x.WorkspaceId == workspaceId && x.Id == operationId, cancellationToken);
         if (existing is not null)
@@ -185,6 +202,7 @@ public sealed class FoundationService(
         db.Projects.Add(project);
         AddAudit(db, workspaceId, "ProjectCreated", project.Id);
         await db.SaveChangesAsync(cancellationToken);
+        await fence.CommitAsync(cancellationToken);
         return project;
     }
 
@@ -262,7 +280,7 @@ public sealed class FoundationService(
             await authorization.DemandAsync(workspaceId, WorkspaceOperation.ManageMembers);
         }
         await using var db = await factory.CreateDbContextAsync(cancellationToken);
-        await DemandActiveWorkspaceAsync(db, workspaceId, cancellationToken);
+        await using var fence = await WorkspaceFence.EnterActiveAsync(db, workspaceId, cancellationToken);
         var member = await db.Members.SingleOrDefaultAsync(x => x.WorkspaceId == workspaceId && x.TenantId == identity.TenantId && x.ObjectId == identity.ObjectId, cancellationToken);
         if (member is null)
         {
@@ -279,6 +297,7 @@ public sealed class FoundationService(
         }
         AddAudit(db, workspaceId, "WorkspaceMemberAssigned", member.Id);
         await db.SaveChangesAsync(cancellationToken);
+        await fence.CommitAsync(cancellationToken);
     }
 
     private static void DemandOperationId(Guid id)

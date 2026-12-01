@@ -29,6 +29,7 @@ public sealed class GraphDiscoveryService(IDbContextFactory<ClarityDbContext> fa
             throw new ArgumentException("A declared Microsoft 365 tenant GUID is required.");
         }
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await using var fence = await WorkspaceFence.EnterActiveAsync(db, project.WorkspaceId, cancellationToken);
         await PublicationService.LockEnvironmentAsync(db, project.WorkspaceId, tenant, cancellationToken);
         var connection = await db.Connections.SingleOrDefaultAsync(x => x.WorkspaceId == project.WorkspaceId
             && x.TenantId == tenant && x.ProducerId == producerId, cancellationToken);

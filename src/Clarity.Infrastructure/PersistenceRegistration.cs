@@ -11,6 +11,7 @@ public static class PersistenceRegistration
             (provider, options) => options.UseSqlServer(connectionString)
                 .AddInterceptors(new WorkspaceConnectionInterceptor(provider.GetRequiredService<Clarity.Core.IWorkspaceContext>())),
             ServiceLifetime.Scoped);
+        services.AddSingleton(new ClientDeletionService(scope => new JobContextFactory(connectionString, scope), TimeProvider.System));
         return services;
     }
 }

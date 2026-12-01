@@ -158,6 +158,11 @@ Entra authentication. Use the staged statements in `infra/bootstrap-sql.sql`:
    management or permission to alter RLS. Do not grant audit update. Audit delete
    exists only for [retention](retention-deletion.md); the RLS block predicate
    `Security.AuditRetention` makes SQL refuse to delete events younger than 29 days.
+   Delete on `ClientWorkspaces`, `Members` and `Connections` exists only for
+   [client deletion](retention-deletion.md#client-deletion); RLS block predicates
+   refuse it unless the client is already a deletion tombstone. Existing
+   deployments re-apply these three `GRANT` lines after the `ClientDeletion`
+   migration.
 4. Replace the final zero GUIDs with the first platform administrator's `tid`/`oid`
    and insert that row. This is an operator bootstrap, not startup seeding.
    Platform administration still grants no inventory access: create a client and

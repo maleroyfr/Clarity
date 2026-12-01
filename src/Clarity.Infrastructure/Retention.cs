@@ -26,12 +26,14 @@ public sealed class RetentionOptions
         project.Status == ProjectStatus.Archived && project.ArchivedAtUtc is { } archived && archived.AddDays(ArchivedProjectDays) <= now;
 }
 
-public sealed record RetentionSweep(int Workspaces, int RawFiles, int ExportJobs, int AuditEvents, int OrphanFiles, int DeletionDue, int Failures);
+public sealed record RetentionSweep(int Workspaces, int RawFiles, int ExportJobs, int AuditEvents, int OrphanFiles, int DeletionDue, int Failures,
+    int TombstonesRetired = 0);
 
 /// <summary>
 /// Applies <see cref="RetentionOptions"/> workspace by workspace as the system actor. Files are always deleted before the metadata that records
 /// them as purged, and every step only acts on rows still due, so an interrupted sweep is completed by the next one. Projects being deleted are
-/// left to their deletion job.
+/// left to their deletion job. A deleted client keeps only its audit events and a nameless tombstone: its events are purged without a new
+/// audit event (which would renew the tombstone forever), and the tombstone is removed once no event remains.
 /// </summary>
 public sealed class RetentionSweeper(string connectionString, IArtifactStore artifacts, IExportStore exports, RetentionOptions options,
     TimeProvider time, ILogger<RetentionSweeper> logger)
@@ -44,24 +46,27 @@ public sealed class RetentionSweeper(string connectionString, IArtifactStore art
         var correlation = Guid.NewGuid().ToString("N");
         using var scope = logger.BeginScope(new Dictionary<string, object> { ["CorrelationId"] = correlation });
         var now = time.GetUtcNow();
-        List<Guid> workspaces;
+        List<(Guid Id, bool Deleted)> workspaces;
         await using (var db = new JobContextFactory(connectionString, new WorkspaceScope(default, [], IsPlatformAdmin: true)).CreateDbContext())
         {
-            workspaces = await db.Workspaces.AsNoTracking().OrderBy(x => x.Id).Select(x => x.Id).ToListAsync(cancellationToken);
+            workspaces = (await db.Workspaces.AsNoTracking().IgnoreQueryFilters([QueryFilters.Retired]).OrderBy(x => x.Id)
+                .Select(x => new { x.Id, Deleted = x.Status == WorkspaceStatus.Deleted }).ToListAsync(cancellationToken))
+                .Select(x => (x.Id, x.Deleted)).ToList();
         }
         var total = new RetentionSweep(workspaces.Count, 0, 0, 0, 0, 0, 0);
-        foreach (var ws in workspaces)
+        foreach (var (ws, deleted) in workspaces)
         {
             try
             {
-                var sweep = await SweepAsync(ws, now, correlation, cancellationToken);
+                var sweep = deleted ? await SweepDeletedAsync(ws, now, correlation, cancellationToken) : await SweepAsync(ws, now, correlation, cancellationToken);
                 total = total with
                 {
                     RawFiles = total.RawFiles + sweep.RawFiles,
                     ExportJobs = total.ExportJobs + sweep.ExportJobs,
                     AuditEvents = total.AuditEvents + sweep.AuditEvents,
                     OrphanFiles = total.OrphanFiles + sweep.OrphanFiles,
-                    DeletionDue = total.DeletionDue + sweep.DeletionDue
+                    DeletionDue = total.DeletionDue + sweep.DeletionDue,
+                    TombstonesRetired = total.TombstonesRetired + sweep.TombstonesRetired
                 };
             }
             catch (Exception exception) when (exception is Azure.RequestFailedException or IOException or HttpRequestException or SqlException
@@ -72,9 +77,31 @@ public sealed class RetentionSweeper(string connectionString, IArtifactStore art
             }
         }
         logger.LogInformation(
-            "Retention sweep: {Workspaces} workspaces, {RawFiles} raw files, {ExportJobs} exports, {AuditEvents} audit events, {OrphanFiles} orphan files purged; {DeletionDue} projects due for deletion; {Failures} failures",
-            total.Workspaces, total.RawFiles, total.ExportJobs, total.AuditEvents, total.OrphanFiles, total.DeletionDue, total.Failures);
+            "Retention sweep: {Workspaces} workspaces, {RawFiles} raw files, {ExportJobs} exports, {AuditEvents} audit events, {OrphanFiles} orphan files purged; {DeletionDue} projects due for deletion; {TombstonesRetired} deleted clients retired; {Failures} failures",
+            total.Workspaces, total.RawFiles, total.ExportJobs, total.AuditEvents, total.OrphanFiles, total.DeletionDue, total.TombstonesRetired, total.Failures);
         return total;
+    }
+
+    private async Task<RetentionSweep> SweepDeletedAsync(Guid ws, DateTimeOffset now, string correlation, CancellationToken ct)
+    {
+        var factory = new JobContextFactory(connectionString, new WorkspaceScope(default, [ws]));
+        var audit = await PurgeAuditAsync(factory, ws, now, correlation, ct, record: false);
+        if (audit > 0)
+        {
+            logger.LogInformation("Purged {AuditEvents} audit events of deleted client {WorkspaceId}", audit, ws);
+        }
+        var orphans = await PurgeOrphansAsync(factory, ws, now, ct);
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var retired = false;
+        try
+        {
+            retired = await ClientDeletionService.RetireAsync(db, ws, ct);
+        }
+        catch (Exception exception) when (exception is DbUpdateException or SqlException { Number: 547 })
+        {
+            logger.LogWarning("Deleted client {WorkspaceId} still has rows; its tombstone is kept for review", ws);
+        }
+        return new RetentionSweep(1, 0, 0, audit, orphans, 0, 0, retired ? 1 : 0);
     }
 
     private async Task<RetentionSweep> SweepAsync(Guid ws, DateTimeOffset now, string correlation, CancellationToken ct)
@@ -199,7 +226,8 @@ public sealed class RetentionSweeper(string connectionString, IArtifactStore art
         }
     }
 
-    private async Task<int> PurgeAuditAsync(JobContextFactory factory, Guid ws, DateTimeOffset now, string correlation, CancellationToken ct)
+    private async Task<int> PurgeAuditAsync(JobContextFactory factory, Guid ws, DateTimeOffset now, string correlation, CancellationToken ct,
+        bool record = true)
     {
         var cutoff = now.AddDays(-options.AuditEventDays);
         var purged = 0;
@@ -212,7 +240,7 @@ public sealed class RetentionSweeper(string connectionString, IArtifactStore art
             purged += deleted;
         }
         while (deleted == DeletionJobHandler.BatchSize);
-        if (purged > 0)
+        if (record && purged > 0)
         {
             await using var db = await factory.CreateDbContextAsync(ct);
             Audit(db, ws, ws, "AuditEventsPurged", now, correlation);

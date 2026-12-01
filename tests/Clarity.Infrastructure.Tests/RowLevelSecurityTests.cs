@@ -90,7 +90,7 @@ public class RowLevelSecurityTests
         {
             var kinds = predicates.Where(x => x.Table == table).Select(x => x.Kind).Order(StringComparer.Ordinal).ToArray();
             // Audit events additionally refuse deletion of recent events, so retention cannot erase recent activity.
-            kinds.ShouldBe(table == "AuditEvents"
+            kinds.ShouldBe(table is "AuditEvents" or "ClientWorkspaces" or "Members" or "Connections"
                 ? ["BLOCK AFTER INSERT", "BLOCK AFTER UPDATE", "BLOCK BEFORE DELETE", "FILTER"]
                 : ["BLOCK AFTER INSERT", "BLOCK AFTER UPDATE", "FILTER"], $"{table} must have enabled, schema-bound row-level security.");
             predicates.Where(x => x.Table == table).ShouldAllBe(x => x.Function.Contains("[Security].", StringComparison.Ordinal),

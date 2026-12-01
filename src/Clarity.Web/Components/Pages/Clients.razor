@@ -42,6 +42,12 @@ else
                                 { <FluentMenuItem OnClick="@(() => ConfirmArchiveAsync(context))">@Text["Archive"]</FluentMenuItem> }
                             </GridRowMenu>
                         }
+                        else if (context.Status == WorkspaceStatus.Archived && IsPlatformAdmin)
+                        {
+                            <GridRowMenu @key="context.Id" Label="@Text["ClientActionsNamed", context.Name]">
+                                <FluentMenuItem OnClick="@(() => OpenDeletionAsync(context))">@Text["DeleteProject"]</FluentMenuItem>
+                            </GridRowMenu>
+                        }
                     </FluentStack>
                 </TemplateColumn>
             </Columns>
@@ -55,6 +61,11 @@ else
 @if (Configured && IsPlatformAdmin && New == "client")
 {
     <ClientOnboarding Create="CreateAsync" Created="CreatedAsync" ManageAccess="ManageCreatedAccess" Close="CloseCreate" />
+}
+@if (_deleteWorkspace is not null)
+{
+    <ClientDeletionPanel @ref="_deletePanel" Client="_deleteWorkspace" Readiness="_deleteReadiness" Error="@Error" Busy="Busy"
+                         Close="@(() => { _deleteWorkspace = null; _deleteReadiness = null; })" Confirm="DeleteAsync" />
 }
 @if (_memberWorkspace is not null)
 {
@@ -96,6 +107,22 @@ else
     [SupplyParameterFromQuery(Name = "new")] private string? New { get; set; }
     private void CloseCreate() => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("new", (string?)null), replace: true);
     private ClientWorkspace? _memberWorkspace;
+    private ClientWorkspace? _deleteWorkspace;
+    private ClientDeletionReadiness? _deleteReadiness;
+    private ClientDeletionPanel _deletePanel = default!;
+    private Task OpenDeletionAsync(ClientWorkspace workspace)
+    {
+        _deleteWorkspace = workspace;
+        _deleteReadiness = null;
+        return RunAsync(async () => _deleteReadiness = await Service.GetWorkspaceDeletionAsync(workspace.Id));
+    }
+    private Task DeleteAsync(string confirmation) => RunAsync(async () =>
+    {
+        await Service.DeleteWorkspaceAsync(_deleteWorkspace!.Id, confirmation);
+        await _deletePanel.CloseAsync();
+        await Authorization.RefreshAsync();
+        await RefreshAsync();
+    });
     private ModalPanel _memberModal = default!;
     private bool _confirmingArchive;
     private readonly string _memberFormId = $"member-form-{Guid.NewGuid():N}";

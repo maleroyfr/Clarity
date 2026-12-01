@@ -11,6 +11,8 @@ public static class FoundationEndpoints
         api.MapGet("/workspaces", (FoundationService service, CancellationToken ct) => service.ListWorkspacesAsync(new(), ct));
         api.MapPost("/workspaces", (WorkspaceInput input, FoundationService service, CancellationToken ct) => service.CreateWorkspaceAsync(input.OperationId, input.Name, ct));
         api.MapPost("/workspaces/{workspaceId:guid}/archive", (Guid workspaceId, FoundationService service, CancellationToken ct) => service.ArchiveWorkspaceAsync(workspaceId, ct));
+        api.MapPost("/workspaces/{workspaceId:guid}/delete", (Guid workspaceId, DeletionInput input, FoundationService service, CancellationToken ct) =>
+            service.DeleteWorkspaceAsync(workspaceId, input.ConfirmationName, ct));
         api.MapGet("/workspaces/{workspaceId:guid}/projects", (Guid workspaceId, FoundationService service, CancellationToken ct) => service.ListProjectsAsync(workspaceId, new(), ct));
         api.MapPost("/workspaces/{workspaceId:guid}/projects", (Guid workspaceId, ProjectInput input, FoundationService service, CancellationToken ct) => service.CreateProjectAsync(workspaceId, input.OperationId, input.Name, input.Scenario, input.Description, ct));
         api.MapPost("/workspaces/{workspaceId:guid}/members", (Guid workspaceId, MemberInput input, FoundationService service, CancellationToken ct) => service.SetMemberAsync(workspaceId, new(input.TenantId, input.ObjectId), input.Role, ct));

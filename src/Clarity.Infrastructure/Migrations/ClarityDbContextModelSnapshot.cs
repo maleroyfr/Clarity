@@ -16,7 +16,7 @@ partial class ClarityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201013032_ApplicationRecreationAssessments";
+    public override string LastMigrationId => "20261201080749_ClientDeletion";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -365,6 +365,9 @@ partial class ClarityDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset?>("DeletedAtUtc")
+                    .HasColumnType("datetimeoffset");
 
                 b.Property<string>("Name")
                     .IsRequired()

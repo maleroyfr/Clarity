@@ -1,0 +1,61 @@
+<DetailPanel @ref="_panel" Title="@Text["DeleteNamed", Client.Name]" Error="@Error" DismissDisabled="Busy" Close="Close">
+    <ChildContent>
+        @if (Readiness is null)
+        {
+            <FluentSpinner Label="@Text["Loading"]" />
+        }
+        else if (Readiness.Status != WorkspaceStatus.Archived)
+        {
+            <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false">@Text["ClientDeleteArchiveFirst"]</FluentMessageBar>
+        }
+        else if (Readiness.Projects > 0)
+        {
+            <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false">@Text["ClientDeleteProjectsFirst", Readiness.Projects]</FluentMessageBar>
+        }
+        else
+        {
+            <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false">@Text["ClientDeleteConfirm"]</FluentMessageBar>
+            <EditForm Model="@_form" id="@_formId" OnSubmit="@(() => Confirm.InvokeAsync(_form.Confirmation))">
+                <FormLayout>
+                    <FluentTextInput Width="100%" Margin="@Margin.All0" Disabled="Busy" Name="client-delete-confirmation" AutoComplete="off" Spellcheck="false"
+                                     Label="@Text["ClientDeleteConfirmName"]" Required="true" @bind-Value="_form.Confirmation"
+                                     Message="@($"{Text["Name"]} : {Client.Name}")" MessageCondition="@FluentFieldCondition.Always" />
+                </FormLayout>
+            </EditForm>
+        }
+    </ChildContent>
+    <Actions>
+        <FluentStack Wrap="true" HorizontalAlignment="HorizontalAlignment.End" VerticalAlignment="VerticalAlignment.Center"
+                     HorizontalGap="var(--spacingHorizontalS)" VerticalGap="var(--spacingVerticalS)">
+            <FluentButton Disabled="Busy" OnClick="@(() => _panel.CloseAsync())">@Text["Cancel"]</FluentButton>
+            @if (Readiness is { Status: WorkspaceStatus.Archived, Projects: > 0 })
+            {
+                <FluentAnchorButton Appearance="ButtonAppearance.Primary" Href="@($"/clients/{Client.Id}/projects")"
+                                    aria-label="@Text["ClientProjectsNamed", Client.Name]">@Text["Projects"]</FluentAnchorButton>
+            }
+            else if (Readiness?.CanDelete == true)
+            {
+                <FluentButton Type="ButtonType.Submit" FormId="@_formId" Appearance="ButtonAppearance.Primary"
+                              Disabled="@(Busy || !string.Equals(_form.Confirmation.Trim(), Client.Name, StringComparison.Ordinal))"
+                              Loading="Busy" IconStart="@(new Icons.Regular.Size16.Delete())">@Text["DeleteProject"]</FluentButton>
+            }
+        </FluentStack>
+    </Actions>
+</DetailPanel>
+
+@code {
+    [Parameter, EditorRequired] public ClientWorkspace Client { get; set; } = default!;
+    [Parameter] public ClientDeletionReadiness? Readiness { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback Close { get; set; }
+    [Parameter] public EventCallback<string> Confirm { get; set; }
+    private DetailPanel _panel = default!;
+    private readonly ConfirmationForm _form = new();
+    private readonly string _formId = $"client-delete-form-{Guid.NewGuid():N}";
+    public Task CloseAsync() => _panel.CloseAsync();
+    private sealed class ConfirmationForm
+    {
+        public string Confirmation { get; set; } = "";
+    }
+}
