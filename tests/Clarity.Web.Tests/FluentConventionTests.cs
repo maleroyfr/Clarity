@@ -28,6 +28,23 @@ public class FluentConventionTests
     }
 
     [Fact]
+    public void Adjacent_sibling_components_do_not_share_a_key()
+    {
+        // Blazor terminates the circuit when sibling keys collide during a re-render diff.
+        foreach (var path in Directory.EnumerateFiles(Path.Combine(WebRoot, "Components"), "*.razor", SearchOption.AllDirectories))
+        {
+            string? previous = null;
+            foreach (var line in File.ReadLines(path))
+            {
+                var key = Regex.Match(line, @"^\s*<[A-Z]\w*\b[^>]*@key=""([^""]+)""");
+                var current = key.Success ? key.Groups[1].Value : null;
+                (current != null && current == previous).ShouldBeFalse($"{path}: duplicate sibling key {current}");
+                previous = current;
+            }
+        }
+    }
+
+    [Fact]
     public void Grid_tracks_do_not_conflict_with_column_widths()
     {
         foreach (var path in Directory.EnumerateFiles(Path.Combine(WebRoot, "Components"), "*.razor", SearchOption.AllDirectories))
