@@ -1,3 +1,4 @@
+using Clarity.Contracts;
 using Clarity.Core;
 using Clarity.Infrastructure;
 using Clarity.Web.Security;
@@ -228,9 +229,43 @@ public sealed class ApplicationDecisionTests
             DisplayName = "Synthetic application",
             Presence = InventoryPresence.Observed
         };
+        var collectionScope = new CollectionScope("tenant", source.ExternalId);
+        var run = new CollectionRun
+        {
+            WorkspaceId = workspace,
+            ProjectId = project.Id,
+            EnvironmentId = source.Id,
+            ExternalRunId = Guid.NewGuid(),
+            ProducerId = "clarity.graph.applicationsSso",
+            ProducerVersion = "1.0.0",
+            ScopeJson = DiscoveryScope.Serialize(collectionScope),
+            ScopeHash = DiscoveryScope.Hash(collectionScope),
+            ManifestJson = "{}",
+            ContentHash = new string('a', 64),
+            CorrelationId = "synthetic"
+        };
+        var section = new SectionRun
+        {
+            WorkspaceId = workspace,
+            RunId = run.Id,
+            SectionId = "applicationsSso.applications",
+            CapabilityId = "applicationsSso.applications",
+            ScopeJson = run.ScopeJson,
+            ScopeHash = run.ScopeHash,
+            ResultJson = "{}",
+            Coverage = CoverageStatus.Partial,
+            PublishedAtUtc = DateTimeOffset.UtcNow
+        };
+        var observation = new ObjectObservation
+        {
+            WorkspaceId = workspace,
+            ObjectId = item.Id,
+            SectionRunId = section.Id,
+            AttributesJson = "{}"
+        };
         await using (var db = app.CreateUnscopedContext())
         {
-            db.AddRange(project, audit, source, target, other, item, new ExternalKey
+            db.AddRange(project, audit, source, target, other, item, run, section, observation, new ExternalKey
             {
                 WorkspaceId = workspace,
                 EnvironmentId = source.Id,
