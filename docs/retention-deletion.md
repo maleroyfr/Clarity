@@ -32,7 +32,7 @@ recorded, and from export attempts that lost their lease (see
 
 Observations, current values, relationships and their supports, scope decisions
 and their revisions, mapping decisions, assessments, review flags, populations,
-comparisons and dependency analyses have **no separate retention**. They stay for
+comparisons, dependency analyses and the project timeline have **no separate retention**. They stay for
 the project's lifetime and are removed only with the project. Retention therefore
 never deletes an observation that a decision revision or assessment references,
 and never clears such a reference. Purging a raw file removes the means to re-read

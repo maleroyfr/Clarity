@@ -15,7 +15,7 @@ produces four private files:
 
 | File | Content |
 |---|---|
-| `clarity-<side>-<yyyyMMdd-HHmmss>-summary.xlsx` | Workbook with **Synthèse**, **Inventaire utile**, **Exceptions** and **Qualifications** |
+| `clarity-<side>-<yyyyMMdd-HHmmss>-summary.xlsx` | Workbook with **Synthèse**, **Inventaire utile**, **Exceptions**, **Qualifications** and, when the project has a timeline, **Chronogramme** |
 | `clarity-<side>-<stamp>-inventory.csv` | The useful inventory list, same rows and columns as the workbook sheet |
 | `clarity-<side>-<stamp>-mappings.csv` | Hybrid and source-target mapping decisions touching the exported objects |
 | `clarity-<side>-<stamp>-assessments.csv` | Current SSO and Teams qualifications and application priorities for the exported objects |
@@ -55,6 +55,12 @@ changes. An unavailable historical review detail is explicitly identified. The
 workbook and qualification CSV use the same filtered rows. Absence of a row does
 not mean a dependency is unnecessary.
 
+**Chronogramme** lists every phase, wave and milestone of the project timeline
+(see `docs/adr/0002-project-planning.md`): kind, name, start and end dates
+(`yyyy-MM-dd`), wave label, the number of objects included and to arbitrate in
+that wave across the whole project (the export filters do not apply), predecessors
+and notes. The sheet is omitted when the project has no timeline.
+
 Clarity does not produce migration-tool import formats. No migration tool schema
 has been verified against a vendor reference, so the CSV files are Clarity lists,
 not tool-ready import files.
@@ -79,8 +85,8 @@ Clarity captures the selection:
 - the catalogued capabilities never collected (uncollected gaps);
 - a digest of everything else an export reads: publications, scope decisions and
   their revisions, mappings and their revisions, assessments, review flags and
-  their change details, populations, target comparisons and dependency analyses of
-  the project. Review details enter the selection as hashes, not copied values.
+  their change details, populations, target comparisons, dependency analyses and the timeline
+  (elements, revisions and dependencies) of the project. Review details enter the selection as hashes, not copied values.
 
 The selection JSON and its SHA-256 are stored on the `ExportJob` with the author,
 the launch date (`AsOfUtc`) and the filters. The generator recomputes the

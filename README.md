@@ -44,6 +44,7 @@ Never use a production database for tests.
 
 - [Product specification (original French, authoritative)](docs/specification.md)
 - [Architecture decision](docs/adr/0001-architecture.md)
+- [Project timeline (chronogramme): phases, dated waves, milestones and dependencies](docs/adr/0002-project-planning.md)
 - [Architecture and isolation](docs/architecture.md)
 - [Discovery collection and import acceptance](docs/discovery.md)
 - [Versioned report import profiles](docs/import-profiles.md) and

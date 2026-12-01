@@ -32,8 +32,8 @@ uses the in-memory HTTP host and covers the following.
   project list, and must get 403.
 - **Circuit services.** Pages call services directly from the Blazor circuit,
   not over HTTP. The test therefore discovers every Clarity service injected
-  into a routable component (27 services). It invokes every public asynchronous
-  method that takes a `projectId` or `workspaceId` (94 methods) as the Alpha
+  into a routable component (36 services). It invokes every public asynchronous
+  method that takes a `projectId` or `workspaceId` (138 methods) as the Alpha
   manager with Beta identifiers. Arguments are built by reflection, and every
   `Guid` is chosen by parameter name.
   - A call that completes is a violation.
@@ -44,7 +44,7 @@ uses the in-memory HTTP host and covers the following.
   - If a sampled value is rejected as an invalid argument, the call is retried
     with the last enumeration values. This lets service-specific kinds, such as
     Teams assessments, reach authorization.
-- **Pages.** Every project section and view (17 combinations, both sides) is
+- **Pages.** Every project section and view (18 combinations, both sides) is
   rendered with Beta's project. The client project list is rendered for Beta's
   workspace. Pages must not return a 5xx status or any Beta marker.
 
@@ -145,6 +145,7 @@ event younger than 29 days, whatever the application requests.
 | Script and import | `ScriptRequested` and script downloads, `CollectionUploaded`, `CollectionPreviewed`, `CollectionConfirmed`, `CollectionIntegrated`, `RawArtifactDownloaded` |
 | Scope and decisions | `Scope.*` population, list and decision actions, assessments, dependency analysis, `DecisionReview.Recomputed` |
 | Comparisons | run comparisons, target rules and target comparisons |
+| Timeline | `PlanItem.Created`, `PlanItem.Updated`, `PlanItem.Deleted`, `PlanDependency.Added`, `PlanDependency.Removed` |
 | Exports | `ExportRequested`, `ExportGenerated`, `ExportDownloaded` |
 | Retention and deletion | `ProjectDeletionRequested`, `ProjectDeletionRetried`, `ProjectDeleted`; system events `RawFilePurged`, `ExportFilesExpired`, `AuditEventsPurged` ([retention and deletion](retention-deletion.md)) |
 
