@@ -61,6 +61,10 @@ public static class DiscoveryEndpoints
             ApplicationDossier service, CancellationToken ct) =>
             Results.File(await service.DownloadAsync(projectId, objectId, targetEnvironmentId, ct), "text/plain; charset=utf-8",
                 "clarity-application-dossier.txt"));
+        api.MapGet("/applications/{objectId:guid}/recreation-script", async (Guid projectId, Guid objectId, Guid targetEnvironmentId,
+            ApplicationRecreationScript service, CancellationToken ct) =>
+            Results.File(await service.DownloadAsync(projectId, objectId, targetEnvironmentId, ct), "text/plain; charset=utf-8",
+                "New-ClarityEnterprisePrincipal.1.0.0.ps1"));
         api.MapPost("/{environmentId:guid}/upload", (Guid projectId, Guid environmentId, HttpContext context, ImportService service, CancellationToken ct) =>
             service.UploadAsync(projectId, environmentId, context.Request.Body, "uploaded-result.zip", ct));
         api.MapPost("/{environmentId:guid}/reports/{profileId}/{version}", (Guid projectId, Guid environmentId, string profileId, string version,

@@ -62,6 +62,7 @@ public sealed partial class IsolationSweepTests
         new("GET", $"{Discovery}/{{environmentId:guid}}/application-usage/query", Tenant: true),
         new("GET", $"{Discovery}/application-usage/{{snapshotId:guid}}/download"),
         new("GET", $"{Discovery}/applications/{{objectId:guid}}/dossier", Query: "?targetEnvironmentId={targetEnvironmentId:guid}"),
+        new("GET", $"{Discovery}/applications/{{objectId:guid}}/recreation-script", Query: "?targetEnvironmentId={targetEnvironmentId:guid}"),
         new("GET", $"{Discovery}/{{environmentId:guid}}/connection", Tenant: true),
         new("POST", $"{Discovery}/{{environmentId:guid}}/connection", _ => JsonContent.Create(new ConnectionInput("Synthetic hostile connection")), Tenant: true),
         new("POST", $"{Discovery}/{{environmentId:guid}}/connection/{{connectionId:guid}}/test", Tenant: true),
@@ -620,7 +621,7 @@ public sealed partial class IsolationSweepTests
         {
             WorkspaceId = workspace,
             EnvironmentId = sourceTenant.Id,
-            Type = "application",
+            Type = "servicePrincipal",
             DisplayName = $"{title} synthetic application",
             Presence = InventoryPresence.Observed
         };
@@ -642,7 +643,40 @@ public sealed partial class IsolationSweepTests
             });
             await db.SaveChangesAsync(token);
             inventoryObject = await db.InventoryObjects.Where(x => x.WorkspaceId == workspace).Select(x => x.Id).SingleAsync(token);
-            db.AddRange(sourceTenant, application, new ExternalKey
+            var applicationScope = new CollectionScope("tenant", sourceTenant.ExternalId);
+            var applicationRun = new CollectionRun
+            {
+                WorkspaceId = workspace,
+                ProjectId = project,
+                EnvironmentId = sourceTenant.Id,
+                ExternalRunId = Guid.NewGuid(),
+                ProducerId = "clarity.graph.applicationsSso",
+                ProducerVersion = "1.0.0",
+                ScopeJson = DiscoveryScope.Serialize(applicationScope),
+                ScopeHash = DiscoveryScope.Hash(applicationScope),
+                ManifestJson = "{}",
+                ContentHash = new string('a', 64),
+                CorrelationId = "synthetic"
+            };
+            var applicationSection = new SectionRun
+            {
+                WorkspaceId = workspace,
+                RunId = applicationRun.Id,
+                SectionId = "applicationsSso.servicePrincipals",
+                CapabilityId = "applicationsSso.servicePrincipals",
+                ScopeJson = applicationRun.ScopeJson,
+                ScopeHash = applicationRun.ScopeHash,
+                ResultJson = "{}",
+                Coverage = CoverageStatus.Complete
+            };
+            var applicationObservation = new ObjectObservation
+            {
+                WorkspaceId = workspace,
+                ObjectId = application.Id,
+                SectionRunId = applicationSection.Id,
+                AttributesJson = "{}"
+            };
+            db.AddRange(sourceTenant, application, applicationRun, applicationSection, applicationObservation, new ExternalKey
             {
                 WorkspaceId = workspace,
                 EnvironmentId = sourceTenant.Id,
@@ -651,6 +685,22 @@ public sealed partial class IsolationSweepTests
                 Namespace = "microsoft.graph",
                 ExternalId = Guid.NewGuid().ToString()
             });
+            foreach (var (field, value) in new Dictionary<string, string>
+            {
+                ["appId"] = Guid.NewGuid().ToString(),
+                ["appOwnerOrganizationId"] = Guid.NewGuid().ToString(),
+                ["servicePrincipalType"] = "Application"
+            })
+            {
+                db.CurrentValues.Add(new CurrentValue
+                {
+                    WorkspaceId = workspace,
+                    ObjectId = application.Id,
+                    ObservationId = applicationObservation.Id,
+                    Field = field,
+                    ValueJson = JsonSerializer.Serialize(value)
+                });
+            }
             await db.SaveChangesAsync(token);
         }
         return new(prefix, title, workspace, project, ad, m365, tenant, connection, requestId, run, usage.Id, export.Id, artifact.Id, inventoryObject,

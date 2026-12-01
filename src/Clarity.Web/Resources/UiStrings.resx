@@ -1454,6 +1454,12 @@
   <data name="UsageIdentityUpn" xml:space="preserve"><value>Rapprochement par UPN normalisé</value></data>
   <data name="UsageIdentityId" xml:space="preserve"><value>Rapprochement par identifiant utilisateur</value></data>
   <data name="UsageSampleLimitHint" xml:space="preserve"><value>Échantillon limité aux 50 premières observations du filtre, sans preuve d'accès effectif ni de dépendance complète. Le périmètre indiqué est une décision, pas une migration constatée.</value></data>
+  <data name="RecreationScript_Title" xml:space="preserve"><value>Script pour application tierce</value></data>
+  <data name="RecreationScript_Limit" xml:space="preserve"><value>Vérifiez l'éditeur, la disponibilité multitenant et la cible. Exécutez d'abord l'aperçu hors de Clarity. Le script crée uniquement le principal de service, sans consentement, accès ni configuration SSO.</value></data>
+  <data name="RecreationScript_Publisher" xml:space="preserve"><value>Tenant éditeur observé</value></data>
+  <data name="RecreationScript_Download" xml:space="preserve"><value>Télécharger le script</value></data>
+  <data name="RecreationScript_Copy" xml:space="preserve"><value>Copier la commande d'aperçu</value></data>
+  <data name="RecreationScript_Unsupported" xml:space="preserve"><value>Aucun script disponible pour cette application et cette cible. Poursuivez avec le dossier manuel.</value></data>
   <data name="UsagePreviewLimited" xml:space="preserve"><value>Aperçu limité aux 50 premiers utilisateurs.</value></data>
   <data name="UsageConfirmHint" xml:space="preserve"><value>La confirmation conserve cet import comme observation distincte, sans modifier l'inventaire ni les décisions.</value></data>
   <data name="UsageConfirm" xml:space="preserve"><value>Confirmer l'observation</value></data>

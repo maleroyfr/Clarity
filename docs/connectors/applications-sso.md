@@ -212,6 +212,26 @@ the original values. It includes no generated script, user-level usage details,
 credentials or readiness assertion. This document does not record preparation
 or target verification and is not available in audit-only projects.
 
+For an observed third-party enterprise application with an unambiguous AppId,
+publisher tenant and service-principal type, and an existing distinct target
+tenant, the dossier panel offers a separate versioned PowerShell 7 script.
+Download is authorized and audited; it contains no credentials or embedded IDs.
+The copied command uses `-WhatIf`, and execution outside Clarity requires explicit
+confirmation after independent review of the publisher, target and multitenant
+availability. Azure CLI `az account show` checks the active tenant, `az ad sp list
+--all --filter` checks for an existing principal, and `az ad sp create --id` creates
+one only if absent. Invalid lookup results stop the script; after an unverifiable
+creation response, check the target before retrying. The operator must have
+directory rights to read and create the service principal in the target tenant;
+the exact role and publisher restrictions depend on tenant policy. This does not
+configure SSO, credentials, permissions, consent, assignments or cutover and does
+not verify readiness. Registrations, first-party applications, managed identities,
+planned targets and audit-only projects are not supported by this script.
+
+The script has been tested with PowerShell 7 and Pester 5.7.1 using mocked Azure
+CLI responses only; no Azure CLI version or live tenant execution is certified.
+Review the installed Azure CLI version and tenant permissions before use.
+
 Apply the additive `SsoAssessments` migration explicitly; existing data is not
 rewritten. It includes composite workspace/project/environment/object/proof
 foreign keys, global EF filtering and SQL filter/block predicates. Azure deployment

@@ -9,9 +9,12 @@
     <PackageReference Include="Azure.Identity" />
     <PackageReference Include="Azure.Security.KeyVault.Certificates" />
     <PackageReference Include="ClosedXML" />
-    <!-- Every script family under scripts/<folder> is bundled by ScriptBundleRegistry; tests and sample files stay out. -->
+    <!-- Collection script families are bundled by ScriptBundleRegistry; tests and sample files stay out. -->
     <EmbeddedResource Include="../../scripts/**/*.ps1;../../scripts/**/*.psm1;../../scripts/**/*.psd1"
-                      Exclude="../../scripts/**/*.Tests.ps1" LogicalName="Scripts/%(RecursiveDir)%(Filename)%(Extension)" />
+                      Exclude="../../scripts/**/*.Tests.ps1;../../scripts/apprecreation/New-ClarityEnterprisePrincipal.ps1"
+                      LogicalName="Scripts/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../scripts/apprecreation/New-ClarityEnterprisePrincipal.ps1"
+                      LogicalName="Scripts/apprecreation/New-ClarityEnterprisePrincipal.ps1" />
     <EmbeddedResource Include="../../scripts/graphsetup/README.md" LogicalName="Scripts/graphsetup/README.md" />
     <EmbeddedResource Include="../../scripts/kql/Clarity.ApplicationSignins.2.0.0.kql"
                       LogicalName="Scripts/kql/Clarity.ApplicationSignins.2.0.0.kql" />

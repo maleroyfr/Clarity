@@ -2,6 +2,7 @@
 @inherits FoundationPage
 @inject FoundationService Foundation
 @inject WorkspaceAuthorization Authorization
+@inject ApplicationRecreationScript RecreationScript
 
 @if (_available)
 {
@@ -10,7 +11,7 @@
             <FormLayout>
                 <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["Dossier_ChooseTargetHint"]</FluentText>
                 <FluentSelect TOption="string" TValue="string" Width="100%" Margin="@Margin.All0"
-                              Label="@Text["Dossier_ChooseTarget"]" @bind-Value="_target">
+                              Label="@Text["Dossier_ChooseTarget"]" Value="@_target" ValueChanged="SelectTargetAsync" Disabled="@Busy">
                     <FluentOption TValue="string" Value="@string.Empty">@Text["ApplicationMappingSelect"]</FluentOption>
                     @foreach (var target in _targets)
                     {
@@ -25,6 +26,18 @@
                         <FluentAnchorButton ForceLoad="true" Href="@($"/api/projects/{ProjectId}/discovery/applications/{ObjectId}/dossier?targetEnvironmentId={selected}")"
                                             IconStart="@(new Icons.Regular.Size20.ArrowDownload())">@Text["Dossier_Download"]</FluentAnchorButton>
                     </FormRow>
+                    @if (_script is { } script)
+                    {
+                        <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold" Block="true">@Text["RecreationScript_Title"]</FluentText>
+                        <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">@Text["RecreationScript_Limit"]</FluentMessageBar>
+                        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">AppId : @script.ApplicationId · @Text["RecreationScript_Publisher"] : @script.PublisherTenantId · @Text["Dossier_Target"] : @script.TargetTenantId</FluentText>
+                        <FormRow>
+                            <FluentAnchorButton ForceLoad="true" Href="@($"/api/projects/{ProjectId}/discovery/applications/{ObjectId}/recreation-script?targetEnvironmentId={selected}")"
+                                                IconStart="@(new Icons.Regular.Size20.ArrowDownload())">@Text["RecreationScript_Download"]</FluentAnchorButton>
+                        </FormRow>
+                        <CopyCommand Command="@script.PreviewCommand" CopyLabel="@Text["RecreationScript_Copy"]" />
+                    }
+                    else if (!Busy) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["RecreationScript_Unsupported"]</FluentText> }
                 }
             </FormLayout>
         </FluentAccordionItem>
@@ -38,6 +51,7 @@
     private IReadOnlyList<ProjectEnvironment> _targets = [];
     private bool _available;
     private string _target = "";
+    private ApplicationRecreationScriptInfo? _script;
 
     protected override Task OnParametersSetAsync() => RunAsync(async () =>
     {
@@ -49,5 +63,12 @@
             .Where(e => e.Role == EnvironmentRole.Target && e.Kind == EnvironmentKind.M365Tenant).ToArray();
         _available = _targets.Count > 0;
         _target = "";
+        _script = null;
+    });
+    private Task SelectTargetAsync(string target) => RunAsync(async () =>
+    {
+        _target = target;
+        _script = null;
+        _script = Guid.TryParse(target, out var selected) ? await RecreationScript.InfoAsync(ProjectId, ObjectId, selected) : null;
     });
 }
