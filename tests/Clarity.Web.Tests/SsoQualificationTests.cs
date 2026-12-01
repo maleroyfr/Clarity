@@ -14,7 +14,7 @@ public sealed class SsoQualificationTests
         await using var app = new FoundationApplication();
         await app.SeedAsync();
         var workspace = DevelopmentAuthenticationHandler.AlphaWorkspace;
-        var projects = new List<(Guid Project, Guid Item, ProjectScenario Scenario)>();
+        var projects = new List<(Guid Project, Guid Item, Guid Source, ProjectScenario Scenario)>();
         await using (var db = app.CreateUnscopedContext())
         {
             foreach (var scenario in new[] { ProjectScenario.TenantToTenant, ProjectScenario.CarveOut, ProjectScenario.CarveIn, ProjectScenario.AuditOnly })
@@ -54,14 +54,16 @@ public sealed class SsoQualificationTests
                     Namespace = "microsoft.graph",
                     ExternalId = Guid.NewGuid().ToString()
                 });
-                projects.Add((project.Id, item.Id, scenario));
+                projects.Add((project.Id, item.Id, source.Id, scenario));
             }
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
         using var consultant = await app.CreatePersonaClientAsync("consultant");
         using var reader = await app.CreatePersonaClientAsync("reader");
-        foreach (var (project, item, scenario) in projects)
+        foreach (var (project, item, source, scenario) in projects)
         {
+            (await app.CreateApplicationPrioritization("reader").PageAsync(project, source, null, new(), TestContext.Current.CancellationToken))
+                .Items.ShouldHaveSingleItem();
             var url = $"/projects/{project}/inventory?object={item}";
             var html = WebUtility.HtmlDecode(await consultant.GetStringAsync(url, TestContext.Current.CancellationToken));
             html.ShouldContain("Priorité applicative");
@@ -73,6 +75,11 @@ public sealed class SsoQualificationTests
             readOnly.ShouldContain("Priorité applicative");
             readOnly.ShouldNotContain("name=\"application-owner\"");
             readOnly.ShouldNotContain("Correspondance cible");
+            var applications = WebUtility.HtmlDecode(await reader.GetStringAsync(
+                $"/projects/{project}/inventory?side=Source&view=Applications", TestContext.Current.CancellationToken));
+            applications.ShouldContain("Priorisation des applications");
+            applications.ShouldContain("Synthetic application");
+            applications.ShouldContain("Aucun import de connexions confirmé");
         }
     }
 

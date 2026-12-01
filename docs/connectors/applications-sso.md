@@ -146,6 +146,16 @@ assessment mechanism. The decision register and qualification exports include th
 latest priority. Usage changes do not revise or invalidate it, and priority
 does not determine scope. This applies to audit-only projects as well as migrations.
 
+The application prioritization tab lists source inventory objects, including
+those without a usage observation. It shows each object's priority, owner,
+scope and wave beside the most recently confirmed usage snapshot for that
+environment. The declared window and format are shown; counts from different
+snapshots are never combined. A current unambiguous AppId and a single source
+row are required to attribute a count. When both an application registration
+and service principal resolve to that AppId, counts appear on the registration
+only, while both objects retain their separate decisions. Missing, ambiguous
+and duplicate observations are not zeros and are shown as unattributed.
+
 A version-2 decision basis includes appId, audience, service-principal type,
 enabled state, assignment requirement, configured SSO mode, recreation-relevant
 application configuration and supported owner, assignment and grant relations.

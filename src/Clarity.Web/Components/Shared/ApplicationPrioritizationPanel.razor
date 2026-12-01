@@ -1,0 +1,103 @@
+@using Clarity.Contracts
+@using Clarity.Infrastructure
+@inherits FoundationPage
+@inject ApplicationPrioritization Applications
+@inject FoundationService Foundation
+
+<FluentText As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold" Block="true">@Text["ApplicationPrioritization"]</FluentText>
+<FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">@Text["ApplicationPrioritizationHint"]</FluentMessageBar>
+@if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
+@if (_environments.Count == 0)
+{
+    <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ApplicationPrioritizationNoEnvironment"]</FluentText>
+}
+else
+{
+    <FormRow>
+        <FluentSelect TOption="string" TValue="string" Label="@Text["CollectionEnvironment"]" Width="min(24rem, 100%)"
+                      Margin="@Margin.All0" Value="@_environment" ValueChanged="ChangeEnvironment" Disabled="@Busy">
+            @foreach (var environment in _environments)
+            { <FluentOption TValue="string" Value="@environment.Id.ToString()">@environment.ExternalId</FluentOption> }
+        </FluentSelect>
+        <FluentTextInput Label="@Text["Search"]" Name="application-prioritization-search" AutoComplete="off"
+                         Width="min(24rem, 100%)" Margin="@Margin.All0" @bind-Value="_search" />
+    </FormRow>
+    @if (_snapshot is { } snapshot)
+    {
+        <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ApplicationPrioritizationSnapshot"] :
+            @snapshot.Context.WindowStartUtc.ToString("u") · @snapshot.Context.WindowEndUtc.ToString("u")
+            · @Text[$"UsageFormat_{snapshot.Context.Format}"] · @Text["UsageExportedAt"] @snapshot.Context.ExportedAtUtc.ToString("u")</FluentText>
+    }
+    else { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ApplicationPrioritizationNoSnapshot"]</FluentText> }
+    @if (!Busy && Guid.TryParse(_environment, out var selected))
+    {
+        <ClarityGrid @key="(selected, _snapshot?.Id, _search)" TGridItem="ApplicationPrioritizationRow" Search="@_search"
+                     Load="@((page, ct) => Applications.PageAsync(ProjectId, selected, _snapshot?.Id, page, ct))">
+            <Columns>
+                <TemplateColumn Width="minmax(18rem,2fr)" Title="@Text["Name"]" SortBy="@NameSort" Sortable="true" Context="row">
+                    <FluentLink Href="@Sheet(row.Id)">@(row.Name ?? row.Id.ToString())</FluentLink>
+                </TemplateColumn>
+                <TemplateColumn Width="minmax(14rem,1fr)" Title="@Text["ObjectType"]" Context="row">
+                    @Text[$"ObjectType_{row.Type}"] · @Text[row.Presence.ToString()]
+                </TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["SsoLinkedObject"]" Context="row">
+                    @if (row.LinkedObjectId is { } linked) { <FluentLink Href="@Sheet(linked)">@Text["ObjectSheet"]</FluentLink> }
+                    else { @Text["Unknown"] }
+                </TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ApplicationPriority"]" Context="row">
+                    @Text[$"ApplicationPriority_{row.Priority ?? ApplicationPriorityValue.ToQualify}"]
+                </TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ApplicationResponsibleOwner"]" Context="row">
+                    @(string.IsNullOrWhiteSpace(row.Owner) ? Text["ApplicationOwnerMissing"].Value : row.Owner)
+                </TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ScopeDecisionValue"]" Context="row">
+                    @(row.Scope is { } value ? Text[$"ScopeDecision_{value}"].Value : Text["Export_Undecided"].Value)
+                </TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["MigrationWave"]" Context="row">@(row.Wave ?? Text["NoWave"].Value)</TemplateColumn>
+                <TemplateColumn Width="12rem" SortBy="@UsersSort" Sortable="true" Title="@Text["UsageUsers"]" Context="row">@Metric(row.Users)</TemplateColumn>
+                @if (_snapshot?.Context.Format == ApplicationUsageFormat.SigninV2)
+                {
+                    <TemplateColumn Width="12rem" SortBy="@SuccessfulSort" Sortable="true" Title="@Text["UsageSuccessEvents"]" Context="row">@Metric(row.SuccessfulEvents)</TemplateColumn>
+                    <TemplateColumn Width="12rem" Title="@Text["UsageFailedEvents"]" Context="row">@Metric(row.FailedEvents)</TemplateColumn>
+                }
+                else if (_snapshot?.Context.Format == ApplicationUsageFormat.Legacy)
+                { <TemplateColumn Width="12rem" Title="@Text["UsageMixedEvents"]" Context="row">@Metric(row.MixedEvents)</TemplateColumn> }
+                <TemplateColumn Width="14rem" SortBy="@LastSeenSort" Sortable="true" Title="@Text["Export_Col_LastObserved"]" Context="row">
+                    @(row.LastSeenUtc?.ToString("u") ?? Text["UsageNotAttributed"].Value)
+                </TemplateColumn>
+            </Columns>
+        </ClarityGrid>
+    }
+}
+
+@code {
+    [Parameter] public Guid ProjectId { get; set; }
+    private static readonly GridSort<ApplicationPrioritizationRow> NameSort = GridSort<ApplicationPrioritizationRow>.ByAscending(row => row.Name);
+    private static readonly GridSort<ApplicationPrioritizationRow> UsersSort = GridSort<ApplicationPrioritizationRow>.ByAscending(row => row.Users);
+    private static readonly GridSort<ApplicationPrioritizationRow> SuccessfulSort = GridSort<ApplicationPrioritizationRow>.ByAscending(row => row.SuccessfulEvents);
+    private static readonly GridSort<ApplicationPrioritizationRow> LastSeenSort = GridSort<ApplicationPrioritizationRow>.ByAscending(row => row.LastSeenUtc);
+    private IReadOnlyList<ProjectEnvironment> _environments = [];
+    private ApplicationUsageSnapshotView? _snapshot;
+    private string _environment = "", _search = "";
+
+    protected override Task OnParametersSetAsync() => RunAsync(async () =>
+    {
+        _environments = (await Foundation.ListEnvironmentsAsync(ProjectId))
+            .Where(e => e.Role == EnvironmentRole.Source && e.Kind == EnvironmentKind.M365Tenant).ToArray();
+        _environment = _environments.FirstOrDefault()?.Id.ToString() ?? "";
+        await LoadSnapshotAsync();
+    });
+
+    private Task ChangeEnvironment(string environment) => RunAsync(async () =>
+    {
+        _environment = environment;
+        _snapshot = null;
+        await LoadSnapshotAsync();
+    });
+
+    private async Task LoadSnapshotAsync() => _snapshot = Guid.TryParse(_environment, out var id)
+        ? await Applications.LatestSnapshotAsync(ProjectId, id) : null;
+
+    private string Sheet(Guid id) => $"/projects/{ProjectId}/inventory?side=Source&object={id}";
+    private string Metric(long? value) => value?.ToString("N0") ?? Text["UsageNotAttributed"].Value;
+}

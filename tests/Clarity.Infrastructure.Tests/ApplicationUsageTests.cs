@@ -204,6 +204,30 @@ public sealed class ApplicationUsageTests
         var page = await service.RowsAsync(fixture.Project.Id, id, new(20, 20));
         page.TotalCount.ShouldBe(25);
         page.Items.Select(x => x.Row.Line).ShouldBe([22, 23, 24, 25, 26]);
+
+        var prioritization = new ApplicationPrioritization(fixture.Factory, fixture.Access);
+        await Should.ThrowAsync<AccessDeniedException>(() => prioritization.PageAsync(fixture.Project.Id, environment.Id, id, new()));
+        await service.ConfirmAsync(fixture.Project.Id, id);
+        var duplicated = await prioritization.PageAsync(fixture.Project.Id, environment.Id, id, new());
+        duplicated.TotalCount.ShouldBe(4);
+        duplicated.Items.All(row => row.Users == null).ShouldBeTrue();
+        var single = await service.StageAsync(fixture.Project.Id, environment.Id, Context,
+            new MemoryStream(Encoding.UTF8.GetBytes(header + $"Synthetic,{App},3,2,2026-01-02T00:00:00Z,2026-01-03T00:00:00Z\r\n")));
+        await service.ConfirmAsync(fixture.Project.Id, single);
+        (await prioritization.LatestSnapshotAsync(fixture.Project.Id, environment.Id))!.Id.ShouldBe(single);
+        var ordered = await prioritization.PageAsync(fixture.Project.Id, environment.Id, single,
+            new(0, 1, Sort: nameof(ApplicationPrioritizationRow.Users), Descending: true));
+        ordered.TotalCount.ShouldBe(4);
+        var first = ordered.Items.ShouldHaveSingleItem();
+        first.Type.ShouldBe("application");
+        first.Users.ShouldBe(2);
+        first.MixedEvents.ShouldBe(3);
+        first.SuccessfulEvents.ShouldBeNull();
+        var all = await prioritization.PageAsync(fixture.Project.Id, environment.Id, single, new());
+        all.Items.Count(row => row.Users.HasValue).ShouldBe(1);
+        var other = await fixture.OtherWorkspaceAsync();
+        var unauthorized = new ApplicationPrioritization(other.Factory, other.Access);
+        await Should.ThrowAsync<AccessDeniedException>(() => unauthorized.PageAsync(fixture.Project.Id, environment.Id, single, new()));
     }
 
     private static ApplicationUsageService Service(DiscoveryFixture fixture, IArtifactStore store) =>

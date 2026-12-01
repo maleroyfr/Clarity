@@ -1462,4 +1462,10 @@
   <data name="ImportError_UsageContextMismatch" xml:space="preserve"><value>Les métadonnées du CSV ne correspondent pas au contexte déclaré. Vérifiez la requête et les paramètres saisis.</value></data>
   <data name="ReportRow_InvalidObservationWindow" xml:space="preserve"><value>date invalide ou hors période déclarée</value></data>
   <data name="ReportRow_InvalidUserSample" xml:space="preserve"><value>échantillon utilisateur invalide ou supérieur à la limite</value></data>
+  <data name="ApplicationPrioritization" xml:space="preserve"><value>Priorisation des applications</value></data>
+  <data name="ApplicationPrioritizationHint" xml:space="preserve"><value>Les connexions sont indicatives, sans preuve d'accès effectif. Un AppId ambigu ou répété n'est pas attribué. Pour éviter un double compte, une observation liée à une inscription et à une application d'entreprise figure sur l'inscription uniquement.</value></data>
+  <data name="ApplicationPrioritizationNoEnvironment" xml:space="preserve"><value>Aucun environnement Microsoft 365 source.</value></data>
+  <data name="ApplicationPrioritizationNoSnapshot" xml:space="preserve"><value>Aucun import de connexions confirmé pour cet environnement.</value></data>
+  <data name="ApplicationPrioritizationSnapshot" xml:space="preserve"><value>Dernier import confirmé, période UTC</value></data>
+  <data name="UsageNotAttributed" xml:space="preserve"><value>Non attribué</value></data>
 </root>

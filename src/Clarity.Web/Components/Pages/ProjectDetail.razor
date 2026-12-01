@@ -46,11 +46,13 @@
     }
     else if (Section == "inventory")
     {
-        <SectionTabs Label="@Text["Inventory"]" Active="@(DiscoveryView is "Mappings" or "PendingLinks" ? DiscoveryView : "Inventory")" Items="@InventoryTabs">
+        <SectionTabs Label="@Text["Inventory"]" Active="@(DiscoveryView is "Mappings" or "PendingLinks" or "Applications" ? DiscoveryView : "Inventory")" Items="@InventoryTabs">
         @if (DiscoveryView == "Mappings")
         { <MappingPanel @key="(ProjectId, _side)" ProjectId="ProjectId" Side="_side" /> }
         else if (DiscoveryView == "PendingLinks")
         { <PendingLinks @key="(ProjectId, _side)" ProjectId="ProjectId" Side="_side" /> }
+        else if (DiscoveryView == "Applications" && _side == EnvironmentRole.Source)
+        { <ApplicationPrioritizationPanel @key="ProjectId" ProjectId="ProjectId" /> }
         else
         { <InventoryPanel @key="(ProjectId, _side)" ProjectId="ProjectId" Side="_side" /> }
         </SectionTabs>
@@ -140,6 +142,9 @@
     private IReadOnlyList<SectionTabs.Tab> InventoryTabs =>
     [
         new("Inventory", Text["Inventory"], $"/projects/{ProjectId}/inventory?side={_side}"),
+        .. (_side == EnvironmentRole.Source
+            ? new[] { new SectionTabs.Tab("Applications", Text["ApplicationPrioritization"], $"/projects/{ProjectId}/inventory?side={_side}&view=Applications") }
+            : Array.Empty<SectionTabs.Tab>()),
         new("Mappings", Text["MappingReview"], $"/projects/{ProjectId}/inventory?side={_side}&view=Mappings"),
         new("PendingLinks", Text["PendingLinks"], $"/projects/{ProjectId}/inventory?side={_side}&view=PendingLinks")
     ];
