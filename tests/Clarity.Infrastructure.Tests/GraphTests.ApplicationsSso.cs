@@ -454,7 +454,8 @@ public sealed partial class GraphTests
         await Should.ThrowAsync<AccessDeniedException>(() => qualifications.RecordAsync(fixture.Project.Id, subject, second));
         await using (var administrator = PersistenceTests.Create(fixture.AdministratorConnectionString, [fixture.Workspace.Id]))
         {
-            await administrator.Members.ExecuteDeleteAsync();
+            // Members of a live client cannot be deleted; reassigning the row revokes this identity's membership.
+            await administrator.Members.ExecuteUpdateAsync(update => update.SetProperty(x => x.ObjectId, x => Guid.NewGuid()));
         }
         await Should.ThrowAsync<AccessDeniedException>(() => qualifications.ReadAsync(fixture.Project.Id, subject));
         var adminScope = new WorkspaceScope(fixture.Identity, [], true);
