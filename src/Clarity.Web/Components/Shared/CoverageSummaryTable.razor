@@ -1,0 +1,67 @@
+@using Clarity.Web.Services
+@implements IDisposable
+@inherits FoundationPage
+
+@if (Busy)
+{
+    <FluentSpinner Label="@Text["Loading"]" />
+}
+else if (Error is not null)
+{
+    <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar>
+}
+else if (_counts.Count == 0)
+{
+    <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ChartNoResults"]</FluentText>
+}
+else
+{
+    <FluentDataGrid TGridItem="FamilySummary" Items="@Families.AsQueryable()"
+                    GridTemplateColumns="minmax(8rem, 1fr) minmax(0, 3fr)" AutoFit="false"
+                    RowSize="DataGridRowSize.Medium" aria-label="@Text["CoverageSummary"]">
+        <PropertyColumn Property="@(family => family.Label)" Title="@Text["CoverageSummaryFamily"]" />
+        <TemplateColumn Title="@Text["CoverageSummaryUnits"]" Context="family">
+            <FluentStack Wrap="true" HorizontalGap="var(--spacingHorizontalS)" VerticalGap="var(--spacingVerticalXS)"
+                         role="group" aria-label="@Text["CoverageSummaryStates", family.Label]">
+                @foreach (var count in family.Counts)
+                {
+                    <FluentButton Appearance="@Appearance(family.Id, count.State)"
+                                  aria-label="@Text["FilterCoverageSummary", family.Label, Text[count.State.ToString()], count.Count]"
+                                  OnClick="@(() => SelectedChanged.InvokeAsync(new(family.Id, count.State)))">
+                        @Text[count.State.ToString()] · @count.Count.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)
+                    </FluentButton>
+                }
+            </FluentStack>
+        </TemplateColumn>
+    </FluentDataGrid>
+}
+
+@code {
+    public sealed record Selection(string FamilyId, CoverageUnitState State);
+    private sealed record FamilySummary(string Id, string Label, IReadOnlyList<CoverageUnitCount> Counts);
+
+    [Parameter, EditorRequired] public Func<CancellationToken, Task<IReadOnlyList<CoverageUnitCount>>> Load { get; set; } = default!;
+    [Parameter] public string SelectedFamily { get; set; } = "All";
+    [Parameter] public CoverageUnitState? SelectedState { get; set; }
+    [Parameter] public EventCallback<Selection> SelectedChanged { get; set; }
+
+    private readonly CancellationTokenSource _cancellation = new();
+    private IReadOnlyList<CoverageUnitCount> _counts = [];
+    private IReadOnlyList<FamilySummary> Families => _counts
+        .GroupBy(x => x.FamilyId, StringComparer.Ordinal)
+        .OrderBy(x => x.Key, StringComparer.Ordinal)
+        .Select(group => new FamilySummary(group.Key, Text[$"CoverageFamily_{group.Key}"],
+            group.OrderBy(x => x.State).ToArray()))
+        .ToArray();
+
+    protected override Task OnInitializedAsync() => RunAsync(async () => _counts = await Load(_cancellation.Token));
+
+    private ButtonAppearance Appearance(string family, CoverageUnitState state) =>
+        SelectedFamily == family && SelectedState == state ? ButtonAppearance.Primary : ButtonAppearance.Subtle;
+
+    public void Dispose()
+    {
+        _cancellation.Cancel();
+        _cancellation.Dispose();
+    }
+}

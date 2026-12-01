@@ -38,7 +38,7 @@ public sealed class DiscoveryEndpointTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Coverage_chart_and_filtered_rows_use_the_same_latest_authorized_units(bool sql)
+    public async Task Coverage_summary_and_filtered_rows_use_the_same_latest_authorized_units(bool sql)
     {
         if (sql && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("CLARITY_TEST_SQL")))
         {
@@ -467,6 +467,8 @@ public sealed class DiscoveryEndpointTests
         collections.ShouldNotContain("Importer un rapport administratif");
         var coverage = WebUtility.HtmlDecode(await client.GetStringAsync($"/projects/{alpha}/discovery?view=Coverage", TestContext.Current.CancellationToken));
         coverage.ShouldContain("AD · unités d'organisation");
+        coverage.ShouldContain("Synthèse par famille");
+        coverage.ShouldContain("Synthèse de la couverture par famille");
         coverage.ShouldContain("Inconnu · à collecter");
         coverage.ShouldContain("0 confirmé signifie une lecture complète");
         using var noToken = app.CreateClient();

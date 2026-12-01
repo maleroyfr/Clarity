@@ -1,7 +1,6 @@
 @using System.Text.Json
 @using Clarity.Contracts
 @using Clarity.Infrastructure
-@using Microsoft.FluentUI.AspNetCore.Components.Charts
 @inherits FoundationPage
 @inject FoundationService Foundation
 @inject DiscoveryQueries Queries
@@ -268,9 +267,11 @@
                     <FluentButton OnClick="ClearCoverageFilters">@Text["ClearCategoryFilter"]</FluentButton>
                 }
             </FormRow>
-            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["CoverageChartHint"]</FluentText>
-            <FilteredStackedCategoryChart @key="(_environmentId, _revision)" Title="@Text["CoverageChartTitle"]"
-                Load="CoverageCategoriesAsync" SelectedStack="@_coverageFamily" SelectedSegment="@_coverageState" SelectedChanged="SelectCoverageCategory" />
+            <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["CoverageSummaryTitle"]</FluentText>
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["CoverageSummaryHint"]</FluentText>
+            <CoverageSummaryTable @key="(_environmentId, _revision)" Load="CoverageDistributionAsync"
+                                  SelectedFamily="@_coverageFamily" SelectedState="@SelectedCoverageState"
+                                  SelectedChanged="SelectCoverageSummary" />
             <ClarityGrid @key="(_environmentId, _revision, _coverageFamily, _coverageState)" TGridItem="CoverageUnitView" Load="LoadCoverageAsync" GridTemplateColumns="minmax(12rem,1fr) 12rem 10rem 10rem 16rem 5rem">
                 <Columns>
                     <TemplateColumn Title="@Text["Section"]" Context="row">@SectionName(row.CapabilityId)</TemplateColumn>
@@ -532,11 +533,12 @@
     private string CoverageFamilyName(string family) => Text[$"CoverageFamily_{family}"];
     private string CoverageFamilyLabel => _coverageFamily == "All" ? Text["All"] : CoverageFamilyName(_coverageFamily);
     private string CoverageStateLabel => _coverageState == "All" ? Text["All"] : Text[_coverageState];
+    private CoverageUnitState? SelectedCoverageState => _coverageState == "All" ? null : Enum.Parse<CoverageUnitState>(_coverageState);
     private void ChangeCoverageFamily(string value) => _coverageFamily = value;
     private void ChangeCoverageState(string value) => _coverageState = value;
-    private void SelectCoverageCategory(StackedCategoryChart.Selection selection)
+    private void SelectCoverageSummary(CoverageSummaryTable.Selection selection)
     {
-        _coverageFamily = selection.StackKey; _coverageState = selection.SegmentKey;
+        _coverageFamily = selection.FamilyId; _coverageState = selection.State.ToString();
         _coverageSelectRevision++; _focusCoverageFilter = true;
     }
     private void ClearCoverageFilters()
@@ -544,21 +546,8 @@
         _coverageFamily = "All"; _coverageState = "All";
         _coverageSelectRevision++; _focusCoverageFilter = true;
     }
-    private async Task<IReadOnlyList<StackedCategoryChart.Stack>> CoverageCategoriesAsync(CancellationToken ct)
-    {
-        var counts = await Queries.CoverageDistributionAsync(ProjectId, _environmentId, ct);
-        return counts.GroupBy(x => x.FamilyId, StringComparer.Ordinal).Select(group =>
-            new StackedCategoryChart.Stack(group.Key, CoverageFamilyName(group.Key), group.Select(count =>
-                new StackedCategoryChart.Segment(count.State.ToString(), Text[count.State.ToString()], count.Count, count.State switch
-                {
-                    CoverageUnitState.Complete => DataVizPalette.Success,
-                    CoverageUnitState.Partial => DataVizPalette.Warning,
-                    CoverageUnitState.Failed => DataVizPalette.Error,
-                    CoverageUnitState.NotPublished => DataVizPalette.Info,
-                    CoverageUnitState.NotApplicable => DataVizPalette.Color1,
-                    _ => DataVizPalette.Disabled
-                })).ToArray())).ToArray();
-    }
+    private Task<IReadOnlyList<CoverageUnitCount>> CoverageDistributionAsync(CancellationToken ct) =>
+        Queries.CoverageDistributionAsync(ProjectId, _environmentId, ct);
     private Task<PageResult<CoverageUnitView>> LoadCoverageAsync(PageRequest page, CancellationToken ct) =>
         Queries.CoverageUnitsAsync(ProjectId, _environmentId, _coverageFamily == "All" ? null : _coverageFamily,
             _coverageState == "All" ? null : Enum.Parse<CoverageUnitState>(_coverageState), page, ct);
