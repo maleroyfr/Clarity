@@ -8,6 +8,70 @@ namespace Clarity.Web.Tests;
 
 public sealed class ApplicationDecisionTests
 {
+    [Theory]
+    [InlineData(ProjectScenario.TenantToTenant)]
+    [InlineData(ProjectScenario.CarveOut)]
+    [InlineData(ProjectScenario.CarveIn)]
+    [InlineData(ProjectScenario.AuditOnly)]
+    public async Task PreparationIsAvailableOnlyForMigrationScenarios(ProjectScenario scenario)
+    {
+        await using var app = new FoundationApplication();
+        await app.SeedAsync();
+        var ct = TestContext.Current.CancellationToken;
+        var workspace = DevelopmentAuthenticationHandler.AlphaWorkspace;
+        var project = new Project { WorkspaceId = workspace, Name = "Synthetic scenario", Scenario = scenario };
+        var source = new ProjectEnvironment
+        {
+            WorkspaceId = workspace,
+            ProjectId = project.Id,
+            Kind = EnvironmentKind.M365Tenant,
+            Role = EnvironmentRole.Source,
+            ExternalId = Guid.NewGuid().ToString()
+        };
+        var target = new ProjectEnvironment
+        {
+            WorkspaceId = workspace,
+            ProjectId = project.Id,
+            Kind = EnvironmentKind.M365Tenant,
+            Role = EnvironmentRole.Target,
+            ExternalId = Guid.NewGuid().ToString()
+        };
+        var item = new InventoryObject
+        {
+            WorkspaceId = workspace,
+            EnvironmentId = source.Id,
+            Type = "application",
+            DisplayName = "Synthetic application",
+            Presence = InventoryPresence.Observed
+        };
+        await using (var db = app.CreateUnscopedContext())
+        {
+            db.AddRange(project, source, target, item, new ExternalKey
+            {
+                WorkspaceId = workspace,
+                EnvironmentId = source.Id,
+                ObjectId = item.Id,
+                Type = item.Type,
+                Namespace = "microsoft.graph",
+                ExternalId = Guid.NewGuid().ToString()
+            });
+            await db.SaveChangesAsync(ct);
+        }
+        var service = app.CreateApplicationDecisionService("reader");
+        if (scenario == ProjectScenario.AuditOnly)
+        {
+            await Should.ThrowAsync<ArgumentException>(() => service.ReadAsync(project.Id, item.Id, target.Id, AssessmentKind.ApplicationPreparation, ct));
+        }
+        else
+        {
+            var state = await service.ReadAsync(project.Id, item.Id, target.Id, AssessmentKind.ApplicationPreparation, ct);
+            state.Current.ShouldBeNull();
+            state.NeedsReview.ShouldBeFalse();
+        }
+        await Should.ThrowAsync<AccessDeniedException>(() => app.CreateApplicationDecisionService("platform-admin")
+            .ReadAsync(project.Id, item.Id, target.Id, AssessmentKind.ApplicationPreparation, ct));
+    }
+
     [Fact]
     public async Task AssignedUserScopeAffectsTheApplicationBasisButUnrelatedScopeDoesNot()
     {
@@ -230,5 +294,51 @@ public sealed class ApplicationDecisionTests
         (await consultant.HistoryAsync(project.Id, item.Id, other.Id, preparation, new(), ct)).Items.Count.ShouldBe(1);
         await using var verificationDb = app.CreateUnscopedContext();
         (await verificationDb.AuditEvents.CountAsync(a => a.Action == "ApplicationPreparation.Recorded", ct)).ShouldBe(3);
+
+        var targetItem = new InventoryObject
+        {
+            WorkspaceId = workspace,
+            EnvironmentId = target.Id,
+            Type = "application",
+            DisplayName = "Synthetic target application",
+            Presence = InventoryPresence.Observed
+        };
+        await using (var db = app.CreateUnscopedContext())
+        {
+            db.AddRange(targetItem, new MappingDecision
+            {
+                WorkspaceId = workspace,
+                ProjectId = project.Id,
+                Kind = MappingKind.SourceTarget,
+                AdEnvironmentId = source.Id,
+                EntraEnvironmentId = target.Id,
+                AdObjectId = item.Id,
+                EntraObjectId = targetItem.Id,
+                State = MappingState.Validated,
+                Rule = AssociationRule.ConsultantQualified,
+                ConsultantQualified = true,
+                Fingerprint = new string('b', 64),
+                EvidenceJson = "{}",
+                Revision = 1
+            });
+            await db.SaveChangesAsync(ct);
+        }
+        var afterMapping = await consultant.ReadAsync(project.Id, item.Id, target.Id, preparation, ct);
+        afterMapping.NeedsReview.ShouldBeTrue();
+        await consultant.RecordAsync(project.Id, item.Id, target.Id, preparation,
+            first with { OperationId = Guid.NewGuid(), ExpectedRevision = 2, Fingerprint = afterMapping.Fingerprint }, ct);
+        var ready = await consultant.ReadAsync(project.Id, item.Id, target.Id, verification, ct);
+        var verified = check with
+        {
+            OperationId = Guid.NewGuid(),
+            ExpectedRevision = 1,
+            Fingerprint = ready.Fingerprint,
+            Verification = ApplicationVerificationValue.ConfigurationVerified
+        };
+        await Should.ThrowAsync<ArgumentException>(() => consultant.RecordAsync(project.Id, item.Id, target.Id, verification,
+            verified with { EvidenceReference = "" }, ct));
+        await consultant.RecordAsync(project.Id, item.Id, target.Id, verification, verified, ct);
+        (await consultant.ReadAsync(project.Id, item.Id, target.Id, verification, ct)).Current!.VerificationValue
+            .ShouldBe(ApplicationVerificationValue.ConfigurationVerified);
     }
 }

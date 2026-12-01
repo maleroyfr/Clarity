@@ -255,5 +255,31 @@ public sealed class ApplicationPrioritizationTests
         await Should.ThrowAsync<AccessDeniedException>(() => service.AssignmentsAsync(project, aggregate.Id, appId, ct));
         await Should.ThrowAsync<AccessDeniedException>(() => app.CreateApplicationUsageService("platform-admin")
             .AssignmentsAsync(project, snapshot.Id, appId, ct));
+        var duplicate = new InventoryObject
+        {
+            WorkspaceId = ws,
+            EnvironmentId = environment.Id,
+            Type = "servicePrincipal",
+            DisplayName = "Synthetic duplicate principal",
+            Presence = InventoryPresence.Observed
+        };
+        await using (var db = app.CreateUnscopedContext())
+        {
+            db.AddRange(duplicate, new AlternateKeyPeriod
+            {
+                WorkspaceId = ws,
+                EnvironmentId = environment.Id,
+                ObjectId = duplicate.Id,
+                ObservationId = Guid.NewGuid(),
+                Namespace = "appId",
+                Type = duplicate.Type,
+                OriginalValue = appId,
+                NormalizedValue = appId
+            });
+            await db.SaveChangesAsync(ct);
+        }
+        var ambiguous = await service.AssignmentsAsync(project, snapshot.Id, appId, ct);
+        ambiguous.PrincipalResolved.ShouldBeFalse();
+        ambiguous.Items.ShouldBeEmpty();
     }
 }

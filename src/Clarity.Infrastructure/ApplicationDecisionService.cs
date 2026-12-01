@@ -289,7 +289,7 @@ public sealed class ApplicationDecisionService(IDbContextFactory<ClarityDbContex
         var mappings = await db.MappingDecisions.AsNoTracking().Where(m => m.WorkspaceId == project.WorkspaceId && m.ProjectId == project.Id
             && m.Kind == MappingKind.SourceTarget && m.ConsultantQualified && m.AdObjectId == objectId && m.EntraEnvironmentId == targetId
             && m.State != MappingState.Rejected)
-            .Select(m => new ApplicationMappingBasis(m.Id, m.EntraObjectId, m.State)).OrderBy(m => m.Id).ToListAsync(token);
+            .OrderBy(m => m.Id).Select(m => new ApplicationMappingBasis(m.Id, m.EntraObjectId, m.State)).ToListAsync(token);
         var ids = linked.Concat(mappings.Select(m => m.TargetObjectId)).Append(objectId).Distinct().ToArray();
         var facts = await DecisionReviewProjection.FactsAsync(db, project.WorkspaceId, ids, token);
         var scope = await db.ScopeDecisions.AsNoTracking().Where(d => d.WorkspaceId == project.WorkspaceId && d.ProjectId == project.Id
