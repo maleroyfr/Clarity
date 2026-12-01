@@ -36,8 +36,16 @@ public sealed class ApplicationDossier(IDbContextFactory<ClarityDbContext> facto
             && a.ObjectId == objectId && a.Kind == AssessmentKind.ApplicationPriority).OrderByDescending(a => a.Revision).FirstOrDefaultAsync(token);
         var scope = await db.ScopeDecisions.AsNoTracking().SingleOrDefaultAsync(d => d.WorkspaceId == project.WorkspaceId
             && d.ProjectId == projectId && d.ObjectId == objectId, token);
-        var needsReview = await db.ReviewFlags.AsNoTracking().AnyAsync(f => f.WorkspaceId == project.WorkspaceId && f.ProjectId == projectId
+        var reviewFlag = await db.ReviewFlags.AsNoTracking().SingleOrDefaultAsync(f => f.WorkspaceId == project.WorkspaceId && f.ProjectId == projectId
             && f.ObjectId == objectId && f.Kind == DecisionKind.SsoDependency, token);
+        var needsReview = false;
+        if (dependency is not null)
+        {
+            var facts = await DecisionReviewProjection.FactsAsync(db, project.WorkspaceId, [objectId], token);
+            var basis = facts[objectId].Basis(DecisionKind.SsoDependency);
+            needsReview = SsoDecisionBasis.Changes(dependency.BasisJson, basis).Count > 0
+                || reviewFlag is not null && !SsoDecisionBasis.CanClearReview(reviewFlag.ChangesJson, dependency.BasisJson, basis);
+        }
         var mappings = await (from m in db.MappingDecisions.AsNoTracking()
                               join item in db.InventoryObjects.AsNoTracking()
                                   on new { m.WorkspaceId, Id = m.EntraObjectId } equals new { item.WorkspaceId, item.Id }

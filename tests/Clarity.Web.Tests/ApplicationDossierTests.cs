@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Clarity.Contracts;
 using Clarity.Core;
 using Clarity.Web.Security;
@@ -75,7 +76,8 @@ public sealed class ApplicationDossierTests
                     CapabilityId = "applicationsSso.applications",
                     ScopeJson = run.ScopeJson,
                     ScopeHash = run.ScopeHash,
-                    ResultJson = "{}",
+                    ResultJson = JsonSerializer.Serialize(new SectionResult("applicationsSso.applications", "applicationsSso.applications",
+                        CoverageStatus.Complete, collectionScope, ["signInAudience"], [], 1, 0, [], []), ContractJson.Options),
                     Coverage = CoverageStatus.Complete
                 };
                 var observation = new ObjectObservation
@@ -107,6 +109,18 @@ public sealed class ApplicationDossierTests
                     ObservationId = observation.Id,
                     Field = "unrelatedPrivateField",
                     ValueJson = "\"must-not-appear\""
+                }, new Assessment
+                {
+                    WorkspaceId = workspace,
+                    ProjectId = project.Id,
+                    EnvironmentId = source.Id,
+                    ObjectId = item.Id,
+                    Kind = AssessmentKind.SsoDependency,
+                    Revision = 1,
+                    Reason = "Synthetic dependency",
+                    MetadataFingerprint = new string('b', 64),
+                    AuthorTenantId = DevelopmentAuthenticationHandler.SyntheticTenant,
+                    AuthorObjectId = DevelopmentAuthenticationHandler.Personas["consultant"]
                 });
                 fixtures.Add((project, source, target, item));
             }
@@ -132,6 +146,7 @@ public sealed class ApplicationDossierTests
             content.ShouldContain("AzureADMyOrg");
             content.ShouldContain("Aucun script");
             content.ShouldContain("Identifiant technique");
+            content.ShouldContain("À revoir");
             content.ShouldNotContain("must-not-appear");
             (await reader.GetAsync(url, TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
             (await administrator.GetAsync(url, TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
