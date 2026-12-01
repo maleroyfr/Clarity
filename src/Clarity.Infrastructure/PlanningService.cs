@@ -384,8 +384,9 @@ public sealed class PlanningService(IDbContextFactory<ClarityDbContext> factory,
         var undated = await db.ScopeDecisions.Where(d => d.WorkspaceId == project.WorkspaceId && d.ProjectId == project.Id && d.Wave != null
                 && !dated.Contains(d.Wave))
             .GroupBy(d => d.Wave!)
+            .OrderBy(g => g.Key).Take(PlanningRules.MaxItems)
             .Select(g => new UndatedWave(g.Key, g.Count(d => d.Value == ScopeValue.Include), g.Count(d => d.Value == ScopeValue.ToArbitrate)))
-            .OrderBy(w => w.Label).Take(PlanningRules.MaxItems).ToListAsync(token);
+            .ToListAsync(token);
         return new(items, dependencies, undated);
     }
 
