@@ -125,7 +125,8 @@ their deliberate multiline layout. Set `CLARITY_TEST_BROWSER` to an existing
 Chromium executable if automatic detection fails. No browser package is installed.
 The sweep also verifies requested deep links, native dialog bounds and keyboard
 dismissal without saving form data. An optional fourth argument runs one focused
-check: `dialogs`, `deletion` (manager project deletion guidance), or `scenarios`
+check: `planning` (populated timeline interaction and read-only details), `dialogs`,
+`deletion` (manager project deletion guidance), or `scenarios`
 (manager and reader on project list, discovery, coverage and inventory, plus the
 target inventory unless the project is audit-only). Run `scenarios` once per
 scenario project. This is not a substitute for a screen-reader audit or
@@ -210,7 +211,11 @@ dossiers and one empty archived audit dossier under the same Fabrikam client.
 Source/target environments reuse 16 fictional people; the five local personas
 remain below the global limit of 50. Fixtures include disabled/guest users,
 included/excluded/undecided scope, partial/failed sections, a planned target and a
-target with a complete, known-zero user section.
+target with a complete, known-zero user section. Each active dossier also receives
+a synthetic planning: assessment, current preparation, future waves and milestones
+for migrations, or analysis and restitution for the audit. Plans include role-based
+owners, all four statuses, effort, dependencies, one intentional scheduling warning
+and an undated task. The pilot wave uses the existing `Vague pilote` scope label.
 
 Start Development with `DevelopmentDemo__Enabled=true` and a local integrated-auth
 SQL connection to **ClarityDev**, then run the script against its loopback URL.
@@ -228,6 +233,30 @@ edits. No tenant, Graph endpoint, script or Blob service is contacted, and no fa
 source ZIP or export artifact is created. OneDrive/GPO types and namespaces match
 their collectors. Fields not supplied by those collectors remain unknown rather
 than receiving invented names.
+
+Planning has its own versioned identifiers and completion checkpoint. An explicit
+rerun backfills old demo dossiers with empty planning even when their inventory
+seed is complete. A verified, untouched partial planning seed resumes with stable
+dates anchored to its first attempt. Nonempty user plans, edited partial seeds,
+archived dossiers and completed seeds are preserved. Clearing a completed plan
+does not opt it back into seeding. The response reports `plansSeeded` and
+`plansPreserved`; the latter includes already-completed or intentionally skipped
+plans. No planning is inserted into ordinary or production dossiers, and no
+automatic seed runs on startup.
+
+With the explicit seed complete, verify the timeline in both themes and across
+the four personas at desktop and narrow widths:
+
+```powershell
+node tools\ui-smoke.cjs http://127.0.0.1:5081 <synthetic-project-id> artifacts\planning-captures planning
+```
+
+The focused sweep asserts expected task content, visible timeline/list panels,
+group expansion, scale changes, Today/Fit navigation, read-only fields, keyboard
+opening and dismissal, focus return, label containment and row alignment. It
+does not save form changes. Platform-administrator project access is checked from
+explicit membership, never inferred from the platform role. Use isolated publish
+output for persistent review previews as described above.
 
 ## Health and telemetry
 

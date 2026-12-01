@@ -342,7 +342,8 @@ public class AuthorizationEndpointTests
     }
 }
 
-internal sealed class FoundationApplication(string environment = "Testing", bool sql = false, bool discoveryStorage = false) : WebApplicationFactory<Program>
+internal sealed class FoundationApplication(string environment = "Testing", bool sql = false, bool discoveryStorage = false,
+    bool integratedSql = false) : WebApplicationFactory<Program>
 {
     private readonly DbContextOptions<ClarityDbContext> _options = CreateOptions(sql);
     private ApplicationLogin? _login;
@@ -445,15 +446,25 @@ internal sealed class FoundationApplication(string environment = "Testing", bool
         return new ApplicationUsageService(factory, new StoredProjectAccess(factory, scope), scope, new TestArtifactStore());
     }
 
-    internal async Task<(Guid Alpha, Guid Beta)> SeedAsync()
+    internal async Task InitializeSqlAsync()
     {
         await using var db = CreateUnscopedContext();
-        if (sql && _login is null)
+        if (sql && _applicationOptions is null)
         {
             await db.Database.MigrateAsync();
-            _login = await ApplicationLogin.CreateAsync(db.Database.GetConnectionString()!);
-            _applicationOptions = new DbContextOptionsBuilder<ClarityDbContext>().UseSqlServer(_login.ConnectionString).Options;
+            if (integratedSql) { _applicationOptions = _options; }
+            else
+            {
+                _login = await ApplicationLogin.CreateAsync(db.Database.GetConnectionString()!);
+                _applicationOptions = new DbContextOptionsBuilder<ClarityDbContext>().UseSqlServer(_login.ConnectionString).Options;
+            }
         }
+    }
+
+    internal async Task<(Guid Alpha, Guid Beta)> SeedAsync()
+    {
+        await InitializeSqlAsync();
+        await using var db = CreateUnscopedContext();
         db.Workspaces.AddRange(
             new ClientWorkspace { Id = DevelopmentAuthenticationHandler.AlphaWorkspace, Name = "Synthetic Alpha" },
             new ClientWorkspace { Id = DevelopmentAuthenticationHandler.BetaWorkspace, Name = "Synthetic Beta" });

@@ -18,9 +18,9 @@
 @if (Error is not null && _editing is null && _import is null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }@if (_loaded && !_canEdit) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["PlanReadOnly"]</FluentText> }
 @if (_state is { } state && state.UndatedWaves.Count != 0)
 {
-    <FluentCard role="group" aria-label="@Text["PlanUndatedWaves"]">
+    <FluentAccordion>
+        <FluentAccordionItem Header="@($"{Text["PlanUndatedWaves"]} ({state.UndatedWaves.Count})")" HeaderTooltip="@Text["PlanUndatedWavesHelp"]">
         <FluentStack Orientation="Orientation.Vertical" VerticalGap="var(--spacingVerticalS)">
-            <FluentLabelInfo InfoText="@Text["PlanUndatedWavesHelp"]"><FluentText As="TextTag.H3" Size="TextSize.Size400" Weight="TextWeight.Semibold">@Text["PlanUndatedWaves"]</FluentText></FluentLabelInfo>
             @foreach (var wave in state.UndatedWaves)
             {
                 <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalM)">
@@ -31,30 +31,52 @@
                 </FluentStack>
             }
         </FluentStack>
-    </FluentCard>
+        </FluentAccordionItem>
+    </FluentAccordion>
+}
+@if (_state is { Items.Count: > 0 } summary)
+{
+    var today = DateOnly.FromDateTime(DateTime.Today);
+    var current = summary.Items.Where(i => i.ParentId is null && i.Status != PlanStatus.Done
+        && PlanningRules.Span(i, summary.Items.Where(c => c.ParentId == i.Id)) is { } span && span.Start <= today && span.End >= today);
+    var next = summary.Items.Where(i => i.Kind == PlanItemKind.Milestone && i.Status != PlanStatus.Done && i.StartDate >= today)
+        .OrderBy(i => i.StartDate).FirstOrDefault();
+    <FluentStack Wrap="true" HorizontalGap="var(--spacingHorizontalXL)" VerticalGap="var(--spacingVerticalS)" aria-label="@Text["PlanSummary"]">
+        <FluentText Size="TextSize.Size200"><strong>@Text["PlanCurrent"] :</strong> @(current.Any() ? string.Join(" · ", current.Select(i => i.Name)) : Text["PlanNothingCurrent"])</FluentText>
+        @if (next is not null)
+        {
+            <FluentText Size="TextSize.Size200"><strong>@Text["PlanNextMilestone"] :</strong> @next.Name · @next.StartDate?.ToString("d")</FluentText>
+        }
+    </FluentStack>
 }
 <FluentTabs Overflow="true" ActiveTabId="@_view" ActiveTabIdChanged="ChangeView"
             Appearance="TabsAppearance.Subtle" Size="TabsSize.Small" aria-label="@Text["PlanView"]">
+    <FluentTab Id="gantt" Header="@Text["PlanView_Gantt"]">
+        @if (_view == "gantt" && _state is { } gantt)
+        {
+            <PlanningGantt State="gantt" CanEdit="@(_canEdit && !Busy)" Selected="OpenTimelineItem" />
+        }
+    </FluentTab>
     <FluentTab Id="list" Header="@Text["PlanView_List"]">
         @if (_view == "list")
         {
             <ClarityGrid @key="(ProjectId, _revision)" TGridItem="PlanRow" @ref="_grid" Load="@((p, ct) => Planning.ListAsync(ProjectId, p, ct))"
-                         GridTemplateColumns="7rem minmax(14rem,2fr) minmax(10rem,1fr) 7rem 7rem minmax(9rem,1fr) 7rem 5rem minmax(10rem,1fr) minmax(10rem,1fr) 5rem">
+                         GridTemplateColumns="minmax(16rem,2fr) minmax(12rem,1fr) minmax(10rem,1fr) 7rem minmax(12rem,1fr) 5rem">
                 <Columns>
-                    <TemplateColumn Title="@Text["PlanKind"]" SortBy="@KindSort" Sortable="true" Context="r">@Text[$"PlanKind_{r.Kind}"]</TemplateColumn>
                     <TemplateColumn Title="@Text["Name"]" SortBy="@NameSort" Sortable="true" Context="r">
-                        <FluentText Title="@r.Name" Weight="@(r.ParentId is null ? TextWeight.Semibold : TextWeight.Regular)">@r.Name</FluentText>
+                        <FluentText Truncate="true" Title="@($"{Text[$"PlanKind_{r.Kind}"]} · {r.Name}{(r.ParentName is null ? "" : $" · {r.ParentName}")}")"
+                                    Weight="@(r.ParentId is null ? TextWeight.Semibold : TextWeight.Regular)">@Text[$"PlanKind_{r.Kind}"] · @r.Name</FluentText>
                         @if (r.StartsEarly)
                         { <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Warning" Content="@Text["PlanStartsEarly"]" /> }
                     </TemplateColumn>
-                    <TemplateColumn Title="@Text["PlanParent"]" Context="r"><FluentText Title="@r.ParentName">@r.ParentName</FluentText></TemplateColumn>
-                    <TemplateColumn Title="@Text["PlanStart"]" SortBy="@StartSort" Sortable="true" Context="r">@r.StartDate?.ToString("d")</TemplateColumn>
-                    <TemplateColumn Title="@Text["PlanEnd"]" SortBy="@EndSort" Sortable="true" Context="r">@r.EndDate?.ToString("d")</TemplateColumn>
+                    <TemplateColumn Title="@Text["PlanPeriod"]" SortBy="@StartSort" Sortable="true" Context="r">
+                        @(r.StartDate is not { } start ? Text["PlanUndated"].Value
+                            : r.EndDate is not { } end || end == start ? start.ToString("d")
+                            : Text["PlanPeriodValue", start.ToString("d"), end.ToString("d")].Value)
+                    </TemplateColumn>
                     <TemplateColumn Title="@Text["PlanOwner"]" SortBy="@OwnerSort" Sortable="true" Context="r"><FluentText Title="@r.Owner">@r.Owner</FluentText></TemplateColumn>
                     <TemplateColumn Title="@Text["PlanStatus"]" SortBy="@StatusSort" Sortable="true" Context="r">@Text[$"PlanStatus_{r.Status}"]</TemplateColumn>
-                    <TemplateColumn Title="@Text["PlanEffort"]" Context="r">@(r.EffortMinutes is { } minutes ? PlanningRules.FormatEffort(minutes) : "")</TemplateColumn>
                     <TemplateColumn Title="@Text["PlanScope"]" Context="r">@(r.Kind == PlanItemKind.Wave ? $"{r.WaveLabel} · {Text["PlanScopeCounts", r.Included, r.ToArbitrate]}" : "")</TemplateColumn>
-                    <TemplateColumn Title="@Text["PlanPredecessors"]" Context="r"><FluentText Title="@string.Join(", ", r.Predecessors)">@string.Join(", ", r.Predecessors)</FluentText></TemplateColumn>
                     <TemplateColumn Title="@Text["Actions"]" Context="r">
                         @if (_canEdit)
                         {
@@ -63,35 +85,36 @@
                                 <FluentMenuItem IconStart="@(new Icons.Regular.Size16.Delete())" OnClick="@(() => ConfirmDeleteAsync(r))">@Text["PlanDelete"]</FluentMenuItem>
                             </GridRowMenu>
                         }
+                        else
+                        {
+                            <OpenButton Label="@Text["PlanDetailsNamed", r.Name]" OnClick="@(() => OpenTimelineItem(r.Id))" Disabled="Busy" />
+                        }
                     </TemplateColumn>
                 </Columns>
                 <EmptyContent><EmptyState Title="@Text["PlanEmpty"]" Description="@Text[_canEdit ? "PlanEmptyHint" : "PlanReadOnly"]" /></EmptyContent>
             </ClarityGrid>
         }
     </FluentTab>
-    <FluentTab Id="gantt" Header="@Text["PlanView_Gantt"]">
-        @if (_view == "gantt" && _state is { } gantt) { <PlanningGantt State="gantt" /> }
-    </FluentTab>
 </FluentTabs>
 @if (_editing is { } form)
 {
-    <ModalPanel @ref="_modal" Title="@(form.ItemId is null ? Text["PlanNew"] : Text["PlanEdit"])" Error="@Error" Busy="Busy" Close="CloseEditor">
+    <ModalPanel @ref="_modal" Title="@(!_canEdit ? Text["PlanDetails"] : form.ItemId is null ? Text["PlanNew"] : Text["PlanEdit"])" Error="@Error" Busy="Busy" Close="CloseEditor">
         <ChildContent>
             <EditForm Model="@form" id="@_formId" OnSubmit="SaveAsync">
                 <FormLayout>
-                    <FluentRadioGroup Width="100%" Margin="@Margin.All0" Disabled="Busy" TValue="PlanItemKind" Items="Enum.GetValues<PlanItemKind>()"
+                    <FluentRadioGroup Width="100%" Margin="@Margin.All0" Disabled="@(!CanChange)" TValue="PlanItemKind" Items="Enum.GetValues<PlanItemKind>()"
                                       RadioLabel="@(kind => Text[$"PlanKind_{kind}"])" Orientation="Orientation.Horizontal" Wrap="true"
                                       @bind-Value="form.Kind" Label="@Text["PlanKind"]" />
-                    <FluentTextInput Width="100%" Margin="@Margin.All0" Disabled="Busy" Name="plan-name" AutoComplete="off" Required="true"
+                    <FluentTextInput Width="100%" Margin="@Margin.All0" Disabled="@(!CanChange)" Name="plan-name" AutoComplete="off" Required="true"
                                      Label="@Text["Name"]" @bind-Value="form.Name" />
                     @if (form.Kind == PlanItemKind.Wave)
                     {
-                        <FluentTextInput Width="100%" Margin="@Margin.All0" Disabled="Busy" Name="plan-wave" AutoComplete="off"
+                        <FluentTextInput Width="100%" Margin="@Margin.All0" Disabled="@(!CanChange)" Name="plan-wave" AutoComplete="off"
                                          Label="@Text["PlanWaveLabel"]" Placeholder="@form.Name" @bind-Value="form.WaveLabel" />
                     }
                     @if (form.Kind is PlanItemKind.Task or PlanItemKind.Milestone)
                     {
-                        <FluentSelect Width="100%" Margin="@Margin.All0" TOption="Guid?" TValue="Guid?" Disabled="Busy"
+                        <FluentSelect Width="100%" Margin="@Margin.All0" TOption="Guid?" TValue="Guid?" Disabled="@(!CanChange)"
                                       Required="@(form.Kind == PlanItemKind.Task)" Label="@Text["PlanParent"]" @bind-Value="form.ParentId">
                             <FluentOption TValue="Guid?" Value="@((Guid?)null)">@Text[form.Kind == PlanItemKind.Task ? "PlanChooseParent" : "PlanNoParent"]</FluentOption>
                             @foreach (var parent in Parents(form))
@@ -99,24 +122,24 @@
                         </FluentSelect>
                     }
                     <FormRow>
-                        <FluentDatePicker TValue="DateOnly?" Width="12rem" Margin="@Margin.All0" Disabled="Busy"
+                        <FluentDatePicker TValue="DateOnly?" Width="12rem" Margin="@Margin.All0" Disabled="@(!CanChange)"
                                           Required="@(form.Kind is PlanItemKind.Wave or PlanItemKind.Milestone)"
                                           Label="@Text[form.Kind == PlanItemKind.Milestone ? "Date" : "PlanStart"]" @bind-Value="form.Start" />
                         @if (form.Kind != PlanItemKind.Milestone)
                         {
-                            <FluentDatePicker TValue="DateOnly?" Width="12rem" Margin="@Margin.All0" Disabled="Busy" Required="@(form.Kind == PlanItemKind.Wave)"
+                            <FluentDatePicker TValue="DateOnly?" Width="12rem" Margin="@Margin.All0" Disabled="@(!CanChange)" Required="@(form.Kind == PlanItemKind.Wave)"
                                               Label="@Text["PlanEnd"]" MinDate="@form.Start" @bind-Value="form.End" />
                         }
                     </FormRow>
                     <FormRow>
-                        <FluentTextInput Width="min(16rem, 100%)" Margin="@Margin.All0" Disabled="Busy" Name="plan-owner" AutoComplete="off"
+                        <FluentTextInput Width="min(16rem, 100%)" Margin="@Margin.All0" Disabled="@(!CanChange)" Name="plan-owner" AutoComplete="off"
                                          Label="@Text["PlanOwner"]" MaxLength="@PlanningRules.MaxOwner" @bind-Value="form.Owner" />
-                        <FluentSelect Width="10rem" Margin="@Margin.All0" TOption="PlanStatus" TValue="PlanStatus" Disabled="Busy" Label="@Text["PlanStatus"]"
+                        <FluentSelect Width="10rem" Margin="@Margin.All0" TOption="PlanStatus" TValue="PlanStatus" Disabled="@(!CanChange)" Label="@Text["PlanStatus"]"
                                       Items="Enum.GetValues<PlanStatus>()" OptionText="@(s => Text[$"PlanStatus_{s}"])" @bind-Value="form.Status" />
-                        <FluentTextInput Width="8rem" Margin="@Margin.All0" Disabled="Busy" Name="plan-effort" AutoComplete="off"
+                        <FluentTextInput Width="8rem" Margin="@Margin.All0" Disabled="@(!CanChange)" Name="plan-effort" AutoComplete="off"
                                          Label="@Text["PlanEffort"]" Placeholder="h:mm" @bind-Value="form.Effort" />
                     </FormRow>
-                    <FluentTextArea Width="100%" Margin="@Margin.All0" Disabled="Busy" Name="plan-notes" Label="@Text["PlanNotes"]"
+                    <FluentTextArea Width="100%" Margin="@Margin.All0" Disabled="@(!CanChange)" Name="plan-notes" Label="@Text["PlanNotes"]"
                                     MaxLength="@PlanningRules.MaxNotes" @bind-Value="form.Notes" />
                 </FormLayout>
             </EditForm>
@@ -134,12 +157,15 @@
                     {
                         <FluentStack VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalS)">
                             <FluentText>@item.Name@(PlanningRules.End(item) is { } end ? $" · {end:d}" : "")</FluentText>
-                            <FluentButton Appearance="ButtonAppearance.Subtle" IconOnly="true" IconStart="@(new Icons.Regular.Size16.Dismiss())"
+                            @if (_canEdit)
+                            {
+                                <FluentButton Appearance="ButtonAppearance.Subtle" IconOnly="true" IconStart="@(new Icons.Regular.Size16.Dismiss())"
                                           Disabled="Busy" aria-label="@Text["PlanRemovePredecessorNamed", item.Name]" Tooltip="@Text["PlanRemovePredecessorNamed", item.Name]"
                                           OnClick="@(() => RemoveDependencyAsync(dependency.Id))" />
+                            }
                         </FluentStack>
                     }
-                    @if (candidates.Count != 0)
+                    @if (_canEdit && candidates.Count != 0)
                     {
                         <FormRow>
                             <FluentSelect Width="min(24rem, 100%)" Margin="@Margin.All0" TOption="Guid?" TValue="Guid?" Disabled="Busy"
@@ -154,7 +180,12 @@
                 </FluentStack>
             }
         </ChildContent>
-        <Actions><FluentButton Type="ButtonType.Submit" FormId="@_formId" Appearance="ButtonAppearance.Primary" Disabled="Busy" Loading="Busy">@Text["Save"]</FluentButton></Actions>
+        <Actions>
+            @if (_canEdit)
+            {
+                <FluentButton Type="ButtonType.Submit" FormId="@_formId" Appearance="ButtonAppearance.Primary" Disabled="Busy" Loading="Busy">@Text["Save"]</FluentButton>
+            }
+        </Actions>
     </ModalPanel>
 }
 
@@ -219,10 +250,8 @@
 @code {
     private const int PreviewLimit = 50;
     [Parameter, EditorRequired] public Guid ProjectId { get; set; }
-    private static readonly GridSort<PlanRow> KindSort = GridSort<PlanRow>.ByAscending(r => r.Kind);
     private static readonly GridSort<PlanRow> NameSort = GridSort<PlanRow>.ByAscending(r => r.Name);
     private static readonly GridSort<PlanRow> StartSort = GridSort<PlanRow>.ByAscending(r => r.StartDate);
-    private static readonly GridSort<PlanRow> EndSort = GridSort<PlanRow>.ByAscending(r => r.EndDate);
     private static readonly GridSort<PlanRow> OwnerSort = GridSort<PlanRow>.ByAscending(r => r.Owner);
     private static readonly GridSort<PlanRow> StatusSort = GridSort<PlanRow>.ByAscending(r => r.Status);
     private readonly string _formId = $"plan-{Guid.NewGuid():N}";
@@ -234,8 +263,9 @@
     private ImportForm? _import;
     private Guid? _predecessor;
     private bool _canEdit, _loaded, _confirming;
+    private bool CanChange => _canEdit && !Busy;
     private int _revision;
-    private string _view = "list";
+    private string _view = "gantt";
 
     protected override async Task OnParametersSetAsync() => await RunAsync(async () =>
     {
@@ -254,12 +284,18 @@
     private void OpenWave(string label) =>
         OpenNew(new PlanForm { Kind = PlanItemKind.Wave, Name = label, WaveLabel = label, Start = DateOnly.FromDateTime(DateTime.Today) });
 
-    private void OpenEdit(PlanRow row) => OpenNew(new PlanForm
+    private void OpenEdit(PlanRow row) => OpenTimelineItem(row.Id);
+
+    private void OpenTimelineItem(Guid id)
     {
-        ItemId = row.Id, Revision = row.Revision, Kind = row.Kind, Name = row.Name, WaveLabel = row.WaveLabel,
-        Start = row.StartDate, End = row.EndDate, Notes = row.Notes, ParentId = row.ParentId, Owner = row.Owner, Status = row.Status,
-        Effort = row.EffortMinutes is { } minutes ? PlanningRules.FormatEffort(minutes) : null
-    });
+        if (Busy || _state?.Items.FirstOrDefault(i => i.Id == id) is not { } item) { return; }
+        OpenNew(new PlanForm
+        {
+            ItemId = item.Id, Revision = item.Revision, Kind = item.Kind, Name = item.Name, WaveLabel = item.WaveLabel,
+            Start = item.StartDate, End = item.EndDate, Notes = item.Notes, ParentId = item.ParentId, Owner = item.Owner,
+            Status = item.Status, Effort = item.EffortMinutes is { } minutes ? PlanningRules.FormatEffort(minutes) : null
+        });
+    }
 
     private void CloseEditor() => _editing = null;
 
@@ -274,6 +310,7 @@
 
     private async Task SaveAsync() => await RunAsync(async () =>
     {
+        if (!_canEdit) { throw new AccessDeniedException(); }
         var form = _editing!;
         int? effort = null;
         if (!string.IsNullOrWhiteSpace(form.Effort))

@@ -122,6 +122,18 @@ public class PlanningRulesTests
     }
 
     [Fact]
+    public void FitScaleUsesAvailableTimelineWidthAndFallsBackForLongRanges()
+    {
+        var culture = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+        var from = new DateOnly(2026, 3, 2);
+        var to = from.AddDays(4);
+        PlanCalendar.FitScale(from, to, 240, culture).ShouldBe(PlanScale.Day);
+        PlanCalendar.FitScale(from, to, 239, culture).ShouldBe(PlanScale.Week);
+        PlanCalendar.FitScale(from, from.AddYears(2), 500, culture).ShouldBe(PlanScale.Month);
+        PlanCalendar.Columns(from, from.AddYears(40), PlanScale.Month, culture).ShouldBeNull();
+    }
+
+    [Fact]
     public void OutlineListsGroupsByDateEachFollowedByItsTasks()
     {
         var late = Item(PlanItemKind.Phase, "Bascule", Start.AddDays(10), Start.AddDays(12));

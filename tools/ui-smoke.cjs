@@ -6,7 +6,8 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 
 const [base = 'http://127.0.0.1:5081', projectId, captures, focus] = process.argv.slice(2);
-assert(!focus || ['dialogs', 'deletion', 'scenarios'].includes(focus), 'Focused checks: dialogs, deletion, scenarios.');
+assert(!focus || ['dialogs', 'deletion', 'scenarios', 'planning', 'discovery-tabs', 'coverage-mobile'].includes(focus),
+  'Focused checks: dialogs, deletion, scenarios, planning, discovery-tabs, coverage-mobile.');
 const origin = new URL(base);
 assert(origin.hostname === '127.0.0.1' && origin.protocol === 'http:', 'Use the loopback Development preview only.');
 assert(/^[0-9a-f-]{36}$/i.test(projectId ?? ''), 'Pass an authorized synthetic project ID.');
@@ -181,22 +182,121 @@ async function checkContextHelp(label, width, theme) {
 
 async function checkDiscoveryCollector(label) {
   const dropdown = "document.querySelector('button[aria-label=\"Collecteur\"]')?.closest('fluent-dropdown')";
-  if (!await evaluate(`!!(${dropdown})?.querySelector('fluent-option[value="clarity.graph.applicationsSso"]')`)) return;
-  await evaluate(`(() => {
-    const select=${dropdown};
-    select.click();
-    select.querySelector('fluent-option[value="clarity.graph.applicationsSso"]').click();
-  })()`);
-  await until("document.querySelector('#Collections-panel:not([hidden])')?.innerText.includes('Connexions observées des applications')");
-  assert.equal(await evaluate(`(${dropdown}).value`), 'clarity.graph.applicationsSso', `Collector did not change: ${label}`);
+  async function selectApplicationsCollector() {
+    if (!await evaluate(`!!(${dropdown})?.querySelector('fluent-option[value="clarity.graph.applicationsSso"]')`)) return false;
+    await evaluate(`(() => {
+      const select=${dropdown};
+      select.click();
+      select.querySelector('fluent-option[value="clarity.graph.applicationsSso"]').click();
+    })()`);
+    await until("document.querySelector('#Collections-panel:not([hidden])')?.innerText.includes('Connexions observées des applications')");
+    assert.equal(await evaluate(`(${dropdown}).value`), 'clarity.graph.applicationsSso', `Collector did not change: ${label}`);
+    return true;
+  }
+  if (!await selectApplicationsCollector()) return;
   assert(await evaluate("document.querySelector('#Collections-panel').getBoundingClientRect().height>0"),
     `Application collection panel is hidden: ${label}`);
   await evaluate("document.querySelector('fluent-tab[id=\"Coverage\"]').focus()");
   await key('Enter');
+  await until("document.querySelector('fluent-tab[id=\"Coverage\"][aria-selected=\"true\"]') && new URL(location.href).searchParams.get('view')==='Coverage'");
   await until("document.querySelector('#Coverage-panel:not([hidden])')?.innerText.includes('Couverture')");
-  await evaluate("document.querySelector('fluent-tab[id=\"Collections\"]').focus()");
+  await until(`(() => {
+    const reload=[...document.querySelectorAll('main fluent-button')].find(e=>e.textContent.trim()==='Recharger');
+    return reload && !reload.disabled && !document.querySelector('main tr[row-state=loading-content]');
+  })()`);
+  const previousDocument = await evaluate('performance.timeOrigin');
+  const collectionsUrl = await evaluate(`(() => {
+    const url=new URL(location.href);
+    url.searchParams.set('view','Collections');
+    return url.href;
+  })()`);
+  // Avoid a second focus activation racing the deferred collection panel after its query navigation.
+  await call('Page.navigate', { url: collectionsUrl });
+  await until(`performance.timeOrigin !== ${previousDocument} &&
+    document.querySelector('fluent-tab[id="Collections"][aria-selected="true"]') &&
+    !document.querySelector('#Collections-panel').hidden`);
+  // A full route navigation resets the component-local collector choice.
+  await selectApplicationsCollector();
+}
+
+async function checkPlanning(label, persona, width, theme) {
+  await until("document.querySelector('#gantt-panel:not([hidden]) [data-planning-timeline]')");
+  const rows = await evaluate("document.querySelectorAll('[data-plan-row]').length");
+  assert(rows > 0, `Planning needs seeded synthetic tasks: ${label}`);
+  assert(await evaluate("document.querySelector('#gantt-panel').textContent.includes('Cadrage et inventaire')"),
+    `Expected synthetic planning content is missing: ${label}`);
+  assert(await evaluate("!!document.querySelector('.undated') && !!document.querySelector('.warning')"),
+    `Undated task or dependency warning missing: ${label}`);
+  const editable = persona !== 'reader';
+  assert.equal(await evaluate("!!document.querySelector('[data-plan-edit]')"), editable, `Unexpected planning rights: ${label}`);
+  const toggle = await evaluate("document.querySelector('[data-plan-toggle][aria-expanded=true]').getAttribute('data-plan-toggle')");
+  await activate(`[data-plan-toggle="${toggle}"]`);
+  assert(await evaluate("document.querySelectorAll('[data-plan-row]').length") < rows, `Groups did not collapse: ${label}`);
+  await activate(`[data-plan-toggle="${toggle}"]`);
+  assert.equal(await evaluate("document.querySelectorAll('[data-plan-row]').length"), rows, `Tasks did not return: ${label}`);
+  for (const scale of ['Day', 'Week', 'Month']) {
+    await evaluate(`(() => {
+      const option=document.querySelector('fluent-option[value="${scale}"]');
+      if(!option) throw new Error('Missing planning scale ${scale}');
+      option.closest('fluent-dropdown').click();
+      option.click();
+    })()`);
+    await until(`document.querySelector('fluent-option[value="${scale}"]').closest('fluent-dropdown').value === '${scale}'`);
+  }
+  await activate('[data-plan-today]');
+  await until("!!document.querySelector('[data-plan-current]')");
+  await activate('[data-plan-fit]');
+  await wait(200);
+  assert(!await evaluate("document.querySelector('main').textContent.includes('Le cadrage automatique est indisponible')"),
+    `Timeline navigation failed: ${label}`);
+  const first = await evaluate("document.querySelector('[data-plan-details]').getAttribute('data-plan-details')");
+  await activate(`[data-plan-details="${first}"]`);
+  await until(`!!(${popup})`);
+  await checkDialogBounds('planning', width, theme);
+  const form = await evaluate(`(() => {
+    const dialog=${popup};
+    return { name:dialog.querySelector('[name="plan-name"]')?.getAttribute('value'),
+      save:!!dialog.querySelector('fluent-button[type=submit]'),
+      disabled:dialog.querySelector('[name="plan-name"]')?.hasAttribute('disabled') };
+  })()`);
+  assert.equal(form.save, editable, `Unexpected planning save action: ${label}`);
+  assert.equal(form.disabled, !editable, `Unexpected editable planning field: ${label}`);
+  await key('Escape');
+  await until(`!(${popup})`);
+  assert(await evaluate(`(() => {
+    let active=document.activeElement;
+    while(active?.shadowRoot?.activeElement) active=active.shadowRoot.activeElement;
+    return active?.closest('[data-plan-details]')?.getAttribute('data-plan-details') === '${first}'
+      || active?.getRootNode()?.host?.getAttribute('data-plan-details') === '${first}';
+  })()`), `Planning dialog did not return focus: ${label}`);
+  await evaluate("document.querySelector('fluent-tab[id=list]').focus()");
   await key('Enter');
-  await until("document.querySelector('#Collections-panel:not([hidden])')?.innerText.includes('Connexions observées des applications')");
+  await until("document.querySelector('#list-panel:not([hidden]) tbody')?.textContent.includes('Cadrage et inventaire')");
+  await evaluate("document.querySelector('fluent-tab[id=gantt]').focus()");
+  await key('Enter');
+  await until("!!document.querySelector('#gantt-panel:not([hidden]) [data-plan-row]')");
+  const geometry = await evaluate(`(() => {
+    const chart=document.querySelector('.gantt');
+    const rail=chart.querySelector('[role=rowheader]').getBoundingClientRect();
+    const cell=chart.querySelector('.timeline').getBoundingClientRect();
+    const clippedLabels=[...chart.querySelectorAll('.item-name,.metadata')].some(e=>{
+      const box=e.getBoundingClientRect(), container=e.closest('.rail').getBoundingClientRect();
+      return box.right > container.right+1 || box.left < container.left-1;
+    });
+    const clippedBars=[...chart.querySelectorAll('.bar > span')].some(e=>{
+      const box=e.getBoundingClientRect(), container=e.parentElement.getBoundingClientRect();
+      return box.right > container.right+1 || box.left < container.left-1;
+    });
+    return { aligned:Math.abs(rail.top-cell.top)<1 && Math.abs(rail.height-cell.height)<1 && !clippedLabels,
+      clippedBars,
+      overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth };
+  })()`);
+  assert(geometry.aligned && !geometry.overflow, `Timeline alignment/overflow failure: ${label}`);
+  assert(!geometry.clippedBars, `Timeline bar label overflow: ${label}`);
+  if (captures && persona === 'manager') {
+    const { data } = await call('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(path.join(captures, `planning-${width}-${theme}.png`), Buffer.from(data, 'base64'));
+  }
 }
 
 const measure = `(() => {
@@ -208,7 +308,8 @@ const measure = `(() => {
     return [...cell.querySelectorAll('fluent-button,fluent-link,fluent-checkbox,fluent-anchor')]
       .filter(e=>visible(e)&&!e.closest('fluent-menu-list')).filter(e=>{
         const r=e.getBoundingClientRect();return r.top<box.top-1||r.bottom>box.bottom+1||r.right>box.right+1;
-      }).map(e=>e.localName);
+      }).map(e=>({tag:e.localName,label:e.getAttribute('aria-label')||e.textContent.trim(),
+        control:e.getBoundingClientRect().toJSON(),cell:box.toJSON()}));
   });
   const controls = [...main.querySelectorAll('fluent-text-input,fluent-select,fluent-textarea')].filter(visible);
   const unnamed = controls.filter(e=>!e.getAttribute('aria-label')&&!e.getAttribute('label')&&!e.querySelector('[slot=label]')).map(e=>e.localName);
@@ -244,20 +345,28 @@ const measure = `(() => {
     '/', '/clients', `/clients/${workspace}/projects`,
     ...['overview', 'discovery', 'discovery?view=Collections', 'discovery?view=Coverage', 'inventory',
       'inventory?view=Mappings', 'inventory?view=PendingLinks', 'scope', 'scope?view=import', 'scope?view=decisions',
-      'scope?view=dependencies', 'scope?view=review', 'comparison', 'comparison?view=target', 'exports']
+      'scope?view=dependencies', 'scope?view=review', 'comparison', 'comparison?view=target', 'exports', 'planning']
       .map(section => `/projects/${projectId}/${section}`)
   ];
   let checked = 0;
   const auditOnly = [3, 'AuditOnly'].includes(projectData.scenario);
-  const personas = focus === 'deletion' ? ['manager'] : focus === 'scenarios' ? ['manager', 'reader']
+  const platformAccess = await fetch(`${origin.origin}/api/projects/${projectId}`, { headers: { 'X-Clarity-Persona': 'platform-admin' } });
+  const personas = focus === 'planning' ? ['manager', 'reader', 'consultant', 'platform-admin']
+    : focus === 'discovery-tabs' ? ['manager']
+    : focus === 'coverage-mobile' ? ['manager']
+    : focus === 'deletion' ? ['manager'] : focus === 'scenarios' ? ['manager', 'reader']
     : focus ? ['platform-admin', 'manager'] : ['manager', 'reader', 'consultant', 'platform-admin'];
   for (const persona of personas) {
     await call('Network.setCookie', { name: 'Clarity.Persona', value: persona, url: origin.origin });
-    const selected = focus === 'deletion' ? [routes[2]]
+    const selected = focus === 'planning' ? [routes.at(-1)] : focus === 'discovery-tabs' ? [routes[5]]
+      : focus === 'coverage-mobile' ? [routes[6]]
+      : focus === 'deletion' ? [routes[2]]
       : focus === 'scenarios' ? [routes[2], routes[4], routes[6], routes[7],
         ...(auditOnly ? [] : [`/projects/${projectId}/inventory?side=Target`])]
       : focus ? [routes[persona === 'manager' ? 2 : 1]] : routes;
-    for (const [width, theme] of [[1460, 'light'], [1460, 'dark'], [390, 'light'], [390, 'dark'], [375, 'light'], [375, 'dark']]) {
+    const viewports = focus === 'coverage-mobile' ? [[390, 'light']]
+      : [[1460, 'light'], [1460, 'dark'], [390, 'light'], [390, 'dark'], [375, 'light'], [375, 'dark']];
+    for (const [width, theme] of viewports) {
       await call('Emulation.setDeviceMetricsOverride', { width, height: 850, deviceScaleFactor: 1, mobile: false });
       await call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] });
       for (const route of selected) {
@@ -265,7 +374,7 @@ const measure = `(() => {
         const previousDocument = await evaluate('performance.timeOrigin');
         await call('Page.navigate', { url: origin.origin + route });
         await until(`performance.timeOrigin !== ${previousDocument} && document.readyState === 'complete'`);
-        const denied = persona === 'platform-admin' && index >= 3;
+        const denied = persona === 'platform-admin' && !platformAccess.ok && index >= 3;
         await until(`(document.querySelector('main h1') || (${denied} && document.querySelector('main fluent-message-bar[intent=error]'))) && customElements.get('fluent-button') && document.fonts.status==='loaded'`);
         await wait(650);
         if (denied) {
@@ -320,6 +429,7 @@ const measure = `(() => {
         if (width !== 390 && persona === 'platform-admin' && index === 1) await checkDialog('client', width, theme);
         if (index === 5 && persona !== 'platform-admin') await checkDiscoveryCollector(label);
         if (persona === 'manager' && index === 7) await checkContextHelp(label, width, theme);
+        if (route.endsWith('/planning')) await checkPlanning(label, persona, width, theme);
         checked++;
       }
     }

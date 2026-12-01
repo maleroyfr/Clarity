@@ -11,12 +11,13 @@ using Microsoft.EntityFrameworkCore;
 namespace Clarity.Web.Services;
 
 public sealed record DevelopmentDemoSummary(int Clients, int People, int UserRepresentations, int Projects,
-    int Environments, int PublishedSections, int InventoryObjects, int Relationships, bool BlobConfigured);
+    int Environments, int PublishedSections, int InventoryObjects, int Relationships, bool BlobConfigured,
+    int PlansSeeded, int PlansPreserved);
 
 public sealed class DevelopmentDemoService(
     IWebHostEnvironment host, IConfiguration configuration, FoundationService foundation, WorkspaceAuthorization authorization,
     IDbContextFactory<ClarityDbContext> factory, IWorkspaceContext scope, IProjectAccess access,
-    PublicationService publisher, ScopeService scoping, DiscoveryCatalog catalog)
+    PublicationService publisher, ScopeService scoping, DiscoveryCatalog catalog, PlanningService planning)
 {
     public static bool IsLocalTarget(string environment, bool enabled, string? connection)
     {
@@ -50,6 +51,8 @@ public sealed class DevelopmentDemoService(
         {
             throw new ConflictException();
         }
+        var plansSeeded = 0;
+        var plansPreserved = 0;
         try
         {
             var expected = DevelopmentDemoData.Clients.Select((_, i) => DevelopmentDemoData.Id($"workspace:{i}")).ToArray();
@@ -57,7 +60,12 @@ public sealed class DevelopmentDemoService(
             {
                 throw new InvalidOperationException("Reset the dedicated ClarityDev database before loading this scenario set. Existing workspaces are never deleted by the seeder.");
             }
-            for (var index = 0; index < DevelopmentDemoData.Clients.Count; index++) { await SeedClientAsync(index, token); }
+            for (var index = 0; index < DevelopmentDemoData.Clients.Count; index++)
+            {
+                await SeedClientAsync(index, token);
+                if (await SeedPlanningAsync(index, token)) { plansSeeded++; }
+                else { plansPreserved++; }
+            }
         }
         finally
         {
@@ -83,7 +91,53 @@ public sealed class DevelopmentDemoService(
             await db.SectionRuns.CountAsync(x => workspaces.Contains(x.WorkspaceId) && x.PublishedAtUtc != null, token),
             await db.InventoryObjects.CountAsync(x => workspaces.Contains(x.WorkspaceId), token),
             await db.InventoryRelationships.CountAsync(x => workspaces.Contains(x.WorkspaceId) && x.IsCurrent, token),
-            !string.IsNullOrWhiteSpace(configuration["Storage:BlobServiceUri"]));
+            !string.IsNullOrWhiteSpace(configuration["Storage:BlobServiceUri"]), plansSeeded, plansPreserved);
+    }
+
+    private async Task<bool> SeedPlanningAsync(int index, CancellationToken token)
+    {
+        var projectId = DevelopmentDemoData.Id($"project:{index}");
+        var project = await access.RequireAsync(projectId, WorkspaceOperation.Read, token);
+        await using var db = await factory.CreateDbContextAsync(token);
+        if (await db.AuditEvents.AnyAsync(a => a.WorkspaceId == project.WorkspaceId && a.ResourceId == projectId
+            && (a.Action == "DevelopmentDemoPlanningCompleted" || a.Action == "DevelopmentDemoPlanningPreserved"), token))
+        { return false; }
+        var state = await planning.ReadAsync(projectId, token);
+        var started = await db.AuditEvents.SingleOrDefaultAsync(a => a.WorkspaceId == project.WorkspaceId && a.ResourceId == projectId
+            && a.Action == "DevelopmentDemoPlanningStarted", token);
+        if (project.Status != ProjectStatus.Active || started is null && state.Items.Count != 0)
+        {
+            await AuditAsync(project.WorkspaceId, projectId, "DevelopmentDemoPlanningPreserved", token);
+            return false;
+        }
+        await access.RequireAsync(projectId, WorkspaceOperation.Qualify, token);
+        started ??= await AuditAsync(project.WorkspaceId, projectId, "DevelopmentDemoPlanningStarted", token);
+        var plan = DevelopmentDemoData.Plan(index, DateOnly.FromDateTime(started.OccurredAtUtc.UtcDateTime));
+        var expected = plan.Items.ToDictionary(i => i.Id);
+        var edges = plan.Dependencies.ToDictionary(d => d.Id);
+        var resourceIds = expected.Keys.Concat(edges.Keys).Append(projectId).ToArray();
+        if (await db.AuditEvents.AnyAsync(a => a.WorkspaceId == project.WorkspaceId && a.OccurredAtUtc >= started.OccurredAtUtc
+            && a.ResourceId != null && resourceIds.Contains(a.ResourceId.Value)
+            && (a.Action == "PlanItem.Updated" || a.Action == "PlanItem.Deleted" || a.Action == "PlanDependency.Removed"
+                || a.Action == "Plan.Imported" || a.Action == "Plan.Replaced"), token)
+            || state.Items.Any(i => !expected.TryGetValue(i.Id, out var item) || i.Revision != 1 || i.OperationId != item.OperationId
+                || !PlanningRules.Matches(i, PlanningRules.Input(item)))
+            || state.Dependencies.Any(d => !edges.TryGetValue(d.Id, out var edge)
+                || d.PredecessorId != edge.PredecessorId || d.SuccessorId != edge.SuccessorId))
+        {
+            await AuditAsync(project.WorkspaceId, projectId, "DevelopmentDemoPlanningPreserved", token);
+            return false;
+        }
+        foreach (var item in plan.Items)
+        {
+            await planning.SaveAsync(projectId, new(item.OperationId, null, 0, PlanningRules.Input(item)), token);
+        }
+        foreach (var edge in plan.Dependencies)
+        {
+            await planning.AddDependencyAsync(projectId, edge.Id, edge.PredecessorId, edge.SuccessorId, token);
+        }
+        await AuditAsync(project.WorkspaceId, projectId, "DevelopmentDemoPlanningCompleted", token);
+        return true;
     }
 
     private async Task SeedClientAsync(int index, CancellationToken token)
@@ -198,14 +252,15 @@ public sealed class DevelopmentDemoService(
         }
     }
 
-    private async Task AuditAsync(Guid workspace, Guid resource, string action, CancellationToken token)
+    private async Task<AuditEvent> AuditAsync(Guid workspace, Guid resource, string action, CancellationToken token)
     {
         await authorization.RefreshAsync(token);
         await authorization.DemandAsync(Guid.Empty, WorkspaceOperation.AdministerPlatform);
         await using var db = await factory.CreateDbContextAsync(token);
-        if (!await db.AuditEvents.AnyAsync(a => a.WorkspaceId == workspace && a.Action == action, token))
+        var entry = await db.AuditEvents.SingleOrDefaultAsync(a => a.WorkspaceId == workspace && a.ResourceId == resource && a.Action == action, token);
+        if (entry is null)
         {
-            db.AuditEvents.Add(new()
+            entry = new()
             {
                 WorkspaceId = workspace,
                 ResourceId = resource,
@@ -213,8 +268,10 @@ public sealed class DevelopmentDemoService(
                 ActorTenantId = scope.Identity.TenantId,
                 ActorObjectId = scope.Identity.ObjectId,
                 CorrelationId = System.Diagnostics.Activity.Current?.TraceId.ToString() ?? Guid.NewGuid().ToString("N")
-            });
+            };
+            db.AuditEvents.Add(entry);
             await db.SaveChangesAsync(token);
         }
+        return entry;
     }
 }

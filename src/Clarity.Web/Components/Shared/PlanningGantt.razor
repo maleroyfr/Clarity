@@ -1,15 +1,28 @@
 @using System.Globalization
 @using Clarity.Infrastructure
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject ILogger<PlanningGantt> Logger
 
-@* Fluent UI Blazor has no Gantt or timeline component: the chart is an ARIA table on a CSS grid, coloured with Fluent palette tokens. *@
-<FluentStack Orientation="Orientation.Vertical" VerticalGap="var(--spacingVerticalS)">
+@* Fluent has no timeline component. Only the chart uses scoped CSS; controls remain native Fluent. *@
+<FluentStack Orientation="Orientation.Vertical" VerticalGap="var(--spacingVerticalM)" data-planning-timeline>
     <FormRow>
-        <FluentSelect Width="12rem" Margin="@Margin.All0" TOption="PlanScale" TValue="PlanScale" Label="@Text["PlanScale"]"
+        <FluentSelect Width="10rem" Margin="@Margin.All0" TOption="PlanScale" TValue="PlanScale" Label="@Text["PlanScale"]"
                       Items="Enum.GetValues<PlanScale>()" OptionText="@(s => Text[$"PlanScale_{s}"])" @bind-Value="Scale" />
+        <FluentButton OnClick="Today" Disabled="@(_period is null || _navigationFailed)" data-plan-today>@Text["PlanToday"]</FluentButton>
+        <FluentButton OnClick="Fit" Disabled="@(_period is null || _navigationFailed)" data-plan-fit>@Text["PlanFit"]</FluentButton>
+        @if (_rows.Any(r => r.HasChildren))
+        {
+            <FluentButton OnClick="ToggleAll" data-plan-expand>@Text[_collapsed.Count == 0 ? "PlanCollapseAll" : "PlanExpandAll"]</FluentButton>
+        }
     </FormRow>
+    @if (_navigationFailed)
+    {
+        <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false">@Text["PlanNavigationUnavailable"]</FluentMessageBar>
+    }
     @if (_rows.Count == 0)
     {
-        <EmptyState Title="@Text["PlanEmpty"]" Description="@Text["PlanGanttEmpty"]" />
+        <EmptyState Title="@Text["PlanEmpty"]" Description="@Text[CanEdit ? "PlanEmptyHint" : "PlanReadOnly"]" />
     }
     else if (_columns is null)
     {
@@ -19,115 +32,210 @@
     {
         var columns = _columns;
         var today = DateOnly.FromDateTime(DateTime.Today);
-        <div class="gantt" role="region" tabindex="0" aria-label="@Text["PlanGantt"]">
-            <div class="chart" role="table" aria-label="@Text["PlanGantt"]" aria-colcount="@(columns.Count + Fixed)"
-                 style="@($"grid-template-columns: repeat({Fixed}, auto) repeat({columns.Count}, minmax(1.75rem, auto))")">
+        var current = PlanCalendar.Locate(columns, today, today);
+        <div Id="@_chartId" class="gantt" role="region" tabindex="0" aria-label="@Text["PlanGantt"]">
+            <div class="chart" role="table" aria-label="@Text["PlanGantt"]" aria-colcount="@(columns.Count + 1)"
+                 style="@($"grid-template-columns: var(--plan-rail) repeat({columns.Count}, minmax(3rem, 1fr)); --plan-columns: {Math.Max(columns.Count, 1)}")">
                 <div class="row head" role="row">
-                    <div class="sticky" role="columnheader" aria-colindex="1"></div>
-                    <div role="columnheader" aria-colindex="2" aria-colspan="@(Fixed - 1)" style="@Place(2, Fixed - 1)"></div>
+                    <div class="sticky rail heading" role="columnheader">@Text["Planning"]</div>
                     @foreach (var group in Groups(columns))
                     {
-                        <div class="group" role="columnheader" aria-colindex="@(group.First + Fixed + 1)" aria-colspan="@group.Span"
-                             style="@Place(group.First + Fixed + 1, group.Span)">@group.Label</div>
+                        <div class="group" role="columnheader" aria-colindex="@(group.First + 2)" aria-colspan="@group.Span"
+                             style="@Place(group.First + 2, group.Span)">@group.Label</div>
                     }
                 </div>
                 <div class="row head second" role="row">
-                    <div class="sticky name" role="columnheader">@Text["Name"]</div>
-                    <div role="columnheader">@Text["PlanOwner"]</div>
-                    <div role="columnheader">@Text["PlanStatus"]</div>
-                    <div role="columnheader">@Text["PlanPeriod"]</div>
+                    <div class="sticky rail heading" role="columnheader">@Text["PlanItemsCount", _rows.Count]</div>
                     @foreach (var column in columns)
                     {
                         <div role="columnheader" class="@(column.Start <= today && today <= column.End ? "day today" : "day")"
+                             data-plan-current="@(column.Start <= today && today <= column.End ? "true" : null)"
                              title="@Text["PlanPeriodValue", column.Start.ToString("d", CultureInfo.CurrentCulture), column.End.ToString("d", CultureInfo.CurrentCulture)]">@column.Label</div>
                     }
                 </div>
-                @foreach (var row in _rows)
+                @foreach (var row in _rows.Where(r => r.Item.ParentId is not { } parent || !_collapsed.Contains(parent)))
                 {
+                    var item = row.Item;
                     var span = row.Span is { } s ? PlanCalendar.Locate(columns, s.Start, s.End) : null;
-                    <div class="@(row.Item.ParentId is null ? "row parent" : "row child")" role="row">
-                        <div class="sticky name" role="rowheader"><span title="@row.Item.Name">@row.Item.Name</span></div>
-                        <div role="cell">@row.Item.Owner</div>
-                        <div role="cell">@Text[$"PlanStatus_{row.Item.Status}"]</div>
-                        <div class="period" role="cell">@Period(row)</div>
-                        <div class="timeline" role="cell" aria-colindex="@(Fixed + 1)" aria-colspan="@columns.Count" style="@Place(Fixed + 1, columns.Count)">
+                    <div class="@(item.ParentId is null ? "row parent" : "row child")" role="row" data-plan-row="@item.Id">
+                        <div class="sticky rail identity" role="rowheader">
+                            <div class="identity-title">
+                                @if (row.HasChildren)
+                                {
+                                    <FluentButton Appearance="ButtonAppearance.Subtle" Size="ButtonSize.Small" IconOnly="true"
+                                                  IconStart="@(_collapsed.Contains(item.Id) ? new Icons.Regular.Size16.ChevronRight() : (Icon)new Icons.Regular.Size16.ChevronDown())"
+                                                  aria-label="@Text[_collapsed.Contains(item.Id) ? "PlanExpandNamed" : "PlanCollapseNamed", item.Name]"
+                                                  aria-expanded="@(!_collapsed.Contains(item.Id) ? "true" : "false")"
+                                                  OnClick="@(() => Toggle(item.Id))" data-plan-toggle="@item.Id" />
+                                }
+                                <FluentButton Appearance="ButtonAppearance.Subtle" Size="ButtonSize.Small"
+                                              aria-label="@Text[CanEdit ? "PlanEditNamed" : "PlanDetailsNamed", item.Name]" Title="@item.Name"
+                                              OnClick="@(() => Selected.InvokeAsync(item.Id))"
+                                              data-plan-edit="@(CanEdit ? item.Id : (Guid?)null)" data-plan-details="@item.Id">
+                                    <span class="item-name">@item.Name</span>
+                                </FluentButton>
+                            </div>
+                            <div class="metadata" title="@($"{Text[$"PlanKind_{item.Kind}"]} · {item.Owner} · {Period(row)}")">
+                                @Text[$"PlanKind_{item.Kind}"]@if (!string.IsNullOrWhiteSpace(item.Owner)) { <text> · @item.Owner</text> }
+                            </div>
+                            <div class="metadata status-@item.Status.ToString().ToLowerInvariant()" title="@($"{Text[$"PlanStatus_{item.Status}"]} · {Period(row)}")">
+                                @Text[$"PlanStatus_{item.Status}"] · @Period(row)
+                            </div>
+                            @if (_early.Contains(item.Id))
+                            {
+                                <span class="warning" title="@Text["PlanStartsEarly"]">@Text["PlanDependencyWarning"]</span>
+                            }
+                        </div>
+                        <div class="timeline" role="cell" aria-colindex="2" aria-colspan="@Math.Max(columns.Count, 1)"
+                             style="@Place(2, Math.Max(columns.Count, 1))" aria-label="@($"{item.Name} · {Period(row)} · {Text[$"PlanStatus_{item.Status}"]}")">
+                            @if (current is { } marker)
+                            {
+                                <span class="today-line" style="@Place(marker.First + 1, 1)" aria-hidden="true"></span>
+                            }
                             @if (span is { } located)
                             {
                                 var place = Place(located.First + 1, located.Last - located.First + 1);
-                                if (row.Item.Kind == PlanItemKind.Milestone)
-                                { <span class="@($"milestone tone-{row.Tone}")" style="@place" aria-hidden="true">&#x25C6;</span> }
+                                if (item.Kind == PlanItemKind.Milestone)
+                                {
+                                    <span class="@($"milestone tone-{row.Tone}")" style="@place" title="@($"{item.Name} · {Period(row)}")" aria-hidden="true">&#x25C6;</span>
+                                }
                                 else
-                                { <span class="@($"bar tone-{row.Tone}{(row.Item.Status == PlanStatus.Done ? " done" : "")}")" style="@place" aria-hidden="true"></span> }
+                                {
+                                    <span class="@($"bar tone-{row.Tone} status-{item.Status.ToString().ToLowerInvariant()}")" style="@place"
+                                          title="@($"{item.Name} · {Period(row)}")" aria-hidden="true">
+                                        <span>@item.Name</span>
+                                    </span>
+                                }
+                            }
+                            else if (row.Span is null)
+                            {
+                                <span class="undated">@Text["PlanUndated"]</span>
                             }
                         </div>
                     </div>
                 }
             </div>
         </div>
+        <FluentStack Wrap="true" HorizontalGap="var(--spacingHorizontalL)" VerticalGap="var(--spacingVerticalXS)" role="group" aria-label="@Text["PlanLegend"]">
+            <FluentText Size="TextSize.Size200">@Text["PlanLegend"] : @Text["PlanLegendGroups"]</FluentText>
+            <FluentText Size="TextSize.Size200">&#x25C6; @Text["PlanKind_Milestone"]</FluentText>
+            <FluentText Size="TextSize.Size200">@Text["PlanToday"] : @today.ToString("d")</FluentText>
+        </FluentStack>
     }
 </FluentStack>
 
 @code {
-    private const int Tones = 8;
-    private const int Fixed = 4;
-    private const int PreferredColumns = 130;
-
     [Parameter, EditorRequired] public PlanState State { get; set; } = default!;
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public EventCallback<Guid> Selected { get; set; }
 
+    private readonly string _chartId = $"planning-{Guid.NewGuid():N}";
+    private readonly HashSet<Guid> _collapsed = [];
     private IReadOnlyList<GanttRow> _rows = [];
+    private IReadOnlySet<Guid> _early = new HashSet<Guid>();
     private IReadOnlyList<PlanColumn>? _columns;
     private PlanState? _shown;
-    private PlanScale? _scale;
+    private PlanScale _scale = PlanScale.Month;
     private (DateOnly From, DateOnly To)? _period;
+    private IJSObjectReference? _module;
+    private bool _fitPending = true, _todayPending, _includeToday, _navigationFailed;
 
     private PlanScale Scale
     {
-        get => _scale ?? PlanScale.Week;
-        set
-        {
-            _scale = value;
-            Layout();
-        }
+        get => _scale;
+        set { _scale = value; _fitPending = false; Layout(); }
     }
 
     protected override void OnParametersSet()
     {
         if (ReferenceEquals(_shown, State)) { return; }
+        var initial = _shown is null;
         _shown = State;
-        var items = PlanningRules.Outline(State.Items);
         var children = State.Items.Where(i => i.ParentId is not null).ToLookup(i => i.ParentId!.Value);
         var tone = -1;
-        var rows = new List<GanttRow>(items.Count);
-        foreach (var item in items)
+        _rows = PlanningRules.Outline(State.Items).Select(item =>
         {
-            if (item.ParentId is null) { tone = (tone + 1) % Tones; }
-            rows.Add(new(item, PlanningRules.Span(item, children[item.Id]), Math.Max(tone, 0)));
-        }
-        _rows = rows;
-        var dated = rows.Where(r => r.Span is not null).Select(r => r.Span!.Value).ToList();
+            if (item.ParentId is null) { tone = (tone + 1) % 8; }
+            return new GanttRow(item, PlanningRules.Span(item, children[item.Id]), Math.Max(tone, 0), children[item.Id].Any());
+        }).ToList();
+        _collapsed.RemoveWhere(id => !_rows.Any(r => r.Item.Id == id && r.HasChildren));
+        if (initial) { _collapsed.UnionWith(_rows.Where(r => r.HasChildren && r.Item.Status == PlanStatus.Done).Select(r => r.Item.Id)); }
+        _early = PlanningRules.EarlyStarts(State.Items, State.Dependencies);
+        var dated = _rows.Where(r => r.Span is not null).Select(r => r.Span!.Value).ToList();
         _period = dated.Count == 0 ? null : (dated.Min(s => s.Start), dated.Max(s => s.End));
-        if (_scale is null && _period is { } period)
-        {
-            // Days as in client chronogrammes when the plan is short enough to read, otherwise weeks, then months.
-            _scale = new[] { PlanScale.Day, PlanScale.Week }.FirstOrDefault(
-                s => PlanCalendar.Columns(period.From, period.To, s, CultureInfo.CurrentCulture) is { Count: <= PreferredColumns },
-                PlanScale.Month);
-        }
         Layout();
     }
 
-    private void Layout() =>
-        _columns = _period is { } period ? PlanCalendar.Columns(period.From, period.To, Scale, CultureInfo.CurrentCulture) : [];
+    private void Layout()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var from = _period?.From ?? today;
+        var to = _period?.To ?? today;
+        if (_includeToday) { from = from < today ? from : today; to = to > today ? to : today; }
+        // A little context also gives weekend-only milestones a following working-day column.
+        _columns = PlanCalendar.Columns(from.AddDays(-3), to.AddDays(7), Scale, CultureInfo.CurrentCulture);
+    }
+
+    private void Today()
+    {
+        _includeToday = true;
+        _todayPending = true;
+        Layout();
+        if (_columns is null) { _scale = PlanScale.Month; Layout(); }
+    }
+    private void Fit() { _includeToday = false; _scale = PlanScale.Month; _fitPending = true; Layout(); }
+    private void Toggle(Guid id) { if (!_collapsed.Add(id)) { _collapsed.Remove(id); } }
+    private void ToggleAll()
+    {
+        if (_collapsed.Count != 0) { _collapsed.Clear(); }
+        else { _collapsed.UnionWith(_rows.Where(r => r.HasChildren).Select(r => r.Item.Id)); }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_navigationFailed || _rows.Count == 0 || _columns is null || !(_fitPending || _todayPending)) { return; }
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/planning-timeline.js");
+            if (_fitPending)
+            {
+                _fitPending = false;
+                var width = await _module.InvokeAsync<double>("availableWidth", _chartId);
+                if (_period is { } period)
+                {
+                    _scale = PlanCalendar.FitScale(period.From.AddDays(-3), period.To.AddDays(7), width, CultureInfo.CurrentCulture);
+                    Layout();
+                    await InvokeAsync(StateHasChanged);
+                }
+                await _module.InvokeVoidAsync("scroll", _chartId, false);
+            }
+            if (_todayPending)
+            {
+                _todayPending = false;
+                await _module.InvokeVoidAsync("scroll", _chartId, true);
+            }
+        }
+        catch (JSDisconnectedException) { }
+        catch (JSException exception)
+        {
+            using var scope = Logger.BeginScope(new Dictionary<string, object>
+            {
+                ["CorrelationId"] = System.Diagnostics.Activity.Current?.TraceId.ToString() ?? Guid.NewGuid().ToString("N")
+            });
+            Logger.LogWarning("Planning navigation failed with {ErrorType}", exception.GetType().Name);
+            _navigationFailed = true;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
 
     private string Period(GanttRow row)
     {
-        if (row.Span is not { } span) { return ""; }
+        if (row.Span is not { } span) { return Text["PlanUndated"]; }
         var start = span.Start.ToString("d", CultureInfo.CurrentCulture);
         return span.Start == span.End ? start : Text["PlanPeriodValue", start, span.End.ToString("d", CultureInfo.CurrentCulture)];
     }
 
     private static string Place(int column, int span) => $"grid-column: {column} / span {span}";
-
     private static IEnumerable<(string Label, int First, int Span)> Groups(IReadOnlyList<PlanColumn> columns)
     {
         var start = 0;
@@ -139,5 +247,12 @@
         }
     }
 
-    private sealed record GanttRow(PlanItem Item, (DateOnly Start, DateOnly End)? Span, int Tone);
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is null) { return; }
+        try { await _module.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+    }
+
+    private sealed record GanttRow(PlanItem Item, (DateOnly Start, DateOnly End)? Span, int Tone, bool HasChildren);
 }

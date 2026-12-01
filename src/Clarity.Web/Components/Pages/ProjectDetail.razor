@@ -61,7 +61,7 @@
     {
         <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["TargetPresence"] : <FluentLink Href="@($"/projects/{ProjectId}/overview?side=Target")">@Text[_environments.Any(x => x.Role == EnvironmentRole.Target) ? "Present" : "Absent"]</FluentLink></FluentText>
         <ScenarioPanel @key="ProjectId" ProjectId="ProjectId" Revision="_environments.Count" />
-        <PlanningSummary @key="ProjectId" ProjectId="ProjectId" />
+        <PlanningSummary @key="(typeof(PlanningSummary), ProjectId)" ProjectId="ProjectId" />
         <OverviewPanel @key="(ProjectId, _side)" ProjectId="ProjectId" Side="_side" />
         <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalM)"><FluentText As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold" Block="true">@Text["Environments"] · @Text[_side.ToString()]</FluentText>
             @if (CanManageEnvironments)

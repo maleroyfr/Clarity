@@ -27,6 +27,87 @@ public static class DevelopmentDemoData
     public static string DisplayName(int client, int person) => $"{new[] { "Alex", "Camille", "Morgan", "Sam" }[person]} {Clients[client]}";
     public static DateTimeOffset Observed { get; } = new(2026, 11, 1, 10, 0, 0, TimeSpan.Zero);
 
+    public static (IReadOnlyList<PlanItem> Items, IReadOnlyList<PlanDependency> Dependencies) Plan(int client, DateOnly anchor)
+    {
+        var items = new List<PlanItem>();
+        var dependencies = new List<PlanDependency>();
+        var audit = Scenario(client) == ProjectScenario.AuditOnly;
+        var workspace = Id($"workspace:{client}");
+        var project = Id($"project:{client}");
+        Guid Key(string key) => Id($"planning:v1:{client}:{key}");
+        void Item(string key, PlanItemKind kind, string name, int? start, int? end, PlanStatus status, string owner,
+            string? parent = null, int? effort = null, string? wave = null)
+        {
+            var parentId = parent is null ? (Guid?)null : Key(parent);
+            items.Add(new()
+            {
+                Id = Key(key),
+                OperationId = Key(key),
+                Revision = 1,
+                WorkspaceId = workspace,
+                ProjectId = project,
+                Kind = kind,
+                Name = name,
+                StartDate = start is { } s ? anchor.AddDays(s) : null,
+                EndDate = end is { } e ? anchor.AddDays(e) : null,
+                ParentId = parentId,
+                WaveLabel = wave,
+                Status = status,
+                Owner = owner,
+                EffortMinutes = effort,
+                Position = items.Count(i => i.ParentId == parentId),
+                Notes = "Exemple fictif de planning. Aucune action exécutée dans les environnements."
+            });
+        }
+        void After(string before, string after) => dependencies.Add(new()
+        {
+            Id = Key($"dependency:{before}:{after}"),
+            WorkspaceId = workspace,
+            ProjectId = project,
+            PredecessorId = Key(before),
+            SuccessorId = Key(after)
+        });
+
+        Item("assessment", PlanItemKind.Phase, "Cadrage et inventaire", -21, -8, PlanStatus.Done, "Équipe Discovery");
+        Item("scope", PlanItemKind.Task, "Valider les environnements et le périmètre", -21, -18, PlanStatus.Done, "Pilotage", "assessment", 240);
+        Item("inventory", PlanItemKind.Task, "Consolider les inventaires Microsoft 365 et Active Directory", -17, -10,
+            PlanStatus.Done, "Équipe Discovery", "assessment", 960);
+        Item("baseline", PlanItemKind.Milestone, "Inventaire de référence validé", -8, null, PlanStatus.Done, "Pilotage", "assessment");
+        if (audit)
+        {
+            Item("review", PlanItemKind.Phase, "Analyse et restitution", -7, 14, PlanStatus.InProgress, "Équipe audit");
+            Item("analysis", PlanItemKind.Task, "Analyser la couverture et les dépendances", -7, 3, PlanStatus.InProgress, "Équipe audit", "review", 720);
+            Item("permissions", PlanItemKind.Task, "Obtenir les preuves de configuration manquantes", -2, 5, PlanStatus.Blocked, "Référent technique", "review", 120);
+            Item("report", PlanItemKind.Task, "Préparer le dossier de restitution", 4, 10, PlanStatus.NotStarted, "Équipe audit", "review", 480);
+            Item("followup", PlanItemKind.Task, "Confirmer le suivi des recommandations", null, null, PlanStatus.NotStarted, "Pilotage", "review");
+            Item("delivery", PlanItemKind.Milestone, "Restitution du dossier", 14, null, PlanStatus.NotStarted, "Pilotage", "review");
+            After("baseline", "analysis");
+            After("permissions", "report");
+        }
+        else
+        {
+            Item("preparation", PlanItemKind.Phase, "Préparation de la cible", -7, 7, PlanStatus.InProgress, "Équipe Microsoft 365");
+            Item("identity", PlanItemKind.Task, "Valider les identités et les domaines cibles", -7, 2, PlanStatus.InProgress, "Équipe identité", "preparation", 480);
+            Item("permissions", PlanItemKind.Task, "Confirmer les autorisations de migration", -2, 5, PlanStatus.Blocked, "Référent technique", "preparation", 120);
+            Item("communications", PlanItemKind.Task, "Préparer la communication et le support aux populations concernées", null, null,
+                PlanStatus.NotStarted, "Équipe accompagnement", "preparation", 240);
+            Item("pilot", PlanItemKind.Wave, "Vague pilote", 4, 11, PlanStatus.NotStarted, "Équipe migration", wave: "Vague pilote");
+            Item("pilot-check", PlanItemKind.Task, "Vérifier les prérequis du pilote", 4, 6, PlanStatus.NotStarted, "Équipe migration", "pilot", 240);
+            Item("pilot-validation", PlanItemKind.Milestone, "Pilote validé", 11, null, PlanStatus.NotStarted, "Pilotage", "pilot");
+            Item("rollout", PlanItemKind.Wave, Scenario(client) == ProjectScenario.CarveOut ? "Séparation des populations retenues"
+                : Scenario(client) == ProjectScenario.CarveIn ? "Intégration des populations entrantes" : "Vague de généralisation",
+                14, 28, PlanStatus.NotStarted, "Équipe migration", wave: "Vague 2");
+            Item("migration", PlanItemKind.Task, "Contrôler la préparation des lots de migration", 14, 21, PlanStatus.NotStarted, "Équipe migration", "rollout", 960);
+            Item("acceptance", PlanItemKind.Task, "Suivre la recette et les écarts", 22, 28, PlanStatus.NotStarted, "Équipe recette", "rollout", 480);
+            Item("closure", PlanItemKind.Milestone, "Clôture et transfert au support", 31, null, PlanStatus.NotStarted, "Pilotage");
+            After("baseline", "identity");
+            After("permissions", "pilot-check");
+            After("pilot-validation", "rollout");
+            After("acceptance", "closure");
+        }
+        return (items, dependencies);
+    }
+
     public static IReadOnlyList<DiscoveryPackage> Packages(int client, ProjectEnvironment environment, DiscoveryCatalog catalog)
     {
         var ad = environment.Kind == EnvironmentKind.AdForest;

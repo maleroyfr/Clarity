@@ -222,6 +222,10 @@ public static class PlanCalendar
 {
     public const int MaxColumns = 370;
 
+    public static PlanScale FitScale(DateOnly from, DateOnly to, double width, CultureInfo culture) =>
+        new[] { PlanScale.Day, PlanScale.Week }.FirstOrDefault(
+            scale => Columns(from, to, scale, culture) is { } columns && columns.Count * 48 <= width, PlanScale.Month);
+
     /// <summary>The columns covering the period, or null when the scale would need more than <see cref="MaxColumns"/> columns.</summary>
     public static IReadOnlyList<PlanColumn>? Columns(DateOnly from, DateOnly to, PlanScale scale, CultureInfo culture)
     {
@@ -251,6 +255,7 @@ public static class PlanCalendar
                 for (var month = new DateOnly(from.Year, from.Month, 1); month <= to; month = month.AddMonths(1))
                 {
                     columns.Add(new(month, month.AddMonths(1).AddDays(-1), month.ToString("MMM", culture), month.Year.ToString(culture)));
+                    if (columns.Count > MaxColumns) { return null; }
                 }
                 break;
         }

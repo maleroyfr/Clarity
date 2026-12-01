@@ -43,15 +43,29 @@ Add a light, dated timeline per project, edited in Clarity and exported to Excel
   active project. Saves are idempotent by operation identifier and versioned by
   revision; every mutation writes an audit event. Project deletion removes the
   timeline.
-- **UI.** A **Planning** tab on the project offers a **Liste** view (outline grid
-  with an editor panel) and a **Gantt** view (day, week or month scale; day scale
-  shows working days under ISO week numbers like client spreadsheets). The
+- **UI.** A **Planning** tab opens on **Chronogramme**, with a compact sticky
+  identity rail, collapsible phase/wave groups and day/week/month scales. Completed
+  groups start collapsed; their children remain available through expansion.
+  Today includes and scrolls to the current date; Fit restores the plan period
+  and chooses a scale using the available timeline width. Extremely wide ranges
+  show an explicit scale warning, never a partial chart. Day scale shows working
+  days under ISO week numbers like client spreadsheets. Current phases and the
+  next milestone appear above the view switch. The **Liste** alternative retains
+  server-side search, sorting and pagination with fewer primary columns; full
+  names, notes, parents, effort and predecessors remain in item details. The
   overview shows the top-level elements and milestones in progress and the next
   one; tasks stay in the timeline.
 - **Gantt rendering.** Fluent UI Blazor v5 has no Gantt or timeline component, and
   `FluentDataGrid` cannot span a bar across date columns. The Gantt is a read-only
   ARIA table (`role="table"`, row headers, `aria-colspan` on bars) laid out with
-  CSS grid and scoped CSS on Fluent theme tokens. Editing stays in the list view.
+  CSS grid and scoped CSS on Fluent theme tokens. Native Fluent buttons open the
+  existing editor from the timeline; readers and archived projects get disabled
+  fields without mutation actions. List row actions use the same editor. Colors
+  identify groups, diamonds identify milestones, and status text and dependency
+  warnings remain readable independently of color. No drag-and-drop or automatic
+  rescheduling is introduced. Fluent buttons have no width/truncation parameter;
+  chart label slots are constrained to the rail width without changing shared
+  controls or grid cells.
 - **Import.** An existing `.xlsx` chronogramme can be imported (see
   `docs/plan-import.md`): a week grid with coloured cells, a date-column list or a
   runbook. The file is read in memory, previewed with warnings, and imported in
@@ -71,7 +85,8 @@ Add a light, dated timeline per project, edited in Clarity and exported to Excel
   not imported; any non-white fill marks a period.
 - A week grid without year relies on the year chosen for its first week; later
   weeks with a smaller number move to the next year.
-- The Gantt view is read-only.
+- Timeline edits use the form, not dragging or resizing bars. Narrow viewports
+  retain internal horizontal scrolling when even month columns cannot fit.
 
 ## Consequences
 

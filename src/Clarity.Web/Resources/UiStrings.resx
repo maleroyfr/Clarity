@@ -1619,7 +1619,23 @@
   <data name="PlanDeleteConfirmChildren" xml:space="preserve"><value>L'élément, ses {0} éléments rattachés et leurs dépendances seront supprimés du planning. Les décisions de périmètre ne sont pas modifiées.</value></data>
   <data name="PlanView" xml:space="preserve"><value>Affichage du planning</value></data>
   <data name="PlanView_List" xml:space="preserve"><value>Liste</value></data>
-  <data name="PlanView_Gantt" xml:space="preserve"><value>Gantt</value></data>
+  <data name="PlanView_Gantt" xml:space="preserve"><value>Chronogramme</value></data>
+  <data name="PlanToday" xml:space="preserve"><value>Aujourd'hui</value></data>
+  <data name="PlanFit" xml:space="preserve"><value>Tout afficher</value></data>
+  <data name="PlanCollapseAll" xml:space="preserve"><value>Replier les phases</value></data>
+  <data name="PlanExpandAll" xml:space="preserve"><value>Déplier les phases</value></data>
+  <data name="PlanCollapseNamed" xml:space="preserve"><value>Replier {0}</value></data>
+  <data name="PlanExpandNamed" xml:space="preserve"><value>Déplier {0}</value></data>
+  <data name="PlanEditNamed" xml:space="preserve"><value>Modifier {0}</value></data>
+  <data name="PlanDetailsNamed" xml:space="preserve"><value>Consulter {0}</value></data>
+  <data name="PlanDetails" xml:space="preserve"><value>Détail du planning</value></data>
+  <data name="PlanSummary" xml:space="preserve"><value>Repères du planning</value></data>
+  <data name="PlanNextMilestone" xml:space="preserve"><value>Prochain jalon</value></data>
+  <data name="PlanUndated" xml:space="preserve"><value>À dater</value></data>
+  <data name="PlanDependencyWarning" xml:space="preserve"><value>Chevauchement à vérifier</value></data>
+  <data name="PlanLegend" xml:space="preserve"><value>Légende</value></data>
+  <data name="PlanLegendGroups" xml:space="preserve"><value>une couleur par phase ou vague</value></data>
+  <data name="PlanNavigationUnavailable" xml:space="preserve"><value>Le cadrage automatique est indisponible. Choisissez une échelle ou rechargez la page.</value></data>
   <data name="PlanGantt" xml:space="preserve"><value>Diagramme de Gantt</value></data>
   <data name="PlanGanttEmpty" xml:space="preserve"><value>Datez des phases, tâches, vagues ou jalons pour les voir sur le diagramme.</value></data>
   <data name="PlanGanttTooWide" xml:space="preserve"><value>Période trop longue pour cette échelle. Choisissez une échelle plus large.</value></data>
