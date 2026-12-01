@@ -30,8 +30,11 @@ public sealed class ExportTests
         ExportExceptionRow[] exceptions = [new(ExportExceptionCategory.CoverageGap, "forest.example.test", null, null, null, "ad.groups — Partial", date),
             new(ExportExceptionCategory.CoverageGap, "forest.example.test", null, null, null, "ad.computers — Export_NotCollected", null),
             new(ExportExceptionCategory.ToArbitrate, "forest.example.test", "user", "+Synthetic Alice", id, FormulaReason, date)];
+        ExportAssessmentRow[] assessments = [new(id, "forest.example.test", "user", "+Synthetic Alice", AssessmentKind.TeamsChatScope,
+            SsoDependencyValue.Unknown, SsoProtocol.Unknown, QualificationScopeValue.Included, 2, Guid.NewGuid(), Guid.NewGuid(), date,
+            FormulaReason, "case-123", null, true, "+changed")];
         var document = new ExportDocument(new ExportHeader("Synthetic audit", ProjectScenario.TenantToTenant, EnvironmentRole.Source,
-                [("Export_Col_Wave", "@wave")], "author", date, date, new string('a', 64)), units, gaps, inventory, exceptions, []);
+                [("Export_Col_Wave", "@wave")], "author", date, date, new string('a', 64)), units, gaps, inventory, exceptions, [], assessments);
         var text = new KeyText();
         ExportWriter.Reconciliation(document).ShouldAllBe(x => x.Reconciled);
 
@@ -39,7 +42,8 @@ public sealed class ExportTests
         ExportWriter.WriteWorkbook(document, text, workbookStream);
         workbookStream.Position = 0;
         using var workbook = new XLWorkbook(workbookStream);
-        workbook.Worksheets.Select(w => w.Name).ShouldBe(["Export_Sheet_Summary", "Export_Sheet_Inventory", "Export_Sheet_Exceptions"]);
+        workbook.Worksheets.Select(w => w.Name).ShouldBe(["Export_Sheet_Summary", "Export_Sheet_Inventory", "Export_Sheet_Exceptions",
+            "Export_Sheet_Assessments"]);
         var sheet = workbook.Worksheet("Export_Sheet_Inventory");
         sheet.LastRowUsed(XLCellsUsedOptions.Contents)!.RowNumber().ShouldBe(2);
         var name = sheet.Cell(2, 3);
@@ -48,6 +52,11 @@ public sealed class ExportTests
         (reason.GetString(), reason.HasFormula, reason.Style.IncludeQuotePrefix).ShouldBe((FormulaReason, false, true));
         sheet.Cell(2, 13).GetString().ShouldBe("ScopeDecision_ToArbitrate");
         workbook.Worksheet("Export_Sheet_Exceptions").LastRowUsed(XLCellsUsedOptions.Contents)!.RowNumber().ShouldBe(4);
+        var qualification = workbook.Worksheet("Export_Sheet_Assessments");
+        qualification.Cell(2, 4).GetString().ShouldBe("DecisionKind_TeamsChatScope");
+        qualification.Cell(2, 7).GetString().ShouldBe(FormulaReason);
+        qualification.Cell(2, 7).Style.IncludeQuotePrefix.ShouldBeTrue();
+        qualification.Cell(2, 14).GetString().ShouldBe("+changed");
         var summary = SummaryValues(workbook);
         summary["Export_Check_Coverage"].ShouldBe("Export_Reconciled");
         summary["ExportException_CoverageGap"].ShouldBe("2");
@@ -63,6 +72,11 @@ public sealed class ExportTests
         lines[0].ShouldStartWith("Export_Col_Environment;Export_Col_ObjectType;");
         lines[1].ShouldContain(";\"'+Synthetic Alice\";alice@example.test;");
         lines[1].ShouldContain(";\"'=HYPERLINK(\"\"http://example.invalid\"\")\";2026-02-01T08:30:00Z;");
+        using var assessmentCsv = new MemoryStream();
+        ExportWriter.WriteAssessmentsCsv(document, text, assessmentCsv);
+        var exportedAssessment = Encoding.UTF8.GetString(assessmentCsv.ToArray());
+        exportedAssessment.ShouldContain("\"'=HYPERLINK(\"\"http://example.invalid\"\")\"");
+        exportedAssessment.ShouldContain("\"'+changed\"");
     }
 
     [SqlFact]
@@ -91,7 +105,7 @@ public sealed class ExportTests
         row.CoverageGaps.ShouldNotBeNull().ShouldBeGreaterThan(0);
         row.ExceptionCount.ShouldBe(row.CoverageGaps + 1);
         row.Artifacts.Select(a => (a.Kind, a.RowCount)).ShouldBe([(ExportArtifactKind.Workbook, 5), (ExportArtifactKind.InventoryCsv, 5),
-            (ExportArtifactKind.MappingsCsv, 0)]);
+            (ExportArtifactKind.MappingsCsv, 0), (ExportArtifactKind.AssessmentsCsv, 0)]);
         row.Artifacts.Select(a => a.FileName).ShouldAllBe(n => n.StartsWith("clarity-source-", StringComparison.Ordinal));
 
         var workbookView = row.Artifacts[0];
@@ -181,6 +195,85 @@ public sealed class ExportTests
         workbook.Worksheet("Export_Sheet_Exceptions").RowsUsed(XLCellsUsedOptions.Contents)
             .Any(r => r.Cell(1).GetString() == "ExportException_CoverageGap" && r.Cell(5).GetString() == "ad.groups — Partial").ShouldBeTrue();
         SummaryValues(workbook)["Export_Col_Wave"].ShouldBe("Vague 1");
+    }
+
+    [SqlFact]
+    public async Task QualificationsRespectExportFiltersAndNewRevisionsSupersedePendingExports()
+    {
+        await using var fixture = await DiscoveryFixture.CreateAsync();
+        var ids = await ScopeTests.PublishAsync(fixture);
+        var project = fixture.Project.Id;
+        var workspace = fixture.Project.WorkspaceId;
+        var store = new MemoryExportStore();
+        var exports = Service(fixture, store);
+        await ScopeTests.Service(fixture).ApplyAsync(project, new(Guid.NewGuid(), ScopeValue.Include, "Vague 1", "Selected", ObjectIds: [ids["alice"]]), 1);
+        var stale = await exports.LaunchAsync(project, new(Guid.NewGuid(), new(EnvironmentRole.Source)));
+        await using (var db = await fixture.Factory.CreateDbContextAsync())
+        {
+            foreach (var (id, revision, reason) in new[] { (ids["alice"], 1L, "Old"), (ids["alice"], 2L, "Current"), (ids["bob"], 1L, "Not selected") })
+            {
+                db.Assessments.Add(new Assessment
+                {
+                    WorkspaceId = workspace,
+                    ProjectId = project,
+                    EnvironmentId = fixture.Environment.Id,
+                    ObjectId = id,
+                    Kind = AssessmentKind.TeamsChatScope,
+                    Revision = revision,
+                    ScopeValue = QualificationScopeValue.Included,
+                    MetadataFingerprint = "synthetic",
+                    Reason = reason,
+                    AuthorTenantId = fixture.Identity.TenantId,
+                    AuthorObjectId = fixture.Identity.ObjectId
+                });
+            }
+            await db.SaveChangesAsync();
+        }
+        (await ProcessAsync(fixture, store)).ShouldBeTrue();
+        var failed = (await exports.PageAsync(project, EnvironmentRole.Source, new())).Items.Single(x => x.Id == stale);
+        (failed.State, failed.ErrorCode, failed.Artifacts.Count).ShouldBe((CollectionRunState.Failed, (string?)"SelectionSuperseded", 0));
+        await using (var db = await fixture.Factory.CreateDbContextAsync())
+        {
+            db.ReviewFlags.Add(new ReviewFlag
+            {
+                WorkspaceId = workspace,
+                ProjectId = project,
+                EnvironmentId = fixture.Environment.Id,
+                ObjectId = ids["alice"],
+                Kind = DecisionKind.TeamsChatScope,
+                DecisionRevision = 2,
+                Fingerprint = "synthetic",
+                ChangesJson = """[{"Field":"enabled","Before":"true","After":"false"}]""",
+                FlaggedAtUtc = DateTimeOffset.UtcNow
+            });
+            await db.SaveChangesAsync();
+        }
+        var selected = await exports.LaunchAsync(project, new(Guid.NewGuid(),
+            new(EnvironmentRole.Source, Decision: ExportDecisionFilter.Include, Wave: "Vague 1")));
+        (await ProcessAsync(fixture, store)).ShouldBeTrue();
+        var completed = (await exports.PageAsync(project, EnvironmentRole.Source, new())).Items.Single(x => x.Id == selected);
+        completed.Artifacts.Single(a => a.Kind == ExportArtifactKind.AssessmentsCsv).RowCount.ShouldBe(1);
+        await using var stream = (await exports.DownloadAsync(project, selected, completed.Artifacts.Single(a => a.Kind == ExportArtifactKind.Workbook).Id)).Content;
+        using var workbook = new XLWorkbook(stream);
+        var rows = workbook.Worksheet("Export_Sheet_Assessments").RowsUsed(XLCellsUsedOptions.Contents).Skip(1).ToList();
+        rows.Count.ShouldBe(1);
+        rows[0].Cell(3).GetString().ShouldBe("Alice");
+        rows[0].Cell(7).GetString().ShouldBe("Current");
+        rows[0].Cell(14).GetString().ShouldContain("enabled: true → false");
+        workbook.Worksheet("Export_Sheet_Exceptions").RowsUsed(XLCellsUsedOptions.Contents)
+            .Any(r => r.Cell(5).GetString().Contains("enabled: true → false", StringComparison.Ordinal)).ShouldBeTrue();
+
+        var staleReview = await exports.LaunchAsync(project, new(Guid.NewGuid(), new(EnvironmentRole.Source)));
+        await using (var db = await fixture.Factory.CreateDbContextAsync())
+        {
+            (await db.ExportJobs.SingleAsync(j => j.Id == staleReview)).SelectionJson.ShouldNotContain("enabled");
+            await db.ReviewFlags.Where(f => f.ObjectId == ids["alice"] && f.Kind == DecisionKind.TeamsChatScope)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(f => f.ChangesJson, """[{"Field":"enabled","Before":"true","After":"changed"}]"""));
+        }
+        (await ProcessAsync(fixture, store)).ShouldBeTrue();
+        var reviewFailure = (await exports.PageAsync(project, EnvironmentRole.Source, new())).Items.Single(x => x.Id == staleReview);
+        (reviewFailure.State, reviewFailure.ErrorCode, reviewFailure.Artifacts.Count)
+            .ShouldBe((CollectionRunState.Failed, (string?)"SelectionSuperseded", 0));
     }
 
     internal static ExportService Service(DiscoveryFixture fixture, IExportStore store) =>

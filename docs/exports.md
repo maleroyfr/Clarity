@@ -11,13 +11,14 @@ records the implemented choices.
 
 A consultant opens **Exports** in a project, chooses the source or target side,
 sets the filters and selects **Générer l’export**. A background `ExportJob`
-produces three private files:
+produces four private files:
 
 | File | Content |
 |---|---|
-| `clarity-<side>-<yyyyMMdd-HHmmss>-summary.xlsx` | Workbook with three sheets: **Synthèse**, **Inventaire utile**, **Exceptions** |
+| `clarity-<side>-<yyyyMMdd-HHmmss>-summary.xlsx` | Workbook with **Synthèse**, **Inventaire utile**, **Exceptions** and **Qualifications** |
 | `clarity-<side>-<stamp>-inventory.csv` | The useful inventory list, same rows and columns as the workbook sheet |
 | `clarity-<side>-<stamp>-mappings.csv` | Hybrid and source-target mapping decisions touching the exported objects |
+| `clarity-<side>-<stamp>-assessments.csv` | Current SSO and Teams qualifications for the exported objects |
 
 CSV files are UTF-8 with a byte-order mark, use `;` as separator (French Excel)
 and `\r\n` line endings; fields that contain `;`, quotes, line breaks or leading or
@@ -37,7 +38,8 @@ review flag is open, whether a value conflicts, and the object identifier. The
 - coverage gaps: published units that are `Partielle` or `Échec`, and catalogued
   synthetic-validated capabilities never collected for the environment;
 - conflicting current values;
-- open review flags (decisions due for review, see `docs/decisions.md`);
+- open review flags with available before-and-after changes (decisions due for review,
+  see `docs/decisions.md`);
 - objects to arbitrate;
 - included objects that are not currently observed;
 - proposed or to-review mappings;
@@ -45,6 +47,13 @@ review flag is open, whether a value conflicts, and the object identifier. The
   alias or domain collisions (see `docs/comparison.md`);
 - dependencies that are shared, to arbitrate or cross-wave in dependency analyses
   (see `docs/scoping.md`).
+
+**Qualifications** contains the latest revision of each recorded SSO dependency or
+Teams qualification for the selected objects, including author, timestamp,
+justification, evidence reference and observation, and any open material-review
+changes. An unavailable historical review detail is explicitly identified. The
+workbook and qualification CSV use the same filtered rows. Absence of a row does
+not mean a dependency is unnecessary.
 
 Clarity does not produce migration-tool import formats. No migration tool schema
 has been verified against a vendor reference, so the CSV files are Clarity lists,
@@ -69,8 +78,9 @@ Clarity captures the selection:
   chosen side, with its status, run and completion date;
 - the catalogued capabilities never collected (uncollected gaps);
 - a digest of everything else an export reads: publications, scope decisions and
-  their revisions, mappings and their revisions, review flags, populations, target
-  comparisons and dependency analyses of the project.
+  their revisions, mappings and their revisions, assessments, review flags and
+  their change details, populations, target comparisons and dependency analyses of
+  the project. Review details enter the selection as hashes, not copied values.
 
 The selection JSON and its SHA-256 are stored on the `ExportJob` with the author,
 the launch date (`AsOfUtc`) and the filters. The generator recomputes the

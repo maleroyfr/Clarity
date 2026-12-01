@@ -13,11 +13,12 @@ public sealed record ExportGap(Guid EnvironmentId, string Environment, string Ca
 
 /// <summary>
 /// Fingerprint of everything an export reads besides the coverage units: publications, scope decisions, mappings, review flags, populations,
-/// target comparisons and dependency analyses of the project. Generation fails rather than mixing data published or decided after launch.
+/// assessments, target comparisons and dependency analyses of the project. Generation fails rather than mixing data published or decided after launch.
 /// </summary>
 public sealed record ExportDigest(int PublishedSections, DateTimeOffset? LastPublishedAtUtc, int ScopeDecisions, long ScopeRevisions,
     DateTimeOffset? LastScopeDecisionAtUtc, int Mappings, long MappingRevisions, int ReviewFlags, long ReviewFlagRevisions,
-    DateTimeOffset? LastFlaggedAtUtc, IReadOnlyList<string> Populations, IReadOnlyList<string> Comparisons, IReadOnlyList<string> Analyses);
+    DateTimeOffset? LastFlaggedAtUtc, IReadOnlyList<string> Populations, IReadOnlyList<string> Comparisons, IReadOnlyList<string> Analyses,
+    int Assessments, long AssessmentRevisions, DateTimeOffset? LastAssessmentAtUtc, IReadOnlyList<string> ReviewDetails);
 
 /// <summary>The dated observation selection of an export: the latest published coverage unit per capability and scope, the capabilities never collected, and the digest.</summary>
 public sealed record ExportSelection(IReadOnlyList<ExportUnit> Units, IReadOnlyList<ExportGap> Uncollected, ExportDigest Digest)
@@ -72,6 +73,8 @@ public sealed record ExportSelection(IReadOnlyList<ExportUnit> Units, IReadOnlyL
         var decisions = db.ScopeDecisions.Where(d => d.WorkspaceId == ws && d.ProjectId == project.Id);
         var mappings = db.MappingDecisions.Where(m => m.WorkspaceId == ws && m.ProjectId == project.Id);
         var flags = db.ReviewFlags.Where(f => f.WorkspaceId == ws && f.ProjectId == project.Id);
+        var reviewDetails = await flags.Select(f => new { f.Id, f.Fingerprint, f.ChangesJson }).ToListAsync(token);
+        var assessments = db.Assessments.Where(a => a.WorkspaceId == ws && a.ProjectId == project.Id);
         var populations = await db.Populations.Where(p => p.WorkspaceId == ws && p.ProjectId == project.Id)
             .Select(p => new { p.Id, p.Name, p.MemberCount, p.EvaluatedAtUtc }).ToListAsync(token);
         var comparisons = await db.TargetComparisons.Where(c => c.WorkspaceId == ws && c.ProjectId == project.Id)
@@ -84,6 +87,9 @@ public sealed record ExportSelection(IReadOnlyList<ExportUnit> Units, IReadOnlyL
             await flags.CountAsync(token), await flags.SumAsync(f => f.DecisionRevision, token), await flags.MaxAsync(f => (DateTimeOffset?)f.FlaggedAtUtc, token),
             populations.OrderBy(p => p.Id).Select(p => $"{p.Id:N}:{p.MemberCount}:{p.EvaluatedAtUtc.UtcTicks}:{p.Name}").ToList(),
             comparisons.OrderBy(c => c.Id).Select(c => $"{c.Id:N}:{c.ComputedAtUtc.UtcTicks}").ToList(),
-            analyses.OrderBy(a => a.Id).Select(a => $"{a.Id:N}:{a.ComputedAtUtc.UtcTicks}").ToList());
+            analyses.OrderBy(a => a.Id).Select(a => $"{a.Id:N}:{a.ComputedAtUtc.UtcTicks}").ToList(),
+            await assessments.CountAsync(token), await assessments.SumAsync(a => a.Revision, token),
+            await assessments.MaxAsync(a => (DateTimeOffset?)a.RecordedAtUtc, token),
+            reviewDetails.OrderBy(f => f.Id).Select(f => Hash(JsonSerializer.Serialize(f))).ToList());
     }
 }

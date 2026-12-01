@@ -1177,6 +1177,7 @@
   <data name="Export_No" xml:space="preserve"><value>Non</value></data>
   <data name="Export_Sheet_Summary" xml:space="preserve"><value>Synthèse</value></data>
   <data name="Export_Sheet_Inventory" xml:space="preserve"><value>Inventaire utile</value></data>
+  <data name="Export_Sheet_Assessments" xml:space="preserve"><value>Qualifications</value></data>
   <data name="Export_Sheet_Exceptions" xml:space="preserve"><value>Exceptions</value></data>
   <data name="Export_MappingKind_Hybrid" xml:space="preserve"><value>Hybride AD ↔ Entra</value></data>
   <data name="Export_MappingKind_SourceTarget" xml:space="preserve"><value>Source ↔ cible</value></data>
@@ -1215,6 +1216,13 @@
   <data name="Export_Col_RightEnvironment" xml:space="preserve"><value>Environnement de droite</value></data>
   <data name="Export_Col_RightLabel" xml:space="preserve"><value>Objet de droite</value></data>
   <data name="Export_Col_Revision" xml:space="preserve"><value>Révision</value></data>
+  <data name="Export_Col_AuthorTenant" xml:space="preserve"><value>Tenant de l’auteur</value></data>
+  <data name="Export_Col_AuthorObject" xml:space="preserve"><value>Identifiant de l’auteur</value></data>
+  <data name="Export_Col_EvidenceReference" xml:space="preserve"><value>Référence de preuve</value></data>
+  <data name="Export_Col_EvidenceObservation" xml:space="preserve"><value>Observation liée</value></data>
+  <data name="Export_Col_ReviewChanges" xml:space="preserve"><value>Changements à revoir</value></data>
+  <data name="Export_ReviewChangesUnknown" xml:space="preserve"><value>Détail du changement indisponible</value></data>
+  <data name="Export_AssessmentsCsvRows" xml:space="preserve"><value>Lignes CSV qualifications</value></data>
   <data name="Export_Col_ConsultantQualified" xml:space="preserve"><value>Qualifiée par un consultant</value></data>
   <data name="Export_Col_LeftObjectId" xml:space="preserve"><value>Identifiant Clarity de gauche</value></data>
   <data name="Export_Col_RightObjectId" xml:space="preserve"><value>Identifiant Clarity de droite</value></data>
@@ -1232,7 +1240,7 @@
   <data name="ExportException_TargetComparison" xml:space="preserve"><value>Cible absente, inconnue ou ambiguë</value></data>
   <data name="ExportException_Collision" xml:space="preserve"><value>Collision UPN, SMTP, alias ou domaine</value></data>
   <data name="ExportException_SharedDependency" xml:space="preserve"><value>Dépendance partagée ou à arbitrer</value></data>
-  <data name="ExportHint" xml:space="preserve">  <value>Excel : synthèse, inventaire et exceptions. CSV : inventaire et correspondances filtrés. Chaque export conserve ses filtres, son auteur, ses dates et sa couverture.</value></data>
+  <data name="ExportHint" xml:space="preserve">  <value>Excel : synthèse, inventaire, exceptions et qualifications. CSV : inventaire, correspondances et qualifications filtrés. Chaque export conserve ses filtres, son auteur, ses dates et sa couverture.</value></data>
   <data name="ExportReadOnlyHint" xml:space="preserve">  <value>Vous pouvez télécharger les exports existants, mais pas en générer.</value></data>
   <data name="NewExport" xml:space="preserve"><value>Nouvel export</value></data>
   <data name="ExportWave" xml:space="preserve"><value>Vague</value></data>
@@ -1257,6 +1265,7 @@
   <data name="ExportArtifact_Workbook" xml:space="preserve"><value>Synthèse Excel</value></data>
   <data name="ExportArtifact_InventoryCsv" xml:space="preserve"><value>CSV inventaire</value></data>
   <data name="ExportArtifact_MappingsCsv" xml:space="preserve"><value>CSV correspondances</value></data>
+  <data name="ExportArtifact_AssessmentsCsv" xml:space="preserve"><value>CSV qualifications</value></data>
   <data name="NoExports" xml:space="preserve"><value>Aucun export pour ce côté du dossier.</value></data>
   <data name="ExportError_SelectionSuperseded" xml:space="preserve"><value>Les données du dossier ont changé. Relancez l’export.</value></data>
   <data name="ExportError_ExportTooLarge" xml:space="preserve"><value>La sélection dépasse 50 000 objets. Affinez les filtres puis relancez l’export.</value></data>

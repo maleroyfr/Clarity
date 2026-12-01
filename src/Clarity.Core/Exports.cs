@@ -1,7 +1,7 @@
 namespace Clarity.Core;
 
 public enum ExportDecisionFilter { All, Include, Exclude, ToArbitrate, Undecided }
-public enum ExportArtifactKind { Workbook, InventoryCsv, MappingsCsv }
+public enum ExportArtifactKind { Workbook, InventoryCsv, MappingsCsv, AssessmentsCsv }
 
 /// <summary>The consultant filters of one export, normalized and recorded verbatim with the export.</summary>
 public sealed record ExportFilter(EnvironmentRole Side, Guid? EnvironmentId = null, string? Type = null, string? Status = null,

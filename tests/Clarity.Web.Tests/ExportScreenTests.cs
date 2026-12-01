@@ -55,9 +55,22 @@ public sealed class ExportScreenTests
             Bytes = stored.Bytes,
             RowCount = 1
         };
+        var assessmentStored = await store.SaveAsync(workspace, export.Id, "csv", "text/csv", new MemoryStream(content), token);
+        var assessmentArtifact = new ExportArtifact
+        {
+            WorkspaceId = workspace,
+            ExportJobId = export.Id,
+            Kind = ExportArtifactKind.AssessmentsCsv,
+            FileName = "clarity-source-assessments.csv",
+            ContentType = "text/csv; charset=utf-8",
+            BlobName = assessmentStored.BlobName,
+            ContentHash = assessmentStored.ContentHash,
+            Bytes = assessmentStored.Bytes,
+            RowCount = 1
+        };
         await using (var db = app.CreateUnscopedContext())
         {
-            db.AddRange(export, artifact, new CollectionJob
+            db.AddRange(export, artifact, assessmentArtifact, new CollectionJob
             {
                 Id = export.Id,
                 WorkspaceId = workspace,
@@ -79,6 +92,7 @@ public sealed class ExportScreenTests
         html.ShouldContain("Nouvel export");
         html.ShouldContain("Générer l’export");
         html.ShouldContain("Exports du dossier");
+        html.ShouldContain("CSV qualifications");
 
         using var reader = await app.CreatePersonaClientAsync("reader");
         var readOnly = WebUtility.HtmlDecode(await reader.GetStringAsync($"/projects/{alpha}/exports", token));
@@ -89,6 +103,7 @@ public sealed class ExportScreenTests
         var row = page.GetProperty("items")[0];
         row.GetProperty("objectCount").GetInt32().ShouldBe(1);
         row.GetProperty("artifacts")[0].GetProperty("contentHash").GetString().ShouldBe(stored.ContentHash);
+        row.GetProperty("artifacts")[1].GetProperty("contentHash").GetString().ShouldBe(assessmentStored.ContentHash);
 
         var url = $"/api/projects/{alpha}/exports/{export.Id}/artifacts/{artifact.Id}";
         using var download = await reader.GetAsync(url, token);
@@ -96,6 +111,10 @@ public sealed class ExportScreenTests
         download.Headers.CacheControl!.NoStore.ShouldBeTrue();
         download.Content.Headers.ContentDisposition!.FileNameStar.ShouldBe("clarity-source-inventory.csv");
         (await download.Content.ReadAsByteArrayAsync(token)).ShouldBe(content);
+        var assessmentUrl = $"/api/projects/{alpha}/exports/{export.Id}/artifacts/{assessmentArtifact.Id}";
+        using var assessmentDownload = await reader.GetAsync(assessmentUrl, token);
+        assessmentDownload.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await assessmentDownload.Content.ReadAsByteArrayAsync(token)).ShouldBe(content);
         (await reader.PostAsJsonAsync($"/api/projects/{alpha}/exports",
             new ExportRequest(Guid.NewGuid(), new ExportFilter(EnvironmentRole.Source)), token)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
 
@@ -106,6 +125,7 @@ public sealed class ExportScreenTests
         await using (var db = app.CreateUnscopedContext())
         {
             (await db.AuditEvents.CountAsync(e => e.Action == "ExportDownloaded" && e.ResourceId == artifact.Id, token)).ShouldBe(1);
+            (await db.AuditEvents.CountAsync(e => e.Action == "ExportDownloaded" && e.ResourceId == assessmentArtifact.Id, token)).ShouldBe(1);
         }
     }
 

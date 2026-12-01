@@ -140,7 +140,7 @@ public sealed class VolumeTests
         await exports.LaunchAsync(project, new(Guid.NewGuid(), new(EnvironmentRole.Source, ad, Type: "user")));
         (await report.TimeAsync($"Generate an export of {users:N0} users", BatchBudget, () => ExportTests.ProcessAsync(fixture, exportStore))).ShouldBeTrue();
         var export = (await report.ReadAsync("Export list", () => exports.PageAsync(project, EnvironmentRole.Source, new()))).Items.ShouldHaveSingleItem();
-        (export.State, export.ObjectCount, export.Artifacts.Count).ShouldBe((CollectionRunState.Completed, (int?)users, 3));
+        (export.State, export.ObjectCount, export.Artifacts.Count).ShouldBe((CollectionRunState.Completed, (int?)users, 4));
         report.Note($"Export files: {string.Join(", ", export.Artifacts.Select(a => $"{a.Kind} {a.Bytes:N0} bytes"))}");
         if (objects > ExportRules.MaxRows)
         {

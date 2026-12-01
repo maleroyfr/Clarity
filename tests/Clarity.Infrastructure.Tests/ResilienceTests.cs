@@ -47,7 +47,7 @@ public sealed class ResilienceTests
         await using (var db = await fixture.Factory.CreateDbContextAsync())
         {
             var artifacts = await db.ExportArtifacts.Where(x => x.ExportJobId == id).Select(x => x.BlobName).ToListAsync();
-            artifacts.Count.ShouldBe(3);
+            artifacts.Count.ShouldBe(4);
             store.Names.Order(StringComparer.Ordinal).ShouldBe(artifacts.Append(unrelated).Order(StringComparer.Ordinal));
             (await db.ExportJobs.SingleAsync(x => x.Id == id)).GeneratedAtUtc.ShouldNotBeNull();
             (await db.CollectionJobs.SingleAsync(x => x.Id == id)).State.ShouldBe(CollectionRunState.Completed);
@@ -56,7 +56,7 @@ public sealed class ResilienceTests
 
         // Replaying a generated export is a no-op.
         await handler.ExecuteAsync(Execution(queue, owner), default);
-        store.Count.ShouldBe(4);
+        store.Count.ShouldBe(5);
     }
 
     [SqlFact]

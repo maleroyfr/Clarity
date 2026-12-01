@@ -47,7 +47,9 @@ public sealed class ExportJobHandler(IExportStore store, IExportText text, Disco
             (ExportArtifactKind.InventoryCsv, ".csv", ExportWriter.CsvContentType, $"{prefix}-inventory.csv", document.Inventory.Count,
                 s => ExportWriter.WriteInventoryCsv(document, text, s)),
             (ExportArtifactKind.MappingsCsv, ".csv", ExportWriter.CsvContentType, $"{prefix}-mappings.csv", document.Mappings.Count,
-                s => ExportWriter.WriteMappingsCsv(document, text, s))
+                s => ExportWriter.WriteMappingsCsv(document, text, s)),
+            (ExportArtifactKind.AssessmentsCsv, ".csv", ExportWriter.CsvContentType, $"{prefix}-assessments.csv", document.Assessments.Count,
+                s => ExportWriter.WriteAssessmentsCsv(document, text, s))
         };
         var saved = new List<ExportArtifact>();
         try
@@ -193,7 +195,12 @@ internal static class ExportReader
                                 DecidedAt = d == null ? (DateTimeOffset?)null : d.UpdatedAtUtc
                             }).ToListAsync(token);
         var flags = await db.ReviewFlags.AsNoTracking().Where(f => f.WorkspaceId == ws && f.ProjectId == pid && objects.Any(i => i.Id == f.ObjectId))
-            .Select(f => new { f.ObjectId, f.Kind, f.FlaggedAtUtc }).ToListAsync(token);
+            .Select(f => new { f.ObjectId, f.Kind, f.FlaggedAtUtc, f.ChangesJson }).ToListAsync(token);
+        var assessments = await db.Assessments.AsNoTracking()
+            .Where(a => a.WorkspaceId == ws && a.ProjectId == pid && objects.Any(i => i.Id == a.ObjectId)
+                && !db.Assessments.Any(b => b.WorkspaceId == a.WorkspaceId && b.ProjectId == a.ProjectId && b.ObjectId == a.ObjectId
+                    && b.Kind == a.Kind && b.Revision > a.Revision))
+            .ToListAsync(token);
         var conflicts = await db.CurrentValues.AsNoTracking().Where(v => v.WorkspaceId == ws && v.Conflicting && objects.Any(i => i.Id == v.ObjectId))
             .Select(v => new { v.ObjectId, v.Field }).ToListAsync(token);
         var mappings = await db.MappingDecisions.AsNoTracking()
@@ -258,6 +265,7 @@ internal static class ExportReader
         mappings.RemoveAll(m => !byId.ContainsKey(m.AdObjectId) && !byId.ContainsKey(m.EntraObjectId));
         targets.RemoveAll(t => !(t.SourceObjectId is { } s && byId.ContainsKey(s)) && !(t.TargetObjectId is { } o && byId.ContainsKey(o)));
         shared.RemoveAll(r => !byId.ContainsKey(r.ObjectId));
+        assessments.RemoveAll(a => !byId.ContainsKey(a.ObjectId));
 
         var exceptions = new List<ExportExceptionRow>();
         ExportExceptionRow For(ExportExceptionCategory category, Guid id, string detail, DateTimeOffset? date)
@@ -274,7 +282,8 @@ internal static class ExportReader
             $"{g.Capability} — {text["Export_NotCollected"]}", null)));
         exceptions.AddRange(conflicts.GroupBy(c => c.ObjectId).Select(g => For(ExportExceptionCategory.ConflictingValue, g.Key,
             string.Join(", ", g.Select(c => c.Field).Distinct().Order(StringComparer.Ordinal)), null)));
-        exceptions.AddRange(flags.Select(f => For(ExportExceptionCategory.ReviewFlag, f.ObjectId, text["DecisionKind_" + f.Kind], f.FlaggedAtUtc)));
+        exceptions.AddRange(flags.Select(f => For(ExportExceptionCategory.ReviewFlag, f.ObjectId,
+            Join(text["DecisionKind_" + f.Kind], ReviewChanges(f.ChangesJson, text)), f.FlaggedAtUtc)));
         exceptions.AddRange(inventory.Where(r => r.Decision == ScopeValue.ToArbitrate)
             .Select(r => For(ExportExceptionCategory.ToArbitrate, r.Id, Join(r.Wave, r.Reason), r.DecidedAtUtc)));
         exceptions.AddRange(inventory.Where(r => r.Decision == ScopeValue.Include && r.Presence != InventoryPresence.Observed)
@@ -299,6 +308,16 @@ internal static class ExportReader
                 m.Reason is null ? null : m.Automatic ? text[m.Reason] : m.Reason, m.Date))
             .OrderBy(m => m.Kind).ThenBy(m => m.LeftEnvironment, StringComparer.Ordinal).ThenBy(m => m.LeftLabel ?? "", StringComparer.Ordinal)
             .ThenBy(m => m.Id).ToList();
+        var assessmentRows = assessments.Select(a =>
+        {
+            var item = byId[a.ObjectId];
+            var flag = flags.SingleOrDefault(f => f.ObjectId == a.ObjectId && f.Kind == DecisionReviewProjection.Kind(a.Kind));
+            var details = flag is null ? null : ReviewChanges(flag.ChangesJson, text);
+            return new ExportAssessmentRow(a.ObjectId, item.Environment, item.Type, item.DisplayName ?? item.Upn ?? item.Smtp, a.Kind,
+                a.Value, a.Protocol, a.ScopeValue, a.Revision, a.AuthorTenantId, a.AuthorObjectId, a.RecordedAtUtc, a.Reason,
+                a.EvidenceReference, a.EvidenceObservationId, flag is not null, details);
+        }).OrderBy(a => a.Environment, StringComparer.Ordinal).ThenBy(a => a.Type, StringComparer.Ordinal)
+            .ThenBy(a => a.Label ?? "", StringComparer.Ordinal).ThenBy(a => a.ObjectId).ThenBy(a => a.Kind).ToList();
 
         var all = text["All"];
         var population = filter.PopulationId is { } populationId
@@ -320,8 +339,22 @@ internal static class ExportReader
         ];
         var header = new ExportHeader(project.Name, project.Scenario, export.Side, filters, $"{export.AuthorTenantId}/{export.AuthorObjectId}",
             export.AsOfUtc, generatedAt, export.SelectionHash);
-        return new(header, selection.Units, selection.Uncollected, inventory, orderedExceptions, mappingRows);
+        return new(header, selection.Units, selection.Uncollected, inventory, orderedExceptions, mappingRows, assessmentRows);
     }
 
     private static string Join(params string?[] parts) => string.Join(" — ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
+
+    private static string ReviewChanges(string? json, IExportText text)
+    {
+        var changes = DecisionReviewProjection.ReadChanges(json);
+        if (changes is null) { return text["Export_ReviewChangesUnknown"]; }
+        return string.Join("; ", changes.Select(c =>
+        {
+            var field = c.Field == SsoDecisionBasis.BasisToComplete ? text["SsoBasisToComplete"] : c.Field;
+            string Value(string? value) => value is null ? text["NotCollected"]
+                : c.Field == SsoDecisionBasis.BasisToComplete ? string.Format(System.Globalization.CultureInfo.CurrentCulture, text["SsoBasisVersion"], value)
+                : value;
+            return $"{field}: {Value(c.Before)} → {Value(c.After)}";
+        }));
+    }
 }
