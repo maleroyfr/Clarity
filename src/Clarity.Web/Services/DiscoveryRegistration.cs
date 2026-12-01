@@ -58,6 +58,7 @@ public static class DiscoveryRegistration
         services.AddScoped<TeamsQualificationService>();
         services.AddScoped<InventoryOverview>();
         services.AddScoped<ScopeService>();
+        services.AddScoped<PlanningService>();
         services.AddScoped<DependencyService>();
         services.AddScoped<RunComparisonService>();
         services.AddScoped<TargetComparisonService>();

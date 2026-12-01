@@ -37,6 +37,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.InventoryRelationships TO [clarity-a
 GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.MappingDecisions TO [clarity-app];
 GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.MappingRevisions TO [clarity-app];
 GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.ObjectObservations TO [clarity-app];
+GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.PlanDependencies TO [clarity-app];
+GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.PlanItems TO [clarity-app];
 GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.PopulationEntries TO [clarity-app];
 GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.PopulationMembers TO [clarity-app];
 GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.Populations TO [clarity-app];

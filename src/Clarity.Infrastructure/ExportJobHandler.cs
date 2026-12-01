@@ -344,7 +344,29 @@ internal static class ExportReader
         ];
         var header = new ExportHeader(project.Name, project.Scenario, export.Side, filters, $"{export.AuthorTenantId}/{export.AuthorObjectId}",
             export.AsOfUtc, generatedAt, export.SelectionHash);
-        return new(header, selection.Units, selection.Uncollected, inventory, orderedExceptions, mappingRows, assessmentRows);
+        return new(header, selection.Units, selection.Uncollected, inventory, orderedExceptions, mappingRows, assessmentRows,
+            await PlanAsync(db, project, token));
+    }
+
+    private static async Task<IReadOnlyList<ExportPlanRow>?> PlanAsync(ClarityDbContext db, Project project, CancellationToken token)
+    {
+        var state = await PlanningService.StateAsync(db, project, token);
+        if (state.Items.Count == 0) { return null; }
+        var labels = state.Items.Where(i => i.WaveLabel != null).Select(i => i.WaveLabel!).Distinct().ToList();
+        var counts = await db.ScopeDecisions.Where(d => d.WorkspaceId == project.WorkspaceId && d.ProjectId == project.Id && d.Wave != null
+                && labels.Contains(d.Wave))
+            .GroupBy(d => d.Wave!)
+            .Select(g => new { g.Key, Included = g.Count(d => d.Value == ScopeValue.Include), ToArbitrate = g.Count(d => d.Value == ScopeValue.ToArbitrate) })
+            .ToDictionaryAsync(g => g.Key, token);
+        var names = state.Items.ToDictionary(i => i.Id, i => i.Name);
+        return state.Items.Select(i =>
+        {
+            var wave = i.WaveLabel is { } label ? counts.GetValueOrDefault(label) : null;
+            var predecessors = string.Join(", ", state.Dependencies.Where(d => d.SuccessorId == i.Id)
+                .Select(d => names.GetValueOrDefault(d.PredecessorId)).OfType<string>().Order(StringComparer.Ordinal));
+            return new ExportPlanRow(i.Kind, i.Name, i.StartDate, i.EndDate, i.WaveLabel, predecessors,
+                i.WaveLabel is null ? null : wave?.Included ?? 0, i.WaveLabel is null ? null : wave?.ToArbitrate ?? 0, i.Notes);
+        }).ToList();
     }
 
     private static string Join(params string?[] parts) => string.Join(" — ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));

@@ -11,7 +11,7 @@
         <FluentStack Wrap="true" HorizontalAlignment="HorizontalAlignment.End" VerticalAlignment="VerticalAlignment.Center"
                      HorizontalGap="var(--spacingHorizontalS)" VerticalGap="var(--spacingVerticalS)">
             <FluentButton Autofocus="true" OnClick="@(() => OnActionClickedAsync(false))">@Text["Cancel"]</FluentButton>
-            <FluentButton Appearance="ButtonAppearance.Primary" OnClick="@(() => OnActionClickedAsync(true))">@Text["Archive"]</FluentButton>
+            <FluentButton Appearance="ButtonAppearance.Primary" OnClick="@(() => OnActionClickedAsync(true))">@(ConfirmLabel ?? Text["Archive"])</FluentButton>
         </FluentStack>
     </ActionTemplate>
 </FluentDialogBody>
@@ -19,6 +19,7 @@
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter, EditorRequired] public string Message { get; set; } = "";
+    [Parameter] public string? ConfirmLabel { get; set; }
 
     protected override void OnInitializeDialog(DialogOptionsHeader header, DialogOptionsFooter footer)
     {

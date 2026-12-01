@@ -214,6 +214,15 @@ public static class ModelRules
                     throw new ArgumentException("Invalid mapping decision.");
                 }
                 break;
+            case PlanItem planItem:
+                PlanningRules.Validate(planItem);
+                break;
+            case PlanDependency planDependency:
+                if (planDependency.ProjectId == Guid.Empty || planDependency.PredecessorId == planDependency.SuccessorId)
+                {
+                    throw new ArgumentException("Invalid timeline dependency.");
+                }
+                break;
             case ExportJob export:
                 ExportRules.Validate(export);
                 break;

@@ -94,7 +94,7 @@ public sealed partial class IsolationSweepTests
     [
         ("overview", null), ("discovery", null), ("discovery", "Connections"), ("discovery", "Collections"), ("discovery", "Coverage"),
         ("inventory", null), ("inventory", "Mappings"), ("inventory", "PendingLinks"), ("scope", null), ("scope", "decisions"),
-        ("scope", "dependencies"), ("scope", "review"), ("scope", "import"), ("comparison", null), ("comparison", "target"),
+        ("scope", "dependencies"), ("scope", "review"), ("scope", "import"), ("planning", null), ("comparison", null), ("comparison", "target"),
         ("exports", null), ("unknown", null)
     ];
 

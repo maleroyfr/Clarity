@@ -61,6 +61,7 @@
     {
         <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["TargetPresence"] : <FluentLink Href="@($"/projects/{ProjectId}/overview?side=Target")">@Text[_environments.Any(x => x.Role == EnvironmentRole.Target) ? "Present" : "Absent"]</FluentLink></FluentText>
         <ScenarioPanel @key="ProjectId" ProjectId="ProjectId" Revision="_environments.Count" />
+        <PlanningSummary @key="ProjectId" ProjectId="ProjectId" />
         <OverviewPanel @key="(ProjectId, _side)" ProjectId="ProjectId" Side="_side" />
         <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalM)"><FluentText As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold" Block="true">@Text["Environments"] · @Text[_side.ToString()]</FluentText>
             @if (CanManageEnvironments)
@@ -86,6 +87,10 @@
     else if (Section == "scope")
     {
         <ScopePanel @key="(ProjectId, _side, DiscoveryView)" ProjectId="ProjectId" Side="_side" View="@DiscoveryView" />
+    }
+    else if (Section == "planning")
+    {
+        <PlanningPanel @key="ProjectId" ProjectId="ProjectId" />
     }
     else if (Section == "comparison")
     {
@@ -137,7 +142,7 @@
     private static readonly Dictionary<string, string> Sections = new()
     {
         ["overview"] = "Overview", ["discovery"] = "Discovery", ["inventory"] = "Inventory",
-        ["scope"] = "Scope", ["comparison"] = "Comparison", ["exports"] = "Exports"
+        ["scope"] = "Scope", ["planning"] = "Planning", ["comparison"] = "Comparison", ["exports"] = "Exports"
     };
     private IReadOnlyList<SectionTabs.Tab> InventoryTabs =>
     [
@@ -154,6 +159,7 @@
         "discovery" => new Icons.Regular.Size16.Search(),
         "inventory" => new Icons.Regular.Size16.Table(),
         "scope" => new Icons.Regular.Size16.Target(),
+        "planning" => new Icons.Regular.Size16.CalendarLtr(),
         "comparison" => new Icons.Regular.Size16.ArrowSwap(),
         "exports" => new Icons.Regular.Size16.ArrowDownload(),
         _ => throw new ArgumentOutOfRangeException(nameof(section))

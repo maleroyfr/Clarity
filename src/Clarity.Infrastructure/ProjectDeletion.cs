@@ -248,6 +248,8 @@ public sealed class DeletionJobHandler(IArtifactStore artifacts, IExportStore ex
     /// <summary>Every project-owned table, children before the parents their foreign keys reference.</summary>
     internal static readonly IReadOnlyList<DeletionStep> Steps =
     [
+        Step((db, ws, p) => db.PlanDependencies.Where(x => x.WorkspaceId == ws && x.ProjectId == p)),
+        Step((db, ws, p) => db.PlanItems.Where(x => x.WorkspaceId == ws && x.ProjectId == p)),
         Step((db, ws, p) => { var parents = db.RunComparisons.Where(x => x.WorkspaceId == ws && x.ProjectId == p).Select(x => x.Id);
             return db.RunComparisonItems.Where(x => x.WorkspaceId == ws && parents.Contains(x.ComparisonId)); }),
         Step((db, ws, p) => db.RunComparisons.Where(x => x.WorkspaceId == ws && x.ProjectId == p)),

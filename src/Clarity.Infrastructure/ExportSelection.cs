@@ -13,12 +13,13 @@ public sealed record ExportGap(Guid EnvironmentId, string Environment, string Ca
 
 /// <summary>
 /// Fingerprint of everything an export reads besides the coverage units: publications, scope decisions, mappings, review flags, populations,
-/// assessments, target comparisons and dependency analyses of the project. Generation fails rather than mixing data published or decided after launch.
+/// assessments, target comparisons, dependency analyses and timeline of the project. Generation fails rather than mixing data published or decided after launch.
+/// <see cref="Plan"/> stays null without a timeline, so selections captured before planning existed keep their hash.
 /// </summary>
 public sealed record ExportDigest(int PublishedSections, DateTimeOffset? LastPublishedAtUtc, int ScopeDecisions, long ScopeRevisions,
     DateTimeOffset? LastScopeDecisionAtUtc, int Mappings, long MappingRevisions, int ReviewFlags, long ReviewFlagRevisions,
     DateTimeOffset? LastFlaggedAtUtc, IReadOnlyList<string> Populations, IReadOnlyList<string> Comparisons, IReadOnlyList<string> Analyses,
-    int Assessments, long AssessmentRevisions, DateTimeOffset? LastAssessmentAtUtc, IReadOnlyList<string> ReviewDetails);
+    int Assessments, long AssessmentRevisions, DateTimeOffset? LastAssessmentAtUtc, IReadOnlyList<string> ReviewDetails, string? Plan = null);
 
 /// <summary>The dated observation selection of an export: the latest published coverage unit per capability and scope, the capabilities never collected, and the digest.</summary>
 public sealed record ExportSelection(IReadOnlyList<ExportUnit> Units, IReadOnlyList<ExportGap> Uncollected, ExportDigest Digest)
@@ -81,6 +82,13 @@ public sealed record ExportSelection(IReadOnlyList<ExportUnit> Units, IReadOnlyL
             .Select(c => new { c.Id, c.ComputedAtUtc }).ToListAsync(token);
         var analyses = await db.DependencyAnalyses.Where(a => a.WorkspaceId == ws && a.ProjectId == project.Id)
             .Select(a => new { a.Id, a.ComputedAtUtc }).ToListAsync(token);
+        var planItems = await db.PlanItems.Where(i => i.WorkspaceId == ws && i.ProjectId == project.Id)
+            .Select(i => new { i.Id, i.Revision }).ToListAsync(token);
+        var planEdges = await db.PlanDependencies.Where(d => d.WorkspaceId == ws && d.ProjectId == project.Id)
+            .Select(d => d.Id).ToListAsync(token);
+        var plan = planItems.Count == 0 && planEdges.Count == 0 ? null
+            : Hash(string.Join(";", planItems.OrderBy(i => i.Id).Select(i => $"{i.Id:N}:{i.Revision}")) + "|"
+                + string.Join(";", planEdges.Order().Select(e => e.ToString("N"))));
         return new(await published.CountAsync(token), await published.MaxAsync(token),
             await decisions.CountAsync(token), await decisions.SumAsync(d => d.Revision, token), await decisions.MaxAsync(d => (DateTimeOffset?)d.UpdatedAtUtc, token),
             await mappings.CountAsync(token), await mappings.SumAsync(m => m.Revision, token),
@@ -90,6 +98,6 @@ public sealed record ExportSelection(IReadOnlyList<ExportUnit> Units, IReadOnlyL
             analyses.OrderBy(a => a.Id).Select(a => $"{a.Id:N}:{a.ComputedAtUtc.UtcTicks}").ToList(),
             await assessments.CountAsync(token), await assessments.SumAsync(a => a.Revision, token),
             await assessments.MaxAsync(a => (DateTimeOffset?)a.RecordedAtUtc, token),
-            reviewDetails.OrderBy(f => f.Id).Select(f => Hash(JsonSerializer.Serialize(f))).ToList());
+            reviewDetails.OrderBy(f => f.Id).Select(f => Hash(JsonSerializer.Serialize(f))).ToList(), plan);
     }
 }

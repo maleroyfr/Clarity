@@ -79,6 +79,36 @@ public sealed class ExportTests
         exportedAssessment.ShouldContain("\"'+changed\"");
     }
 
+    [Fact]
+    public void WorkbookAddsTimelineSheetOnlyWhenThePlanHasElements()
+    {
+        var date = new DateTimeOffset(2026, 2, 1, 8, 30, 0, TimeSpan.Zero);
+        var header = new ExportHeader("Synthetic audit", ProjectScenario.TenantToTenant, EnvironmentRole.Source, [], "author", date, date,
+            new string('a', 64));
+        ExportPlanRow[] plan = [new(PlanItemKind.Wave, "Pilote", new(2026, 3, 2), new(2026, 3, 13), "Vague 1", "Cadrage", 12, 3, FormulaReason),
+            new(PlanItemKind.Milestone, "Go", new(2026, 3, 16), null, null, "", null, null, "")];
+        var text = new KeyText();
+
+        using var stream = new MemoryStream();
+        ExportWriter.WriteWorkbook(new ExportDocument(header, [], [], [], [], [], [], plan), text, stream);
+        stream.Position = 0;
+        using var workbook = new XLWorkbook(stream);
+        var sheet = workbook.Worksheet("Export_Sheet_Planning");
+        sheet.Row(1).Cells(1, 9).Select(c => c.GetString()).ShouldBe(["Export_Col_PlanKind", "Export_Col_DisplayName", "Export_Col_PlanStart",
+            "Export_Col_PlanEnd", "Export_Col_Wave", "Export_Col_PlanIncluded", "Export_Col_PlanToArbitrate", "Export_Col_PlanPredecessors",
+            "Export_Col_Notes"]);
+        sheet.Row(2).Cells(1, 8).Select(c => c.GetString()).ShouldBe(["PlanKind_Wave", "Pilote", "2026-03-02", "2026-03-13", "Vague 1", "12", "3",
+            "Cadrage"]);
+        (sheet.Cell(2, 9).HasFormula, sheet.Cell(2, 9).Style.IncludeQuotePrefix).ShouldBe((false, true));
+        sheet.Row(3).Cells(4, 7).ShouldAllBe(c => c.IsEmpty());
+
+        using var empty = new MemoryStream();
+        ExportWriter.WriteWorkbook(new ExportDocument(header, [], [], [], [], [], []), text, empty);
+        empty.Position = 0;
+        using var withoutPlan = new XLWorkbook(empty);
+        withoutPlan.Worksheets.Select(w => w.Name).ShouldNotContain("Export_Sheet_Planning");
+    }
+
     [SqlFact]
     [Trait("Recette", "R09")]
     [Trait("Recette", "R14")]

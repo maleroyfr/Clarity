@@ -1,0 +1,244 @@
+@using Clarity.Infrastructure
+@inherits FoundationPage
+@inject PlanningService Planning
+@inject FoundationService Foundation
+@inject WorkspaceAuthorization Authorization
+@inject IDialogService Dialogs
+
+<FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalM)" VerticalGap="var(--spacingVerticalS)">
+    <FluentLabelInfo InfoText="@Text["PlanHelp"]"><FluentText As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold">@Text["Planning"]</FluentText></FluentLabelInfo>
+    @if (_canEdit) { <FluentButton Appearance="ButtonAppearance.Primary" IconStart="@(new Icons.Regular.Size16.Add())" OnClick="@(() => OpenNew())" Disabled="Busy">@Text["PlanAdd"]</FluentButton> }
+</FluentStack>
+@if (Error is not null && _editing is null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
+@if (_loaded && !_canEdit) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["PlanReadOnly"]</FluentText> }
+@if (_state is { } state && state.UndatedWaves.Count != 0)
+{
+    <FluentCard role="group" aria-label="@Text["PlanUndatedWaves"]">
+        <FluentStack Orientation="Orientation.Vertical" VerticalGap="var(--spacingVerticalS)">
+            <FluentLabelInfo InfoText="@Text["PlanUndatedWavesHelp"]"><FluentText As="TextTag.H3" Size="TextSize.Size400" Weight="TextWeight.Semibold">@Text["PlanUndatedWaves"]</FluentText></FluentLabelInfo>
+            @foreach (var wave in state.UndatedWaves)
+            {
+                <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalM)">
+                    <FluentText Weight="TextWeight.Semibold">@wave.Label</FluentText>
+                    <FluentText Size="TextSize.Size200">@Text["PlanScopeCounts", wave.Included, wave.ToArbitrate]</FluentText>
+                    @if (_canEdit)
+                    { <FluentButton Size="ButtonSize.Small" IconStart="@(new Icons.Regular.Size16.CalendarAdd())" OnClick="@(() => OpenWave(wave.Label))" Disabled="Busy" aria-label="@Text["PlanDateWaveNamed", wave.Label]">@Text["PlanDateWave"]</FluentButton> }
+                </FluentStack>
+            }
+        </FluentStack>
+    </FluentCard>
+}
+<ClarityGrid @key="(ProjectId, _revision)" TGridItem="PlanRow" @ref="_grid" Load="@((p, ct) => Planning.ListAsync(ProjectId, p, ct))"
+             GridTemplateColumns="8rem minmax(14rem,2fr) 8rem 8rem minmax(12rem,1fr) minmax(12rem,1fr) 5rem">
+    <Columns>
+        <TemplateColumn Title="@Text["PlanKind"]" SortBy="@KindSort" Sortable="true" Context="r">@Text[$"PlanKind_{r.Kind}"]</TemplateColumn>
+        <TemplateColumn Title="@Text["Name"]" SortBy="@NameSort" Sortable="true" Context="r">
+            <FluentText Title="@r.Name">@r.Name</FluentText>
+            @if (r.StartsEarly)
+            { <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Warning" Content="@Text["PlanStartsEarly"]" /> }
+        </TemplateColumn>
+        <TemplateColumn Title="@Text["PlanStart"]" SortBy="@StartSort" Sortable="true" Context="r">@r.StartDate.ToString("d")</TemplateColumn>
+        <TemplateColumn Title="@Text["PlanEnd"]" SortBy="@EndSort" Sortable="true" Context="r">@r.EndDate?.ToString("d")</TemplateColumn>
+        <TemplateColumn Title="@Text["PlanScope"]" Context="r">@(r.Kind == PlanItemKind.Wave ? $"{r.WaveLabel} · {Text["PlanScopeCounts", r.Included, r.ToArbitrate]}" : "")</TemplateColumn>
+        <TemplateColumn Title="@Text["PlanPredecessors"]" Context="r"><FluentText Title="@string.Join(", ", r.Predecessors)">@string.Join(", ", r.Predecessors)</FluentText></TemplateColumn>
+        <TemplateColumn Title="@Text["Actions"]" Context="r">
+            @if (_canEdit)
+            {
+                <GridRowMenu Label="@Text["ClientActionsNamed", r.Name]">
+                    <FluentMenuItem IconStart="@(new Icons.Regular.Size16.Edit())" OnClick="@(() => OpenEdit(r))">@Text["PlanEdit"]</FluentMenuItem>
+                    <FluentMenuItem IconStart="@(new Icons.Regular.Size16.Delete())" OnClick="@(() => ConfirmDeleteAsync(r))">@Text["PlanDelete"]</FluentMenuItem>
+                </GridRowMenu>
+            }
+        </TemplateColumn>
+    </Columns>
+    <EmptyContent><EmptyState Title="@Text["PlanEmpty"]" Description="@Text[_canEdit ? "PlanEmptyHint" : "PlanReadOnly"]" /></EmptyContent>
+</ClarityGrid>
+@if (_editing is { } form)
+{
+    <ModalPanel @ref="_modal" Title="@(form.ItemId is null ? Text["PlanNew"] : Text["PlanEdit"])" Error="@Error" Busy="Busy" Close="CloseEditor">
+        <ChildContent>
+            <EditForm Model="@form" id="@_formId" OnSubmit="SaveAsync">
+                <FormLayout>
+                    <FluentRadioGroup Width="100%" Margin="@Margin.All0" Disabled="Busy" TValue="PlanItemKind" Items="Enum.GetValues<PlanItemKind>()"
+                                      RadioLabel="@(kind => Text[$"PlanKind_{kind}"])" Orientation="Orientation.Horizontal" Wrap="true"
+                                      @bind-Value="form.Kind" Label="@Text["PlanKind"]" />
+                    <FluentTextInput Width="100%" Margin="@Margin.All0" Disabled="Busy" Name="plan-name" AutoComplete="off" Required="true"
+                                     Label="@Text["Name"]" @bind-Value="form.Name" />
+                    @if (form.Kind == PlanItemKind.Wave)
+                    {
+                        <FluentTextInput Width="100%" Margin="@Margin.All0" Disabled="Busy" Name="plan-wave" AutoComplete="off"
+                                         Label="@Text["PlanWaveLabel"]" Placeholder="@form.Name" @bind-Value="form.WaveLabel" />
+                    }
+                    <FormRow>
+                        <FluentDatePicker TValue="DateOnly?" Width="12rem" Margin="@Margin.All0" Disabled="Busy" Required="true"
+                                          Label="@Text[form.Kind == PlanItemKind.Milestone ? "Date" : "PlanStart"]" @bind-Value="form.Start" />
+                        @if (form.Kind != PlanItemKind.Milestone)
+                        {
+                            <FluentDatePicker TValue="DateOnly?" Width="12rem" Margin="@Margin.All0" Disabled="Busy" Required="true"
+                                              Label="@Text["PlanEnd"]" MinDate="@form.Start" @bind-Value="form.End" />
+                        }
+                    </FormRow>
+                    <FluentTextArea Width="100%" Margin="@Margin.All0" Disabled="Busy" Name="plan-notes" Label="@Text["PlanNotes"]"
+                                    MaxLength="@PlanningRules.MaxNotes" @bind-Value="form.Notes" />
+                </FormLayout>
+            </EditForm>
+            @if (form.ItemId is { } itemId && _state is { } current)
+            {
+                var predecessors = current.Dependencies.Where(d => d.SuccessorId == itemId)
+                    .Join(current.Items, d => d.PredecessorId, i => i.Id, (d, i) => (Dependency: d, Item: i))
+                    .OrderBy(x => x.Item.StartDate).ToList();
+                var candidates = current.Items.Where(i => i.Id != itemId && predecessors.All(p => p.Item.Id != i.Id))
+                    .OrderBy(i => i.StartDate).ThenBy(i => i.Name).ToList();
+                <FluentStack Orientation="Orientation.Vertical" VerticalGap="var(--spacingVerticalS)" role="group" aria-label="@Text["PlanDependencies"]">
+                    <FluentText As="TextTag.H3" Size="TextSize.Size400" Weight="TextWeight.Semibold">@Text["PlanDependencies"]</FluentText>
+                    @if (predecessors.Count == 0) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["PlanNoPredecessor"]</FluentText> }
+                    @foreach (var (dependency, item) in predecessors)
+                    {
+                        <FluentStack VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalS)">
+                            <FluentText>@item.Name · @PlanningRules.End(item).ToString("d")</FluentText>
+                            <FluentButton Appearance="ButtonAppearance.Subtle" IconOnly="true" IconStart="@(new Icons.Regular.Size16.Dismiss())"
+                                          Disabled="Busy" aria-label="@Text["PlanRemovePredecessorNamed", item.Name]" Tooltip="@Text["PlanRemovePredecessorNamed", item.Name]"
+                                          OnClick="@(() => RemoveDependencyAsync(dependency.Id))" />
+                        </FluentStack>
+                    }
+                    @if (candidates.Count != 0)
+                    {
+                        <FormRow>
+                            <FluentSelect Width="min(24rem, 100%)" Margin="@Margin.All0" TOption="Guid?" TValue="Guid?" Disabled="Busy"
+                                          Label="@Text["PlanAddPredecessor"]" @bind-Value="_predecessor">
+                                <FluentOption TValue="Guid?" Value="@((Guid?)null)">@Text["PlanChoosePredecessor"]</FluentOption>
+                                @foreach (var candidate in candidates)
+                                { <FluentOption TValue="Guid?" Value="@candidate.Id">@Text[$"PlanKind_{candidate.Kind}"] · @candidate.Name · @candidate.StartDate.ToString("d")</FluentOption> }
+                            </FluentSelect>
+                            <FluentButton Disabled="@(Busy || _predecessor is null)" OnClick="AddDependencyAsync">@Text["PlanAddPredecessor"]</FluentButton>
+                        </FormRow>
+                    }
+                </FluentStack>
+            }
+        </ChildContent>
+        <Actions><FluentButton Type="ButtonType.Submit" FormId="@_formId" Appearance="ButtonAppearance.Primary" Disabled="Busy" Loading="Busy">@Text["Save"]</FluentButton></Actions>
+    </ModalPanel>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid ProjectId { get; set; }
+    private static readonly GridSort<PlanRow> KindSort = GridSort<PlanRow>.ByAscending(r => r.Kind);
+    private static readonly GridSort<PlanRow> NameSort = GridSort<PlanRow>.ByAscending(r => r.Name);
+    private static readonly GridSort<PlanRow> StartSort = GridSort<PlanRow>.ByAscending(r => r.StartDate);
+    private static readonly GridSort<PlanRow> EndSort = GridSort<PlanRow>.ByAscending(r => r.EndDate);
+    private readonly string _formId = $"plan-{Guid.NewGuid():N}";
+    private ClarityGrid<PlanRow>? _grid;
+    private ModalPanel? _modal;
+    private PlanState? _state;
+    private PlanForm? _editing;
+    private Guid? _predecessor;
+    private bool _canEdit, _loaded, _confirming;
+    private int _revision;
+
+    protected override async Task OnParametersSetAsync() => await RunAsync(async () =>
+    {
+        var project = await Foundation.GetProjectAsync(ProjectId);
+        _canEdit = project.Status == ProjectStatus.Active && Authorization.Allows(project.WorkspaceId, WorkspaceOperation.Qualify);
+        _state = await Planning.ReadAsync(ProjectId);
+        _loaded = true;
+    });
+
+    private void OpenNew(PlanForm? form = null)
+    {
+        _predecessor = null;
+        _editing = form ?? new PlanForm { Start = DateOnly.FromDateTime(DateTime.Today) };
+    }
+
+    private void OpenWave(string label) =>
+        OpenNew(new PlanForm { Kind = PlanItemKind.Wave, Name = label, WaveLabel = label, Start = DateOnly.FromDateTime(DateTime.Today) });
+
+    private void OpenEdit(PlanRow row) => OpenNew(new PlanForm
+    {
+        ItemId = row.Id, Revision = row.Revision, Kind = row.Kind, Name = row.Name, WaveLabel = row.WaveLabel,
+        Start = row.StartDate, End = row.EndDate, Notes = row.Notes
+    });
+
+    private void CloseEditor() => _editing = null;
+
+    private async Task SaveAsync() => await RunAsync(async () =>
+    {
+        var form = _editing!;
+        if (form.Start is not { } start) { throw new ArgumentException("A start date is required."); }
+        var wave = form.Kind == PlanItemKind.Wave ? (string.IsNullOrWhiteSpace(form.WaveLabel) ? form.Name : form.WaveLabel) : null;
+        var id = await Planning.SaveAsync(ProjectId, new PlanSaveInput(form.OperationId, form.ItemId, form.Revision,
+            new PlanItemInput(form.Kind, form.Name, start, form.End, wave, form.Notes)));
+        await ReloadAsync();
+        await NotifySuccessAsync(Text["PlanSaved"]);
+        if (form.ItemId is null && _state?.Items.FirstOrDefault(i => i.Id == id) is { } created)
+        {
+            // Keep the dialog open on the new element so its predecessors can be added straight away.
+            _editing = form with { ItemId = id, Revision = created.Revision, OperationId = Guid.NewGuid(), WaveLabel = created.WaveLabel };
+        }
+        else if (_modal is not null) { await _modal.CloseAsync(); }
+    });
+
+    private async Task AddDependencyAsync() => await RunAsync(async () =>
+    {
+        if (_editing?.ItemId is not { } successor || _predecessor is not { } predecessor) { return; }
+        await Planning.AddDependencyAsync(ProjectId, Guid.NewGuid(), predecessor, successor);
+        _predecessor = null;
+        await ReloadAsync();
+    });
+
+    private async Task RemoveDependencyAsync(Guid dependencyId) => await RunAsync(async () =>
+    {
+        await Planning.RemoveDependencyAsync(ProjectId, dependencyId);
+        await ReloadAsync();
+    });
+
+    private async Task ConfirmDeleteAsync(PlanRow row)
+    {
+        if (Busy || _confirming) { return; }
+        _confirming = true;
+        try
+        {
+            var title = Text["PlanDeleteNamed", row.Name].Value;
+            var result = await Dialogs.ShowDialogAsync<ArchiveConfirmation>(options =>
+            {
+                options.Alignment = DialogAlignment.Default;
+                options.Header.Title = title;
+                options.AdditionalAttributes = new Dictionary<string, object> { ["aria-label"] = title };
+                options.Parameters[nameof(ArchiveConfirmation.Title)] = title;
+                options.Parameters[nameof(ArchiveConfirmation.Message)] = Text["PlanDeleteConfirm"].Value;
+                options.Parameters[nameof(ArchiveConfirmation.ConfirmLabel)] = Text["PlanDelete"].Value;
+            });
+            if (!result.Cancelled)
+            {
+                await RunAsync(async () =>
+                {
+                    await Planning.DeleteAsync(ProjectId, row.Id, row.Revision);
+                    await ReloadAsync();
+                });
+            }
+        }
+        finally { _confirming = false; }
+    }
+
+    private async Task ReloadAsync()
+    {
+        _state = await Planning.ReadAsync(ProjectId);
+        if (_editing?.ItemId is { } id && _state.Items.FirstOrDefault(i => i.Id == id) is { } item)
+        {
+            _editing = _editing with { Revision = item.Revision };
+        }
+        _revision++;
+    }
+
+    private sealed record PlanForm
+    {
+        public Guid OperationId { get; init; } = Guid.NewGuid();
+        public Guid? ItemId { get; init; }
+        public long Revision { get; init; }
+        public PlanItemKind Kind { get; set; } = PlanItemKind.Phase;
+        public string Name { get; set; } = "";
+        public string? WaveLabel { get; set; }
+        public DateOnly? Start { get; set; }
+        public DateOnly? End { get; set; }
+        public string Notes { get; set; } = "";
+    }
+}

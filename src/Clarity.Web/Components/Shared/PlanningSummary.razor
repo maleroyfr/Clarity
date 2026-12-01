@@ -1,0 +1,29 @@
+@using Clarity.Infrastructure
+@inherits FoundationPage
+@inject PlanningService Planning
+
+@if (_snapshot is { Total: > 0 } snapshot)
+{
+    <FluentCard role="group" aria-label="@Text["Planning"]">
+        <FluentStack Orientation="Orientation.Vertical" VerticalGap="var(--spacingVerticalS)">
+            <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold">@Text["Planning"]</FluentText>
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">
+                @Text["PlanCurrent"] : @(snapshot.Current.Count == 0 ? Text["PlanNothingCurrent"].Value : string.Join(", ", snapshot.Current.Select(Label)))
+            </FluentText>
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">
+                @Text["PlanNext"] : @(snapshot.Next is { } next ? $"{Label(next)} · {next.StartDate.ToString("d")}" : Text["PlanNothingNext"].Value)
+            </FluentText>
+            <FluentLink Href="@($"/projects/{ProjectId}/planning")">@Text["PlanOpen"] · @Text["PlanItemsCount", snapshot.Total]</FluentLink>
+        </FluentStack>
+    </FluentCard>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid ProjectId { get; set; }
+    private PlanSnapshot? _snapshot;
+
+    protected override async Task OnParametersSetAsync() =>
+        await RunAsync(async () => _snapshot = await Planning.SnapshotAsync(ProjectId, DateOnly.FromDateTime(DateTime.Today)));
+
+    private string Label(PlanItem item) => $"{Text[$"PlanKind_{item.Kind}"]} {item.Name}";
+}

@@ -1553,4 +1553,51 @@
   <data name="Dossier_Download" xml:space="preserve"><value>Télécharger le dossier et la liste de contrôle</value></data>
   <data name="Dossier_ChooseTarget" xml:space="preserve"><value>Environnement cible</value></data>
   <data name="Dossier_ChooseTargetHint" xml:space="preserve"><value>Sélectionnez une cible déclarée. Le dossier contient les preuves disponibles et les points à examiner, sans script ni confirmation de réussite.</value></data>
+  <data name="Planning" xml:space="preserve"><value>Planning</value></data>
+  <data name="PlanHelp" xml:space="preserve"><value>Phases, vagues datées et jalons du projet. Une vague reprend le libellé utilisé dans les décisions de périmètre.</value></data>
+  <data name="PlanKind" xml:space="preserve"><value>Type</value></data>
+  <data name="PlanKind_Phase" xml:space="preserve"><value>Phase</value></data>
+  <data name="PlanKind_Wave" xml:space="preserve"><value>Vague</value></data>
+  <data name="PlanKind_Milestone" xml:space="preserve"><value>Jalon</value></data>
+  <data name="PlanStart" xml:space="preserve"><value>Début</value></data>
+  <data name="PlanEnd" xml:space="preserve"><value>Fin</value></data>
+  <data name="PlanWaveLabel" xml:space="preserve"><value>Libellé de vague</value></data>
+  <data name="PlanNotes" xml:space="preserve"><value>Notes</value></data>
+  <data name="PlanAdd" xml:space="preserve"><value>Ajouter un élément</value></data>
+  <data name="PlanNew" xml:space="preserve"><value>Nouvel élément</value></data>
+  <data name="PlanEdit" xml:space="preserve"><value>Modifier</value></data>
+  <data name="PlanDelete" xml:space="preserve"><value>Supprimer</value></data>
+  <data name="PlanDeleteNamed" xml:space="preserve"><value>Supprimer {0} ?</value></data>
+  <data name="PlanDeleteConfirm" xml:space="preserve"><value>L&apos;élément et ses dépendances seront supprimés du planning. Les décisions de périmètre ne sont pas modifiées.</value></data>
+  <data name="PlanDependencies" xml:space="preserve"><value>Dépendances</value></data>
+  <data name="PlanPredecessors" xml:space="preserve"><value>Après</value></data>
+  <data name="PlanAddPredecessor" xml:space="preserve"><value>Ajouter un prédécesseur</value></data>
+  <data name="PlanRemovePredecessorNamed" xml:space="preserve"><value>Retirer le prédécesseur {0}</value></data>
+  <data name="PlanNoPredecessor" xml:space="preserve"><value>Aucun prédécesseur.</value></data>
+  <data name="PlanStartsEarly" xml:space="preserve"><value>Démarre avant la fin d&apos;un prédécesseur</value></data>
+  <data name="PlanScope" xml:space="preserve"><value>Périmètre</value></data>
+  <data name="PlanScopeCounts" xml:space="preserve"><value>{0} inclus · {1} à arbitrer</value></data>
+  <data name="PlanUndatedWaves" xml:space="preserve"><value>Vagues non datées</value></data>
+  <data name="PlanUndatedWavesHelp" xml:space="preserve"><value>Vagues présentes dans les décisions de périmètre mais absentes du planning.</value></data>
+  <data name="PlanDateWave" xml:space="preserve"><value>Dater</value></data>
+  <data name="PlanDateWaveNamed" xml:space="preserve"><value>Dater la vague {0}</value></data>
+  <data name="PlanEmpty" xml:space="preserve"><value>Aucun élément planifié</value></data>
+  <data name="PlanEmptyHint" xml:space="preserve"><value>Ajoutez les phases, vagues et jalons du projet pour les suivre ici et dans l&apos;export Excel.</value></data>
+  <data name="PlanReadOnly" xml:space="preserve"><value>Votre accès ne permet pas de modifier le planning de ce dossier.</value></data>
+  <data name="PlanCurrent" xml:space="preserve"><value>En cours</value></data>
+  <data name="PlanNext" xml:space="preserve"><value>Prochaine étape</value></data>
+  <data name="PlanNothingCurrent" xml:space="preserve"><value>Aucun élément en cours.</value></data>
+  <data name="PlanNothingNext" xml:space="preserve"><value>Aucune étape à venir.</value></data>
+  <data name="PlanItemsCount" xml:space="preserve"><value>{0} éléments planifiés</value></data>
+  <data name="PlanOpen" xml:space="preserve"><value>Ouvrir le planning</value></data>
+  <data name="PlanSaved" xml:space="preserve"><value>Planning enregistré.</value></data>
+  <data name="Export_Sheet_Planning" xml:space="preserve"><value>Chronogramme</value></data>
+  <data name="Export_Col_PlanKind" xml:space="preserve"><value>Type</value></data>
+  <data name="Export_Col_PlanStart" xml:space="preserve"><value>Début</value></data>
+  <data name="Export_Col_PlanEnd" xml:space="preserve"><value>Fin</value></data>
+  <data name="Export_Col_PlanPredecessors" xml:space="preserve"><value>Prédécesseurs</value></data>
+  <data name="Export_Col_PlanIncluded" xml:space="preserve"><value>Objets inclus</value></data>
+  <data name="Export_Col_PlanToArbitrate" xml:space="preserve"><value>Objets à arbitrer</value></data>
+  <data name="Export_Col_Notes" xml:space="preserve"><value>Notes</value></data>
+  <data name="PlanChoosePredecessor" xml:space="preserve"><value>Choisir un élément</value></data>
 </root>

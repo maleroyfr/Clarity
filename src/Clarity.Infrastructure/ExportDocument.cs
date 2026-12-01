@@ -33,10 +33,14 @@ public sealed record ExportAssessmentRow(Guid ObjectId, string Environment, stri
 public sealed record ExportHeader(string Project, ProjectScenario Scenario, EnvironmentRole Side, IReadOnlyList<(string Label, string Value)> Filters,
     string Author, DateTimeOffset AsOfUtc, DateTimeOffset GeneratedAtUtc, string SelectionHash);
 
+/// <summary>One timeline element of the project, with the scope counts of its wave across the whole project.</summary>
+public sealed record ExportPlanRow(PlanItemKind Kind, string Name, DateOnly StartDate, DateOnly? EndDate, string? WaveLabel, string Predecessors,
+    int? Included, int? ToArbitrate, string Notes);
+
 /// <summary>Everything one export writes, already filtered and ordered; the writers only format it.</summary>
 public sealed record ExportDocument(ExportHeader Header, IReadOnlyList<ExportUnit> Units, IReadOnlyList<ExportGap> Uncollected,
     IReadOnlyList<ExportInventoryRow> Inventory, IReadOnlyList<ExportExceptionRow> Exceptions, IReadOnlyList<ExportMappingRow> Mappings,
-    IReadOnlyList<ExportAssessmentRow> Assessments)
+    IReadOnlyList<ExportAssessmentRow> Assessments, IReadOnlyList<ExportPlanRow>? Plan = null)
 {
     public int CoverageGaps => Exceptions.Count(e => e.Category == ExportExceptionCategory.CoverageGap);
 }
@@ -136,6 +140,19 @@ public static class ExportWriter
         new("ApplicationPrerequisites", r => r.Prerequisites)
     ];
 
+    private static Column<ExportPlanRow>[] PlanColumns(IExportText text) =>
+    [
+        new("Export_Col_PlanKind", r => text["PlanKind_" + r.Kind], 12),
+        new("Export_Col_DisplayName", r => r.Name, 32),
+        new("Export_Col_PlanStart", r => r.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), 12),
+        new("Export_Col_PlanEnd", r => r.EndDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), 12),
+        new("Export_Col_Wave", r => r.WaveLabel),
+        new("Export_Col_PlanIncluded", r => r.Included),
+        new("Export_Col_PlanToArbitrate", r => r.ToArbitrate),
+        new("Export_Col_PlanPredecessors", r => r.Predecessors, 40),
+        new("Export_Col_Notes", r => r.Notes, 60)
+    ];
+
     public static void WriteWorkbook(ExportDocument document, IExportText text, Stream target)
     {
         using var workbook = new XLWorkbook();
@@ -143,6 +160,10 @@ public static class ExportWriter
         Table(workbook.Worksheets.Add(SheetName(text["Export_Sheet_Inventory"])), InventoryColumns(text), document.Inventory, text);
         Table(workbook.Worksheets.Add(SheetName(text["Export_Sheet_Exceptions"])), ExceptionColumns(text), document.Exceptions, text);
         Table(workbook.Worksheets.Add(SheetName(text["Export_Sheet_Assessments"])), AssessmentColumns(text), document.Assessments, text);
+        if (document.Plan is { Count: > 0 } plan)
+        {
+            Table(workbook.Worksheets.Add(SheetName(text["Export_Sheet_Planning"])), PlanColumns(text), plan, text);
+        }
         workbook.SaveAs(target);
     }
 
