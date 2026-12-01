@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Clarity.Contracts;
 using Clarity.Core;
 using Clarity.Infrastructure;
@@ -9,6 +10,120 @@ namespace Clarity.Web.Tests;
 
 public sealed class ApplicationDecisionTests
 {
+    [Fact]
+    public async Task ThirdPartyPreparationRequiresComparablePublisherAndApplicationType()
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("CLARITY_TEST_SQL")))
+        { Assert.Skip("SQL integration test skipped: set CLARITY_TEST_SQL to a disposable SQL Server (provided by CI)."); }
+        await using var app = new FoundationApplication(sql: true);
+        await app.SeedAsync();
+        var ct = TestContext.Current.CancellationToken;
+        var workspace = DevelopmentAuthenticationHandler.AlphaWorkspace;
+        var project = new Project { WorkspaceId = workspace, Name = "Synthetic migration", Scenario = ProjectScenario.CarveIn };
+        var source = new ProjectEnvironment
+        {
+            WorkspaceId = workspace,
+            ProjectId = project.Id,
+            Kind = EnvironmentKind.M365Tenant,
+            Role = EnvironmentRole.Source,
+            ExternalId = Guid.NewGuid().ToString()
+        };
+        var target = new ProjectEnvironment
+        {
+            WorkspaceId = workspace,
+            ProjectId = project.Id,
+            Kind = EnvironmentKind.M365Tenant,
+            Role = EnvironmentRole.Target,
+            ExternalId = Guid.NewGuid().ToString()
+        };
+        var collectionScope = new CollectionScope("tenant", source.ExternalId);
+        var run = new CollectionRun
+        {
+            WorkspaceId = workspace,
+            ProjectId = project.Id,
+            EnvironmentId = source.Id,
+            ExternalRunId = Guid.NewGuid(),
+            ProducerId = "clarity.graph.applicationsSso",
+            ProducerVersion = "1.0.0",
+            ScopeJson = DiscoveryScope.Serialize(collectionScope),
+            ScopeHash = DiscoveryScope.Hash(collectionScope),
+            ManifestJson = "{}",
+            ContentHash = new string('a', 64),
+            CorrelationId = "synthetic"
+        };
+        var section = new SectionRun
+        {
+            WorkspaceId = workspace,
+            RunId = run.Id,
+            SectionId = "applicationsSso.servicePrincipals",
+            CapabilityId = "applicationsSso.servicePrincipals",
+            ScopeJson = run.ScopeJson,
+            ScopeHash = run.ScopeHash,
+            ResultJson = JsonSerializer.Serialize(new SectionResult("applicationsSso.servicePrincipals", "applicationsSso.servicePrincipals",
+                CoverageStatus.Complete, collectionScope, ["servicePrincipalType", "appOwnerOrganizationId"], [], 4, 0, [], []), ContractJson.Options),
+            Coverage = CoverageStatus.Complete,
+            PublishedAtUtc = DateTimeOffset.UtcNow
+        };
+        var principals = Enumerable.Range(0, 4).Select(_ => new InventoryObject
+        {
+            WorkspaceId = workspace,
+            EnvironmentId = source.Id,
+            Type = "servicePrincipal",
+            Presence = InventoryPresence.Observed
+        }).ToArray();
+        await using (var db = app.CreateUnscopedContext())
+        {
+            db.AddRange(project, source, target, run, section);
+            for (var index = 0; index < principals.Length; index++)
+            {
+                var principal = principals[index];
+                var observation = new ObjectObservation { WorkspaceId = workspace, ObjectId = principal.Id, SectionRunId = section.Id, AttributesJson = "{}" };
+                var owner = index == 2 ? source.ExternalId : Guid.NewGuid().ToString();
+                db.AddRange(principal, observation, new ExternalKey
+                {
+                    WorkspaceId = workspace,
+                    EnvironmentId = source.Id,
+                    ObjectId = principal.Id,
+                    Type = principal.Type,
+                    Namespace = "microsoft.graph",
+                    ExternalId = Guid.NewGuid().ToString()
+                }, new CurrentValue
+                {
+                    WorkspaceId = workspace,
+                    ObjectId = principal.Id,
+                    ObservationId = observation.Id,
+                    Field = "servicePrincipalType",
+                    ValueJson = JsonSerializer.Serialize(index == 1 ? "ManagedIdentity" : "Application")
+                }, new CurrentValue
+                {
+                    WorkspaceId = workspace,
+                    ObjectId = principal.Id,
+                    ObservationId = observation.Id,
+                    Field = "appOwnerOrganizationId",
+                    ValueJson = JsonSerializer.Serialize(owner),
+                    Conflicting = index == 3
+                });
+            }
+            await db.SaveChangesAsync(ct);
+        }
+        var service = app.CreateApplicationDecisionService("consultant");
+        for (var index = 0; index < principals.Length; index++)
+        {
+            var principal = principals[index];
+            var state = await service.ReadAsync(project.Id, principal.Id, target.Id, AssessmentKind.ApplicationPreparation, ct);
+            var input = new ApplicationDecisionInput(Guid.NewGuid(), 0, state.Fingerprint,
+                ApplicationPreparationAction.InstantiateEnterpriseApplication, null, "Synthetic reason", "Synthetic evidence", null, null, null);
+            await Should.ThrowAsync<ArgumentException>(() => service.RecordAsync(project.Id, principal.Id, target.Id,
+                AssessmentKind.ApplicationPreparation, input with { OperationId = Guid.NewGuid(), Action = ApplicationPreparationAction.RecreateRegistration }, ct));
+            if (index == 0) { await service.RecordAsync(project.Id, principal.Id, target.Id, AssessmentKind.ApplicationPreparation, input, ct); }
+            else
+            {
+                await Should.ThrowAsync<ArgumentException>(() => service.RecordAsync(project.Id, principal.Id, target.Id,
+                    AssessmentKind.ApplicationPreparation, input, ct));
+            }
+        }
+    }
+
     [Theory]
     [InlineData(ProjectScenario.TenantToTenant)]
     [InlineData(ProjectScenario.CarveOut)]
