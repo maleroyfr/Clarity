@@ -16,7 +16,7 @@ else if (_counts.Count == 0)
 }
 else
 {
-    <FluentDataGrid TGridItem="FamilySummary" Items="@Families.AsQueryable()"
+    <FluentDataGrid TGridItem="FamilySummary" Items="@Families.AsQueryable()" MultiLine="true"
                     GridTemplateColumns="minmax(8rem, 1fr) minmax(0, 3fr)" AutoFit="false"
                     RowSize="DataGridRowSize.Medium" aria-label="@Text["CoverageSummary"]">
         <PropertyColumn Property="@(family => family.Label)" Title="@Text["CoverageSummaryFamily"]" />
