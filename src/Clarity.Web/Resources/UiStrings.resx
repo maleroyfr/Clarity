@@ -1468,4 +1468,25 @@
   <data name="ApplicationPrioritizationNoSnapshot" xml:space="preserve"><value>Aucun import de connexions confirmé pour cet environnement.</value></data>
   <data name="ApplicationPrioritizationSnapshot" xml:space="preserve"><value>Dernier import confirmé, période UTC</value></data>
   <data name="UsageNotAttributed" xml:space="preserve"><value>Non attribué</value></data>
+  <data name="Dossier_Title" xml:space="preserve"><value>Dossier de préparation applicative</value></data>
+  <data name="Dossier_Limit" xml:space="preserve"><value>État des preuves disponibles uniquement. Ce document ne confirme aucune préparation, création, connexion ou validation. Aucun script n'est fourni. Vérifiez les informations manquantes avant toute action externe.</value></data>
+  <data name="Dossier_Target" xml:space="preserve"><value>Environnement cible déclaré</value></data>
+  <data name="Dossier_Decisions" xml:space="preserve"><value>Décisions enregistrées</value></data>
+  <data name="Dossier_NoReview" xml:space="preserve"><value>Aucune revue ouverte</value></data>
+  <data name="Dossier_Observation" xml:space="preserve"><value>Identifiant de l'observation liée</value></data>
+  <data name="Dossier_Mapping" xml:space="preserve"><value>Correspondance cible enregistrée</value></data>
+  <data name="Dossier_NoMapping" xml:space="preserve"><value>Aucune correspondance cible enregistrée.</value></data>
+  <data name="Dossier_Configuration" xml:space="preserve"><value>Configuration observée, limitée aux champs collectés</value></data>
+  <data name="Dossier_NoConfiguration" xml:space="preserve"><value>Aucune configuration observée disponible.</value></data>
+  <data name="Dossier_Conflict" xml:space="preserve"><value>Valeur en conflit</value></data>
+  <data name="Dossier_Checklist" xml:space="preserve"><value>Points à examiner</value></data>
+  <data name="Dossier_CheckOwnership" xml:space="preserve"><value>Confirmer le propriétaire, l'éditeur et la disponibilité de l'application dans le tenant cible.</value></data>
+  <data name="Dossier_CheckIdentity" xml:space="preserve"><value>Déterminer l'action cible, conserver, recréer, remplacer ou exclure. Une identité managée se recrée avec sa ressource Azure.</value></data>
+  <data name="Dossier_CheckAccess" xml:space="preserve"><value>Examiner les affectations, les populations, les rôles, les autorisations et les consentements séparément.</value></data>
+  <data name="Dossier_CheckConfiguration" xml:space="preserve"><value>Vérifier avec l'éditeur le code, DNS, SAML ou OIDC, les URI, la fédération et les réglages non collectés.</value></data>
+  <data name="Dossier_CheckSecrets" xml:space="preserve"><value>Prévoir de nouveaux certificats ou secrets hors de Clarity, sans copier les valeurs existantes.</value></data>
+  <data name="Dossier_CheckTesting" xml:space="preserve"><value>Vérifier séparément la configuration cible, la connexion et le fonctionnement avec les responsables.</value></data>
+  <data name="Dossier_Download" xml:space="preserve"><value>Télécharger le dossier et la liste de contrôle</value></data>
+  <data name="Dossier_ChooseTarget" xml:space="preserve"><value>Environnement cible</value></data>
+  <data name="Dossier_ChooseTargetHint" xml:space="preserve"><value>Sélectionnez une cible déclarée. Le dossier contient les preuves disponibles et les points à examiner, sans script ni confirmation de réussite.</value></data>
 </root>

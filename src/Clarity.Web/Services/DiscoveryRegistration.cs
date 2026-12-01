@@ -52,6 +52,7 @@ public static class DiscoveryRegistration
         services.AddScoped<SsoQualificationService>();
         services.AddScoped<ApplicationPriorityService>();
         services.AddScoped<ApplicationPrioritization>();
+        services.AddScoped<ApplicationDossier>();
         services.AddScoped<TeamsQualificationService>();
         services.AddScoped<InventoryOverview>();
         services.AddScoped<ScopeService>();

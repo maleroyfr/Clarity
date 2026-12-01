@@ -61,6 +61,7 @@ public sealed partial class IsolationSweepTests
         new("GET", $"{Discovery}/{{environmentId:guid}}/graph/setup/bundle", Tenant: true),
         new("GET", $"{Discovery}/{{environmentId:guid}}/application-usage/query", Tenant: true),
         new("GET", $"{Discovery}/application-usage/{{snapshotId:guid}}/download"),
+        new("GET", $"{Discovery}/applications/{{objectId:guid}}/dossier", Query: "?targetEnvironmentId={targetEnvironmentId:guid}"),
         new("GET", $"{Discovery}/{{environmentId:guid}}/connection", Tenant: true),
         new("POST", $"{Discovery}/{{environmentId:guid}}/connection", _ => JsonContent.Create(new ConnectionInput("Synthetic hostile connection")), Tenant: true),
         new("POST", $"{Discovery}/{{environmentId:guid}}/connection/{{connectionId:guid}}/test", Tenant: true),
@@ -330,6 +331,8 @@ public sealed partial class IsolationSweepTests
         ["projectId"] = project,
         ["workspaceId"] = workspace,
         ["environmentId"] = child("environmentId"),
+        ["targetEnvironmentId"] = child("targetEnvironmentId"),
+        ["objectId"] = child("objectId"),
         ["connectionId"] = child("connectionId"),
         ["runId"] = child("runId"),
         ["requestId"] = child("requestId"),
@@ -342,13 +345,13 @@ public sealed partial class IsolationSweepTests
     private static async Task<(HttpStatusCode Status, byte[] Body, string Request)> SendAsync(HttpClient client, RouteCase route,
         IReadOnlyDictionary<string, Guid> ids, CancellationToken token)
     {
-        var url = RouteParameter().Replace(route.Pattern, match => match.Groups[1].Value switch
+        var url = RouteParameter().Replace(route.Pattern + route.Query, match => match.Groups[1].Value switch
         {
             "profileId" => "m365.mailboxUsageDetail",
             "version" => "1.0.0",
             "producerId" => "clarity.ad",
             var name => ids[name].ToString()
-        }) + route.Query;
+        });
         using var request = new HttpRequestMessage(new HttpMethod(route.Method), url) { Content = route.Body?.Invoke(ids) };
         var requestText = url + (request.Content is null ? "" : await request.Content.ReadAsStringAsync(token));
         using var response = await client.SendAsync(request, token);
@@ -605,6 +608,22 @@ public sealed partial class IsolationSweepTests
             RowCount = 1
         };
         Guid inventoryObject;
+        var sourceTenant = new ProjectEnvironment
+        {
+            WorkspaceId = workspace,
+            ProjectId = project,
+            Role = EnvironmentRole.Source,
+            Kind = EnvironmentKind.M365Tenant,
+            ExternalId = Guid.NewGuid().ToString()
+        };
+        var application = new InventoryObject
+        {
+            WorkspaceId = workspace,
+            EnvironmentId = sourceTenant.Id,
+            Type = "application",
+            DisplayName = $"{title} synthetic application",
+            Presence = InventoryPresence.Observed
+        };
         await using (var db = app.CreateUnscopedContext())
         {
             db.AddRange(export, artifact, usage, new CollectionJob
@@ -623,9 +642,19 @@ public sealed partial class IsolationSweepTests
             });
             await db.SaveChangesAsync(token);
             inventoryObject = await db.InventoryObjects.Where(x => x.WorkspaceId == workspace).Select(x => x.Id).SingleAsync(token);
+            db.AddRange(sourceTenant, application, new ExternalKey
+            {
+                WorkspaceId = workspace,
+                EnvironmentId = sourceTenant.Id,
+                ObjectId = application.Id,
+                Type = application.Type,
+                Namespace = "microsoft.graph",
+                ExternalId = Guid.NewGuid().ToString()
+            });
+            await db.SaveChangesAsync(token);
         }
         return new(prefix, title, workspace, project, ad, m365, tenant, connection, requestId, run, usage.Id, export.Id, artifact.Id, inventoryObject,
-            zip.ToArray(), content, usageContent);
+            application.Id, zip.ToArray(), content, usageContent);
     }
 
     private static async Task<HashSet<Guid>> AuditIdsAsync(FoundationApplication app, CancellationToken token)
@@ -713,19 +742,21 @@ public sealed partial class IsolationSweepTests
     {
         public string Key => $"{Method} {Pattern}";
 
-        public string[] Slots => [.. RouteParameter().Matches(Pattern).Select(x => x.Groups[1].Value)
+        public string[] Slots => [.. RouteParameter().Matches(Pattern + Query).Select(x => x.Groups[1].Value)
             .Where(x => x is not ("projectId" or "workspaceId" or "profileId" or "version" or "producerId")).Concat(BodySlots ?? [])];
     }
 
     private sealed record SeededWorkspace(string Prefix, string Title, Guid Workspace, Guid Project, Guid Environment, Guid TenantEnvironment,
-        Guid Tenant, Guid Connection, Guid Request, Guid Run, Guid Usage, Guid Export, Guid Artifact, Guid Object, byte[] Upload, byte[] ExportContent,
-        byte[] UsageContent)
+        Guid Tenant, Guid Connection, Guid Request, Guid Run, Guid Usage, Guid Export, Guid Artifact, Guid Object, Guid Application,
+        byte[] Upload, byte[] ExportContent, byte[] UsageContent)
     {
         public Dictionary<string, Guid> Ids(RouteCase route)
         {
             var ids = IsolationSweepTests.Ids(Project, Workspace, name => name switch
             {
                 "environmentId" => route.Tenant ? TenantEnvironment : Environment,
+                "targetEnvironmentId" => TenantEnvironment,
+                "objectId" => Application,
                 "connectionId" => Connection,
                 "runId" or "jobId" => Run,
                 "requestId" => Request,

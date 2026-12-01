@@ -196,6 +196,15 @@ The correspondence does not establish that
 the application was recreated, configured, or tested. Audit-only projects do
 not offer target correspondence.
 
+For migration projects, a consultant can download a text dossier for a source
+application and a declared existing or planned target. The download reauthorizes
+the export, is audited, and contains only recorded source configuration,
+decisions and target correspondence plus a manual checklist. Missing or
+conflicting information stays explicit; hashed URI evidence cannot recover
+the original values. It includes no generated script, user-level usage details,
+credentials or readiness assertion. This document does not record preparation
+or target verification and is not available in audit-only projects.
+
 Apply the additive `SsoAssessments` migration explicitly; existing data is not
 rewritten. It includes composite workspace/project/environment/object/proof
 foreign keys, global EF filtering and SQL filter/block predicates. Azure deployment

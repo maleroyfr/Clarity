@@ -69,12 +69,21 @@ public sealed class SsoQualificationTests
             html.ShouldContain("Priorité applicative");
             html.ShouldContain("name=\"application-owner\"");
             html.ShouldContain("name=\"application-priority-reason\"");
-            if (scenario == ProjectScenario.AuditOnly) { html.ShouldNotContain("Correspondance cible"); }
-            else { html.ShouldContain("Correspondance cible"); }
+            if (scenario == ProjectScenario.AuditOnly)
+            {
+                html.ShouldNotContain("Correspondance cible");
+                html.ShouldNotContain("Dossier de préparation applicative");
+            }
+            else
+            {
+                html.ShouldContain("Correspondance cible");
+                html.ShouldContain("Dossier de préparation applicative");
+            }
             var readOnly = WebUtility.HtmlDecode(await reader.GetStringAsync(url, TestContext.Current.CancellationToken));
             readOnly.ShouldContain("Priorité applicative");
             readOnly.ShouldNotContain("name=\"application-owner\"");
             readOnly.ShouldNotContain("Correspondance cible");
+            readOnly.ShouldNotContain("Dossier de préparation applicative");
             var applications = WebUtility.HtmlDecode(await reader.GetStringAsync(
                 $"/projects/{project}/inventory?side=Source&view=Applications", TestContext.Current.CancellationToken));
             applications.ShouldContain("Priorisation des applications");

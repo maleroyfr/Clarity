@@ -57,6 +57,10 @@ public static class DiscoveryEndpoints
             var raw = await service.DownloadAsync(projectId, snapshotId, ct);
             return Results.Stream(raw.Content, raw.ContentType, raw.FileName);
         });
+        api.MapGet("/applications/{objectId:guid}/dossier", async (Guid projectId, Guid objectId, Guid targetEnvironmentId,
+            ApplicationDossier service, CancellationToken ct) =>
+            Results.File(await service.DownloadAsync(projectId, objectId, targetEnvironmentId, ct), "text/plain; charset=utf-8",
+                "clarity-application-dossier.txt"));
         api.MapPost("/{environmentId:guid}/upload", (Guid projectId, Guid environmentId, HttpContext context, ImportService service, CancellationToken ct) =>
             service.UploadAsync(projectId, environmentId, context.Request.Body, "uploaded-result.zip", ct));
         api.MapPost("/{environmentId:guid}/reports/{profileId}/{version}", (Guid projectId, Guid environmentId, string profileId, string version,
