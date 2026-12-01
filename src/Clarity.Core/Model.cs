@@ -1,6 +1,6 @@
 namespace Clarity.Core;
 
-public enum WorkspaceStatus { Active, Archived }
+public enum WorkspaceStatus { Active, Archived, Deleted }
 public enum WorkspaceRole { WorkspaceManager, Consultant, Reader }
 public enum ProjectScenario { TenantToTenant, CarveOut, CarveIn, AuditOnly }
 public enum ProjectStatus { Active, Archived, Deleting }
@@ -31,8 +31,25 @@ public sealed class ClientWorkspace
     public Guid Id { get; init; } = Guid.NewGuid();
     public required string Name { get; set; }
     public WorkspaceStatus Status { get; private set; }
+    public DateTimeOffset? DeletedAtUtc { get; private set; }
 
-    public void Archive() => Status = WorkspaceStatus.Archived;
+    public void Archive()
+    {
+        if (Status == WorkspaceStatus.Deleted) { throw new InvalidOperationException("A deleted client cannot be archived."); }
+        Status = WorkspaceStatus.Archived;
+    }
+
+    /// <summary>
+    /// Turns an archived client into a hidden tombstone that only keeps its identifier, so its audit events stay valid until retention removes
+    /// them; the client name is identifying and is cleared.
+    /// </summary>
+    public void MarkDeleted(DateTimeOffset now)
+    {
+        if (Status != WorkspaceStatus.Archived) { throw new InvalidOperationException("Only an archived client can be deleted."); }
+        Status = WorkspaceStatus.Deleted;
+        Name = string.Empty;
+        DeletedAtUtc = now;
+    }
 }
 
 public sealed class WorkspaceMember : WorkspaceEntity
@@ -156,7 +173,8 @@ public static class ModelRules
                 }
                 break;
             case ClientWorkspace workspace:
-                Name(workspace.Name);
+                // A deleted client keeps only a nameless tombstone for audit retention.
+                if (workspace.Status != WorkspaceStatus.Deleted || workspace.Name.Length != 0) { Name(workspace.Name); }
                 break;
             case Population population:
                 Name(population.Name);

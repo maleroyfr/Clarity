@@ -1364,7 +1364,7 @@
   <data name="DeleteProject" xml:space="preserve"><value>Supprimer</value></data>
   <data name="ArchiveAndDelete" xml:space="preserve"><value>Archiver et supprimer</value></data>
   <data name="ProjectDeletionHelp" xml:space="preserve"><value>Menu Actions du dossier : Archiver, puis Supprimer. Seul un responsable peut supprimer un dossier, après confirmation de son nom exact.</value></data>
-  <data name="ClientArchivalHelp" xml:space="preserve"><value>Un administrateur peut archiver le client depuis son menu Actions. Les dossiers et le journal d’audit sont conservés. La suppression définitive du client n’est pas disponible.</value></data>
+  <data name="ClientArchivalHelp" xml:space="preserve"><value>Un administrateur archive le client depuis son menu Actions, puis peut le supprimer une fois tous ses dossiers supprimés. Le journal d’audit est conservé selon la durée de rétention.</value></data>
   <data name="DeleteArchiveFirst" xml:space="preserve"><value>Archivez d’abord ce dossier. Vous confirmerez ensuite sa suppression en saisissant son nom exact. L’archivage seul n’efface aucune donnée.</value></data>
   <data name="DeleteStorageRequired" xml:space="preserve"><value>Suppression indisponible. Demandez à l’administrateur de configurer la base de données et le stockage des fichiers. Aucune demande n’a été envoyée.</value></data>
   <data name="DeleteConfirm" xml:space="preserve">  <value>Suppression définitive de ce dossier archivé, de ses inventaires, décisions, comparaisons et fichiers. Le journal d’audit du client est conservé. Action réservée au responsable ; une nouvelle demande reprend une suppression interrompue.</value></data>
@@ -1658,4 +1658,25 @@
   <data name="Export_Col_PlanStatus" xml:space="preserve"><value>État</value></data>
   <data name="Export_Col_PlanEffort" xml:space="preserve"><value>Durée</value></data>
   <data name="Export_Sheet_Gantt" xml:space="preserve"><value>Gantt</value></data>
+  <data name="ClientDeleteArchiveFirst" xml:space="preserve">
+    <value>Archivez d’abord ce client. Vous confirmerez ensuite sa suppression en saisissant son nom exact.</value>
+  </data>
+  <data name="ClientDeleteProjectsFirst" xml:space="preserve">
+    <value>Dossiers restants : {0}. Supprimez-les d’abord, y compris ceux archivés ou en cours de suppression.</value>
+  </data>
+  <data name="ClientDeleteConfirm" xml:space="preserve">
+    <value>Suppression définitive de ce client archivé, de ses accès et de ses connexions. Le journal d’audit est conservé selon la durée de rétention. Aucune ressource Azure, Entra ou Microsoft Graph n’est modifiée.</value>
+  </data>
+  <data name="ClientDeleteConfirmName" xml:space="preserve">
+    <value>Saisissez le nom exact du client pour confirmer</value>
+  </data>
+  <data name="ClientDeletionBlocked_NotArchived" xml:space="preserve">
+    <value>Archivez d’abord ce client. Rien n’a été supprimé.</value>
+  </data>
+  <data name="ClientDeletionBlocked_Projects" xml:space="preserve">
+    <value>Ce client a encore des dossiers. Supprimez-les d’abord. Rien n’a été supprimé.</value>
+  </data>
+  <data name="ClientDeletionBlocked_ResidualData" xml:space="preserve">
+    <value>Des données inattendues sont encore rattachées à ce client. Rien n’a été supprimé. Signalez-le à l’équipe d’exploitation.</value>
+  </data>
 </root>

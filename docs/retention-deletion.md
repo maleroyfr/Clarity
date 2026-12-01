@@ -106,11 +106,8 @@ instead of inviting a confirmation that cannot complete. The API still checks
 all preconditions independently of the UI.
 
 Both directory headings include contextual **Archiver et supprimer** help.
-Clients can be archived by a platform administrator, but cannot be permanently
-deleted. Even an empty client owns memberships, connections and retained audit
-events. Client deletion requires an explicit retention/tombstone policy for
-that workspace-level data; cascading deletion would violate the existing audit
-retention and isolation contract. Project deletion does not delete the client.
+Project deletion does not delete the client; see
+[client deletion](#client-deletion).
 
 | Condition | Result |
 |---|---|
@@ -190,3 +187,55 @@ without `CLARITY_TEST_SQL`.
   retention.
 - Rolling back to a release before this migration while a project is `Deleting`
   is unsupported (see [deployment](deployment.md#schema-changes-and-rollback)).
+
+## Client deletion
+
+A **platform administrator** permanently deletes a client from the clients list
+("Supprimer" in the row menu, or `POST /api/workspaces/{id}/delete` with
+`{"confirmationName": "..."}`). Platform administration grants this action
+without inventory membership, and grants nothing else.
+
+Preconditions, checked by the API independently of the UI:
+
+| Condition | Result |
+|---|---|
+| Not a platform administrator | 403 |
+| Client still active (archive it first) | 409 |
+| Any project remains, whatever its state (active, archived or being deleted) | 409, projects are never cascade-deleted |
+| Name differs (after trimming, case-sensitive) | 400 |
+| Unexpected residual workspace data (environment, artifact, job...) | 409, nothing changes |
+| Already deleted | 200, idempotent |
+
+Deletion runs in one transaction. It marks the client `Deleted`, clears its name,
+records `DeletedAtUtc` and the audit event `WorkspaceDeleted`, then deletes its memberships and connection records.
+Clarity never changes external resources: app registrations, service principals,
+consents, Graph permissions or Azure resources in the client tenant stay as they
+are and must be removed by the client if wanted. Connection records only hold
+the shared collector reference, never a credential.
+
+### Tombstone and audit retention
+
+Audit events of the deleted client are kept for the normal audit retention
+period. The client row stays as a hidden tombstone: it has no name, appears in
+no list and accepts no change, membership or connection. It only keeps the
+`WorkspaceId` its audit events reference, and that identifier cannot be reused. The retention worker purges these
+events silently once they are older than `AuditEventDays` (no
+`AuditEventsPurged` event, which would renew the tombstone), then deletes the
+tombstone when no row references it any more. If any other row still references
+the client, the worker keeps the tombstone and logs a warning for review.
+
+### Concurrency and SQL guards
+
+Archiving or deleting a client takes an update lock on its row (the workspace
+fence). Project creation, membership changes and connection setup take the same
+fence and refuse an archived or deleted client, so no row can be added while
+deletion is checked. Authorizations are re-evaluated on each request; a stale
+page cannot act on a deleted client.
+
+The `ClientDeletion` migration adds `BEFORE DELETE` block predicates to
+`dbo.ClientWorkspaces` and `dbo.Members` (policy `Security.ClientBoundary`) and
+to `dbo.Connections` (policy `Security.ConnectionsBoundary`). SQL refuses to
+delete these rows unless the client is already a deletion tombstone. The
+application identity is granted `DELETE` on these three tables for this purpose
+only; operators re-apply the grants of `infra/bootstrap-sql.sql` after the
+migration bundle.

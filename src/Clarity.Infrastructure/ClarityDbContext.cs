@@ -20,7 +20,9 @@ public sealed partial class ClarityDbContext(DbContextOptions<ClarityDbContext> 
         workspace.HasKey(x => x.Id);
         workspace.Property(x => x.Name).HasMaxLength(200);
         workspace.HasIndex(x => new { x.Status, x.Name });
-        workspace.HasQueryFilter(x => scope.IsPlatformAdmin || scope.WorkspaceIds.Contains(x.Id));
+        workspace.HasQueryFilter(QueryFilters.Workspace, x => scope.IsPlatformAdmin || scope.WorkspaceIds.Contains(x.Id));
+        // Deleted clients are tombstones kept only for audit retention; only deletion and retention code opts out of this filter.
+        workspace.HasQueryFilter(QueryFilters.Retired, x => x.Status != WorkspaceStatus.Deleted);
 
         var member = modelBuilder.Entity<WorkspaceMember>();
         Owned(member);

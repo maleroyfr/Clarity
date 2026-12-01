@@ -262,6 +262,65 @@ public class AuthorizationEndpointTests
         (await db.Workspaces.IgnoreQueryFilters().CountAsync(x => x.Id == input.OperationId, cancellationToken: TestContext.Current.CancellationToken)).ShouldBe(1);
     }
 
+    [Fact]
+    public async Task Only_a_platform_admin_deletes_an_archived_client_without_projects_confirmed_by_its_exact_name()
+    {
+        await using var app = new FoundationApplication();
+        await app.SeedAsync();
+        var ct = TestContext.Current.CancellationToken;
+        using var admin = await app.CreatePersonaClientAsync("platform-admin");
+        using var manager = await app.CreatePersonaClientAsync("manager");
+        var input = new WorkspaceInput(Guid.NewGuid(), "Synthetic retired client");
+        (await admin.PostAsJsonAsync("/api/workspaces", input, ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var id = input.OperationId;
+        var confirm = new DeletionInput(input.Name);
+        (await admin.PostAsJsonAsync($"/api/workspaces/{id}/delete", confirm, ct)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await admin.PostAsync($"/api/workspaces/{id}/archive", null, ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var clients = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(await admin.GetStringAsync("/clients", ct));
+        clients.QuerySelectorAll("tbody tr").Single(row => row.TextContent.Contains(input.Name, StringComparison.Ordinal))
+            .QuerySelectorAll("fluent-menu-item").Select(x => x.TextContent.Trim()).ShouldBe(["Supprimer"]);
+        (await manager.PostAsJsonAsync($"/api/workspaces/{id}/delete", confirm, ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await admin.PostAsJsonAsync($"/api/workspaces/{id}/delete", new DeletionInput("Synthetic retired"), ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var project = new Project { WorkspaceId = id, Name = "Synthetic leftover", Scenario = ProjectScenario.AuditOnly };
+        project.Archive();
+        await using (var db = app.CreateUnscopedContext())
+        {
+            db.Projects.Add(project);
+            await db.SaveChangesAsync(ct);
+        }
+        (await admin.PostAsJsonAsync($"/api/workspaces/{id}/delete", confirm, ct)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        await using (var db = app.CreateUnscopedContext())
+        {
+            db.Projects.Remove(await db.Projects.IgnoreQueryFilters().SingleAsync(x => x.Id == project.Id, ct));
+            await db.SaveChangesAsync(ct);
+        }
+        // Any unexpected client row fails closed instead of being deleted with the client.
+        var stray = new ProjectEnvironment { WorkspaceId = id, ProjectId = project.Id, Kind = EnvironmentKind.M365Tenant, ExternalId = Guid.NewGuid().ToString() };
+        await using (var db = app.CreateUnscopedContext())
+        {
+            db.Environments.Add(stray);
+            await db.SaveChangesAsync(ct);
+        }
+        (await admin.PostAsJsonAsync($"/api/workspaces/{id}/delete", confirm, ct)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        await using (var db = app.CreateUnscopedContext())
+        {
+            db.Environments.Remove(await db.Environments.IgnoreQueryFilters().SingleAsync(x => x.Id == stray.Id, ct));
+            await db.SaveChangesAsync(ct);
+        }
+        (await admin.PostAsJsonAsync($"/api/workspaces/{id}/delete", confirm, ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await admin.PostAsJsonAsync($"/api/workspaces/{id}/delete", confirm, ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await admin.GetStringAsync("/clients", ct)).ShouldNotContain(input.Name);
+        (await admin.PostAsJsonAsync($"/api/workspaces/{id}/projects", new ProjectInput(Guid.NewGuid(), "Late", ProjectScenario.AuditOnly, ""), ct))
+            .StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await admin.PostAsJsonAsync("/api/workspaces", input, ct)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        await using var check = app.CreateUnscopedContext();
+        var tombstone = await check.Workspaces.IgnoreQueryFilters().SingleAsync(x => x.Id == id, ct);
+        tombstone.Status.ShouldBe(WorkspaceStatus.Deleted);
+        tombstone.Name.ShouldBeEmpty();
+        (await check.Members.IgnoreQueryFilters().AnyAsync(x => x.WorkspaceId == id, ct)).ShouldBeFalse();
+        (await check.AuditEvents.IgnoreQueryFilters().CountAsync(x => x.WorkspaceId == id && x.Action == "WorkspaceDeleted", ct)).ShouldBe(1);
+    }
+
     [Theory]
     [InlineData("Production")]
     [InlineData("Staging")]
@@ -317,6 +376,8 @@ internal sealed class FoundationApplication(string environment = "Testing", bool
             services.RemoveAll<IDbContextFactory<ClarityDbContext>>();
             services.AddScoped<IDbContextFactory<ClarityDbContext>>(provider =>
                 new TestContextFactory(ApplicationOptions, provider.GetRequiredService<IWorkspaceContext>()));
+            services.RemoveAll<ClientDeletionService>();
+            services.AddSingleton(new ClientDeletionService(scope => new TestContextFactory(ApplicationOptions, scope), TimeProvider.System));
             if (discoveryStorage)
             {
                 services.RemoveAll<IArtifactStore>();

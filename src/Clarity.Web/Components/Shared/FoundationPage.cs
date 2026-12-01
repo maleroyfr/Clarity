@@ -47,6 +47,7 @@ public abstract class FoundationPage : ComponentBase
             await action();
         }
         catch (Exception exception) when (exception is AccessDeniedException or FileExpiredException or ArgumentException or ConflictException or DbException or DbUpdateException
+            or ClientDeletionBlockedException
             or ContractException or GraphReadException or DiscoveryConfigurationException or Azure.RequestFailedException
             or Azure.Identity.AuthenticationFailedException or IOException or HttpRequestException or OperationCanceledException)
         {
@@ -64,6 +65,7 @@ public abstract class FoundationPage : ComponentBase
                 FileExpiredException => "FileExpired",
                 ArgumentException => "Invalid",
                 ConflictException => "Conflict",
+                ClientDeletionBlockedException blocked => $"ClientDeletionBlocked_{blocked.Blocker}",
                 ContractException contract => contract.Code is "EnvironmentOrScopeMismatch" or "EnvironmentMismatch" or "RequestMismatch" ? "PackageMismatch" : "InvalidPackage",
                 GraphReadException => "GraphRemediation",
                 DiscoveryConfigurationException => "StorageRequired",

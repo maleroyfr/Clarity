@@ -30,6 +30,20 @@ public sealed class ConflictException : Exception
     public ConflictException() : base("The operation identifier is already used with different content.") { }
 }
 
+/// <summary>What still prevents the deletion of a client.</summary>
+public sealed record ClientDeletionReadiness(WorkspaceStatus Status, int Projects, int DeletingProjects)
+{
+    public bool CanDelete => Status == WorkspaceStatus.Archived && Projects == 0;
+}
+
+public enum ClientDeletionBlocker { NotArchived, Projects, ResidualData }
+
+/// <summary>A client deletion refused until the stated condition is resolved; nothing was changed.</summary>
+public sealed class ClientDeletionBlockedException(ClientDeletionBlocker blocker) : Exception("The client cannot be deleted yet.")
+{
+    public ClientDeletionBlocker Blocker { get; } = blocker;
+}
+
 /// <summary>A retained file whose content was removed by the retention policy, or is missing from storage; its metadata remains.</summary>
 public sealed class FileExpiredException(string code) : Exception("The requested file is no longer retained.")
 {

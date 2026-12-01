@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Clarity.Infrastructure.Migrations;
 
 [DbContext(typeof(ClarityDbContext))]
-[Migration("20261201082910_ProjectPlanning")]
-partial class _20261201082910_ProjectPlanning
+[Migration("20261201080749_ClientDeletion")]
+partial class _20261201080749_ClientDeletion
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -363,6 +363,9 @@ partial class _20261201082910_ProjectPlanning
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset?>("DeletedAtUtc")
+                    .HasColumnType("datetimeoffset");
 
                 b.Property<string>("Name")
                     .IsRequired()
@@ -1416,106 +1419,6 @@ partial class _20261201082910_ProjectPlanning
                 b.HasIndex("WorkspaceId", "Status", "ObservedAtUtc");
 
                 b.ToTable("ObjectObservations");
-            });
-
-        modelBuilder.Entity("Clarity.Core.PlanDependency", b =>
-            {
-                b.Property<Guid>("WorkspaceId")
-                    .HasColumnType("uniqueidentifier");
-
-                b.Property<Guid>("Id")
-                    .HasColumnType("uniqueidentifier");
-
-                b.Property<Guid>("PredecessorId")
-                    .HasColumnType("uniqueidentifier");
-
-                b.Property<Guid>("ProjectId")
-                    .HasColumnType("uniqueidentifier");
-
-                b.Property<Guid>("SuccessorId")
-                    .HasColumnType("uniqueidentifier");
-
-                b.HasKey("WorkspaceId", "Id");
-
-                b.HasIndex("WorkspaceId", "ProjectId", "SuccessorId");
-
-                b.HasIndex("WorkspaceId", "ProjectId", "PredecessorId", "SuccessorId")
-                    .IsUnique();
-
-                b.ToTable("PlanDependencies");
-            });
-
-        modelBuilder.Entity("Clarity.Core.PlanItem", b =>
-            {
-                b.Property<Guid>("WorkspaceId")
-                    .HasColumnType("uniqueidentifier");
-
-                b.Property<Guid>("Id")
-                    .HasColumnType("uniqueidentifier");
-
-                b.Property<int?>("EffortMinutes")
-                    .HasColumnType("int");
-
-                b.Property<DateOnly?>("EndDate")
-                    .HasColumnType("date");
-
-                b.Property<int>("Kind")
-                    .HasColumnType("int");
-
-                b.Property<string>("Name")
-                    .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("nvarchar(200)");
-
-                b.Property<string>("Notes")
-                    .IsRequired()
-                    .HasMaxLength(2000)
-                    .HasColumnType("nvarchar(2000)");
-
-                b.Property<Guid>("OperationId")
-                    .HasColumnType("uniqueidentifier");
-
-                b.Property<string>("Owner")
-                    .HasMaxLength(200)
-                    .HasColumnType("nvarchar(200)");
-
-                b.Property<Guid?>("ParentId")
-                    .HasColumnType("uniqueidentifier");
-
-                b.Property<int>("Position")
-                    .HasColumnType("int");
-
-                b.Property<Guid>("ProjectId")
-                    .HasColumnType("uniqueidentifier");
-
-                b.Property<long>("Revision")
-                    .IsConcurrencyToken()
-                    .HasColumnType("bigint");
-
-                b.Property<DateOnly?>("StartDate")
-                    .HasColumnType("date");
-
-                b.Property<int>("Status")
-                    .HasColumnType("int");
-
-                b.Property<DateTimeOffset>("UpdatedAtUtc")
-                    .HasColumnType("datetimeoffset");
-
-                b.Property<string>("WaveLabel")
-                    .HasMaxLength(100)
-                    .HasColumnType("nvarchar(100)");
-
-                b.HasKey("WorkspaceId", "Id");
-
-                b.HasIndex("WorkspaceId", "ProjectId", "ParentId");
-
-                b.HasIndex("WorkspaceId", "ProjectId", "StartDate");
-
-                b.HasIndex("WorkspaceId", "ProjectId", "WaveLabel")
-                    .IsUnique()
-                    .HasFilter("[WaveLabel] IS NOT NULL");
-
-                b.ToTable("PlanItems");
             });
 
         modelBuilder.Entity("Clarity.Core.PlatformAdmin", b =>
@@ -2987,50 +2890,6 @@ partial class _20261201082910_ProjectPlanning
                     .HasForeignKey("WorkspaceId", "SectionRunId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
-            });
-
-        modelBuilder.Entity("Clarity.Core.PlanDependency", b =>
-            {
-                b.HasOne("Clarity.Core.ClientWorkspace", null)
-                    .WithMany()
-                    .HasForeignKey("WorkspaceId")
-                    .OnDelete(DeleteBehavior.NoAction)
-                    .IsRequired();
-
-                b.HasOne("Clarity.Core.PlanItem", null)
-                    .WithMany()
-                    .HasForeignKey("WorkspaceId", "ProjectId", "PredecessorId")
-                    .HasPrincipalKey("WorkspaceId", "ProjectId", "Id")
-                    .OnDelete(DeleteBehavior.NoAction)
-                    .IsRequired();
-
-                b.HasOne("Clarity.Core.PlanItem", null)
-                    .WithMany()
-                    .HasForeignKey("WorkspaceId", "ProjectId", "SuccessorId")
-                    .HasPrincipalKey("WorkspaceId", "ProjectId", "Id")
-                    .OnDelete(DeleteBehavior.NoAction)
-                    .IsRequired();
-            });
-
-        modelBuilder.Entity("Clarity.Core.PlanItem", b =>
-            {
-                b.HasOne("Clarity.Core.ClientWorkspace", null)
-                    .WithMany()
-                    .HasForeignKey("WorkspaceId")
-                    .OnDelete(DeleteBehavior.NoAction)
-                    .IsRequired();
-
-                b.HasOne("Clarity.Core.Project", null)
-                    .WithMany()
-                    .HasForeignKey("WorkspaceId", "ProjectId")
-                    .OnDelete(DeleteBehavior.NoAction)
-                    .IsRequired();
-
-                b.HasOne("Clarity.Core.PlanItem", null)
-                    .WithMany()
-                    .HasForeignKey("WorkspaceId", "ProjectId", "ParentId")
-                    .HasPrincipalKey("WorkspaceId", "ProjectId", "Id")
-                    .OnDelete(DeleteBehavior.NoAction);
             });
 
         modelBuilder.Entity("Clarity.Core.Population", b =>

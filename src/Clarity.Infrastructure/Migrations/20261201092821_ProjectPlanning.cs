@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Clarity.Infrastructure.Migrations;
 
 /// <inheritdoc />
-public partial class _20261201082910_ProjectPlanning : Migration
+public partial class _20261201092821_ProjectPlanning : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

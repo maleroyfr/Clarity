@@ -84,7 +84,6 @@ public sealed partial class DatabaseGrantTests
             {
                 "UPDATE dbo.AuditEvents SET WorkspaceId = WorkspaceId WHERE 1 = 0;",
                 "DELETE FROM dbo.PlatformAdmins WHERE 1 = 0;",
-                "DELETE FROM dbo.ClientWorkspaces WHERE 1 = 0;",
                 "SELECT COUNT(*) FROM dbo.__EFMigrationsHistory;"
             })
             {
@@ -106,18 +105,18 @@ public sealed partial class DatabaseGrantTests
             await administrator.OpenAsync();
             await using var command = new SqlCommand("""
                 SELECT COUNT(*) FROM sys.security_policies p JOIN sys.security_predicates r ON r.object_id = p.object_id
-                WHERE p.name = N'ClientBoundary' AND p.is_enabled = 1 AND r.target_object_id = OBJECT_ID(N'dbo.AuditEvents')
-                    AND r.predicate_type_desc = N'BLOCK' AND r.operation_desc = N'BEFORE DELETE'
+                WHERE p.name IN (N'ClientBoundary', N'ConnectionsBoundary') AND p.is_enabled = 1 AND r.predicate_type_desc = N'BLOCK' AND r.operation_desc = N'BEFORE DELETE'
+                    AND r.target_object_id IN (OBJECT_ID(N'dbo.AuditEvents'), OBJECT_ID(N'dbo.ClientWorkspaces'), OBJECT_ID(N'dbo.Members'),
+                        OBJECT_ID(N'dbo.Connections'))
                 """, administrator);
-            ((int)(await command.ExecuteScalarAsync())!).ShouldBe(1, "row-level security and the audit retention guard stay in force");
+            ((int)(await command.ExecuteScalarAsync())!).ShouldBe(4, "row-level security, the audit retention and client deletion guards stay in force");
         }
     }
 
-    /// <summary>The reviewed permissions per table: workspace-level tables a project deletion keeps lose what the application never does.</summary>
+    /// <summary>The reviewed permissions per table: platform administrators are read-only and audit events are never updated.</summary>
     private static string[] Expected(Type entity) =>
         entity == typeof(PlatformAdmin) ? ["SELECT"]
         : entity == typeof(AuditEvent) ? ["SELECT", "INSERT", "DELETE"]
-        : DeletionJobHandler.WorkspaceLevel.Contains(entity) ? ["SELECT", "INSERT", "UPDATE"]
         : ["SELECT", "INSERT", "UPDATE", "DELETE"];
 
     private static Dictionary<string, string[]> Grants(IReadOnlyList<string> statements)

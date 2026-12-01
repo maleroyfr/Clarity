@@ -8,10 +8,11 @@ ALTER ROLE db_owner ADD MEMBER [clarity-migrations];
 -- SQL tests apply this block to a disposable login (tests/Shared/ApplicationLogin.cs) and check that it grants
 -- every table of the EF model; a migration that adds a table adds its GRANT here in the same release.
 CREATE USER [clarity-app] FROM EXTERNAL PROVIDER;
--- Workspace-level tables: no DELETE. Removing a membership or a platform administrator is a SQL administrator change.
-GRANT SELECT, INSERT, UPDATE ON dbo.ClientWorkspaces TO [clarity-app];
-GRANT SELECT, INSERT, UPDATE ON dbo.Members TO [clarity-app];
-GRANT SELECT, INSERT, UPDATE ON dbo.Connections TO [clarity-app];
+-- Workspace-level tables: DELETE serves controlled client deletion only. Security.RetiredWorkspace block predicates refuse it
+-- unless the client is already a deletion tombstone (docs/retention-deletion.md). Removing a platform administrator stays a SQL change.
+GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.ClientWorkspaces TO [clarity-app];
+GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.Members TO [clarity-app];
+GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.Connections TO [clarity-app];
 GRANT SELECT ON dbo.PlatformAdmins TO [clarity-app];
 -- DELETE serves audit retention only: the Security.AuditRetention block predicate refuses events younger than 29 days.
 GRANT SELECT, INSERT, DELETE ON dbo.AuditEvents TO [clarity-app];
