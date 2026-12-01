@@ -54,6 +54,7 @@ public static class DiscoveryRegistration
         services.AddScoped<ApplicationPrioritization>();
         services.AddScoped<ApplicationDossier>();
         services.AddScoped<ApplicationRecreationScript>();
+        services.AddScoped<ApplicationDecisionService>();
         services.AddScoped<TeamsQualificationService>();
         services.AddScoped<InventoryOverview>();
         services.AddScoped<ScopeService>();

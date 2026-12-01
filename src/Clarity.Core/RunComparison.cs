@@ -5,7 +5,7 @@ namespace Clarity.Core;
 
 public enum RunChange { Added, Modified, Removed, NewlyObserved, NotObserved, NotCompared, Unchanged }
 public enum UnitComparison { Comparable, NotExhaustive, DifferentStream, BaselineOnly, LaterOnly }
-public enum DecisionKind { Scope, Mapping, SsoDependency, TeamsChatScope, TeamsTelephonyScope, ApplicationPriority }
+public enum DecisionKind { Scope, Mapping, SsoDependency, TeamsChatScope, TeamsTelephonyScope, ApplicationPriority, ApplicationPreparation, ApplicationVerification }
 
 /// <summary>Fields whose change makes each kind of consultant decision due for review, shared by refreshes and run comparisons.</summary>
 public static class DecisionReview

@@ -13,7 +13,8 @@ public sealed record SsoBacklogRow(Guid ObjectId, string Label, string Type, Inv
 /// </summary>
 public sealed record DecisionRegisterRow(DecisionKind Kind, Guid ObjectId, Guid EnvironmentId, string Label, string Type, InventoryPresence Presence,
     string ValueKey, string? Detail, long Revision, Guid? AuthorObjectId, DateTimeOffset? DecidedAtUtc, string? Reason, bool NeedsReview,
-    DateTimeOffset? FlaggedAtUtc, IReadOnlyList<BasisChange>? Changes, Guid? MappingId = null, ScopeValue? ScopeValue = null, string? Wave = null);
+    DateTimeOffset? FlaggedAtUtc, IReadOnlyList<BasisChange>? Changes, Guid? MappingId = null, ScopeValue? ScopeValue = null, string? Wave = null,
+    Guid? TargetEnvironmentId = null);
 
 /// <summary>
 /// Register of the current scope decisions, assessments and mapping decisions of a project, independent from collections. It lists the
@@ -70,6 +71,8 @@ public sealed class DecisionRegisterService(IDbContextFactory<ClarityDbContext> 
         var result = new List<DecisionKindCount>();
         foreach (var kind in Enum.GetValues<DecisionKind>())
         {
+            if (project.Scenario == ProjectScenario.AuditOnly
+                && kind is DecisionKind.ApplicationPreparation or DecisionKind.ApplicationVerification) { continue; }
             if (kind == DecisionKind.Mapping)
             {
                 var mappings = from m in db.MappingDecisions.AsNoTracking()
@@ -80,10 +83,11 @@ public sealed class DecisionRegisterService(IDbContextFactory<ClarityDbContext> 
                 continue;
             }
             var decided = kind == DecisionKind.Scope
-                ? db.ScopeDecisions.Where(d => d.WorkspaceId == project.WorkspaceId && d.ProjectId == project.Id).Select(d => d.ObjectId)
+                ? db.ScopeDecisions.Where(d => d.WorkspaceId == project.WorkspaceId && d.ProjectId == project.Id)
+                    .Select(d => new { d.ObjectId, TargetEnvironmentId = (Guid?)null })
                 : db.Assessments.Where(a => a.WorkspaceId == project.WorkspaceId && a.ProjectId == project.Id && a.Kind == Assessment(kind))
-                    .Select(a => a.ObjectId).Distinct();
-            var total = await (from id in decided join i in objects on id equals i.Id select id).CountAsync(token);
+                    .Select(a => new { a.ObjectId, a.TargetEnvironmentId }).Distinct();
+            var total = await (from decision in decided join i in objects on decision.ObjectId equals i.Id select decision).CountAsync(token);
             var flagged = await (from f in db.ReviewFlags
                                  join i in objects on new { f.WorkspaceId, Id = f.ObjectId } equals new { i.WorkspaceId, i.Id }
                                  where f.WorkspaceId == project.WorkspaceId && f.ProjectId == project.Id && f.Kind == kind
@@ -99,6 +103,9 @@ public sealed class DecisionRegisterService(IDbContextFactory<ClarityDbContext> 
         page.Validate();
         if (!Enum.IsDefined(kind)) { throw new ArgumentException("Invalid decision kind."); }
         var project = await access.RequireAsync(projectId, WorkspaceOperation.Read, token);
+        if (project.Scenario == ProjectScenario.AuditOnly
+            && kind is DecisionKind.ApplicationPreparation or DecisionKind.ApplicationVerification)
+        { throw new ArgumentException("A migration target is required."); }
         await using var db = await factory.CreateDbContextAsync(token);
         var objects = Objects(db, project, side, page.Search.Trim().ToUpperInvariant());
         var rows = kind switch
@@ -111,8 +118,8 @@ public sealed class DecisionRegisterService(IDbContextFactory<ClarityDbContext> 
         var ids = rows.Items.Select(r => r.ObjectId).ToArray();
         var flags = await db.ReviewFlags.AsNoTracking()
             .Where(f => f.WorkspaceId == project.WorkspaceId && f.ProjectId == project.Id && f.Kind == kind && ids.Contains(f.ObjectId))
-            .ToDictionaryAsync(f => f.ObjectId, token);
-        return new(rows.Items.Select(r => flags.TryGetValue(r.ObjectId, out var flag)
+            .ToDictionaryAsync(f => (f.ObjectId, f.TargetEnvironmentId), token);
+        return new(rows.Items.Select(r => flags.TryGetValue((r.ObjectId, r.TargetEnvironmentId), out var flag)
             ? r with { NeedsReview = true, FlaggedAtUtc = flag.FlaggedAtUtc, Changes = DecisionReviewProjection.ReadChanges(flag.ChangesJson) }
             : r).ToList(), rows.TotalCount);
     }
@@ -129,6 +136,7 @@ public sealed class DecisionRegisterService(IDbContextFactory<ClarityDbContext> 
             .Union(db.ReviewFlags.Where(f => f.WorkspaceId == project.WorkspaceId && f.ProjectId == project.Id).Select(f => f.ObjectId))
             .ToListAsync(token);
         var flagged = await DecisionReviewProjection.RefreshAsync(db, project.WorkspaceId, project.Id, ids, token);
+        flagged += await ApplicationDecisionService.RefreshAsync(db, project, token);
         db.AuditEvents.Add(new AuditEvent
         {
             WorkspaceId = project.WorkspaceId,
@@ -149,6 +157,8 @@ public sealed class DecisionRegisterService(IDbContextFactory<ClarityDbContext> 
         DecisionKind.TeamsChatScope => AssessmentKind.TeamsChatScope,
         DecisionKind.TeamsTelephonyScope => AssessmentKind.TeamsTelephonyScope,
         DecisionKind.ApplicationPriority => AssessmentKind.ApplicationPriority,
+        DecisionKind.ApplicationPreparation => AssessmentKind.ApplicationPreparation,
+        DecisionKind.ApplicationVerification => AssessmentKind.ApplicationVerification,
         _ => throw new ArgumentException("Not an assessment kind.", nameof(kind))
     };
 
@@ -213,9 +223,9 @@ public sealed class DecisionRegisterService(IDbContextFactory<ClarityDbContext> 
                     join i in objects on new { a.WorkspaceId, Id = a.ObjectId } equals new { i.WorkspaceId, i.Id }
                     where a.WorkspaceId == project.WorkspaceId && a.ProjectId == project.Id && a.Kind == assessment
                         && !db.Assessments.Any(b => b.WorkspaceId == a.WorkspaceId && b.ProjectId == a.ProjectId && b.ObjectId == a.ObjectId
-                            && b.Kind == a.Kind && b.Revision > a.Revision)
+                            && b.Kind == a.Kind && b.TargetEnvironmentId == a.TargetEnvironmentId && b.Revision > a.Revision)
                         && (!toReviewOnly || db.ReviewFlags.Any(f => f.WorkspaceId == a.WorkspaceId && f.ProjectId == a.ProjectId
-                            && f.Kind == kind && f.ObjectId == a.ObjectId))
+                            && f.Kind == kind && f.ObjectId == a.ObjectId && f.TargetEnvironmentId == a.TargetEnvironmentId))
                     select new { a, i };
         var items = await query.OrderBy(x => x.i.DisplayName).ThenBy(x => x.i.Id).Skip(page.Start).Take(page.Count)
             .Select(x => new
@@ -228,6 +238,11 @@ public sealed class DecisionRegisterService(IDbContextFactory<ClarityDbContext> 
                 x.a.Value,
                 x.a.ScopeValue,
                 x.a.Priority,
+                x.a.PreparationAction,
+                x.a.VerificationValue,
+                x.a.TargetEnvironmentId,
+                Target = db.Environments.Where(e => e.WorkspaceId == x.a.WorkspaceId && e.Id == x.a.TargetEnvironmentId)
+                    .Select(e => e.ExternalId).FirstOrDefault(),
                 x.a.ResponsibleOwner,
                 x.a.Revision,
                 x.a.AuthorObjectId,
@@ -239,8 +254,12 @@ public sealed class DecisionRegisterService(IDbContextFactory<ClarityDbContext> 
             {
                 DecisionKind.SsoDependency => $"SsoDependency_{x.Value}",
                 DecisionKind.ApplicationPriority => $"ApplicationPriority_{x.Priority ?? ApplicationPriorityValue.ToQualify}",
+                DecisionKind.ApplicationPreparation => $"ApplicationPreparation_{x.PreparationAction}",
+                DecisionKind.ApplicationVerification => $"ApplicationVerification_{x.VerificationValue}",
                 _ => $"QualificationScope_{x.ScopeValue ?? QualificationScopeValue.Unknown}"
-            }, x.ResponsibleOwner, x.Revision, x.AuthorObjectId, x.RecordedAtUtc, x.Reason, false, null, null)).ToList(),
+            }, x.TargetEnvironmentId.HasValue ? string.IsNullOrWhiteSpace(x.Target) ? x.TargetEnvironmentId.ToString() : x.Target : x.ResponsibleOwner,
+            x.Revision, x.AuthorObjectId, x.RecordedAtUtc, x.Reason, false, null, null,
+            TargetEnvironmentId: x.TargetEnvironmentId)).ToList(),
             await query.CountAsync(token));
     }
 

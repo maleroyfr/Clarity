@@ -162,6 +162,29 @@ same-environment user links to its inventory object and its current scope decisi
 and wave, if recorded. Unmatched and ambiguous users are not assigned a scope.
 These decisions are not evidence that a user has migrated, and the sample is not
 configured access or complete population coverage.
+When an application is selected, the preview groups consented samples by current
+scope: included, excluded, or still to confirm. Alongside them it lists up to
+50 resolved direct application-role assignments for the uniquely resolved
+service principal. Assignments are separate configuration evidence, groups are
+not expanded, and neither an empty list nor the sampled sign-ins proves effective
+access or a completed migration.
+
+For declared migration targets, the same object sheet records separate
+target-specific preparation and verification revisions. A preparation records
+the proposed action, justification, owner and outstanding prerequisites.
+Verification is a separate consultant statement; a generated script is not
+proof that recreation or functional testing succeeded. Configuration and
+functional verification require an existing target, a validated correspondence,
+current preparation and a reviewed evidence reference. Audit-only projects do
+not expose the target workflow. Revisions and review flags remain in the existing
+decision register and exports, with separate identities for each target.
+
+The target-specific basis compares source and linked configuration, target
+correspondence and configuration, dependency qualification, application scope,
+and scope decisions for resolved directly assigned users and groups. Changes
+in a usage snapshot never invalidate these decisions. Missing assignment evidence
+cannot prove that a previous change was reverted. Review explanations identify
+the changed evidence without storing original redirect URIs.
 
 A version-2 decision basis includes appId, audience, service-principal type,
 enabled state, assignment requirement, configured SSO mode, recreation-relevant

@@ -1,0 +1,140 @@
+@using Clarity.Infrastructure
+@inherits FoundationPage
+@inject ApplicationDecisionService Decisions
+@inject IExportText ReviewText
+
+<section aria-label="@Text[$"DecisionKind_{Kind}"]">
+    <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold" Block="true">@Text[$"DecisionKind_{Kind}"]</FluentText>
+    <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@(Kind == AssessmentKind.ApplicationPreparation ? Text["ApplicationPreparationHint"] : Text["ApplicationVerificationHint"])</FluentText>
+    @if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
+    @if (_preparationChanged) { <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false">@Text["ApplicationVerificationReload"]</FluentMessageBar> }
+    @if (_state is { } state)
+    {
+        @if (state.NeedsReview) { <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false">@Text["ApplicationDecisionReview"]</FluentMessageBar> }
+        @if (state.Current is { } current)
+        {
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Value(current) · @current.RecordedAtUtc.ToString("u") · @current.AuthorObjectId</FluentText>
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@current.Reason</FluentText>
+            @if (!string.IsNullOrWhiteSpace(current.Prerequisites))
+            { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ApplicationPrerequisites"] : @current.Prerequisites</FluentText> }
+        }
+        else { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoDecisions"]</FluentText> }
+        @if (state.Changes.Count > 0)
+        {
+            <ul aria-label="@Text["ChangedFields"]">
+                @foreach (var change in state.Changes)
+                { <li>@ApplicationReviewText.Field(change, ReviewText) : @ApplicationReviewText.Value(change, change.Before, ReviewText) → @ApplicationReviewText.Value(change, change.After, ReviewText)</li> }
+            </ul>
+        }
+        @if (CanQualify)
+        {
+            <FormLayout>
+                @if (Kind == AssessmentKind.ApplicationPreparation)
+                {
+                    <FluentSelect Width="100%" Margin="@Margin.All0" TOption="ApplicationPreparationAction" TValue="ApplicationPreparationAction"
+                                  Label="@Text["ApplicationAction"]" Items="@Actions" OptionText="@(value => Text[$"ApplicationPreparation_{value}"])"
+                                  @bind-Value="_action" />
+                    <FluentTextInput Width="100%" Margin="@Margin.All0" Name="application-owner" AutoComplete="off"
+                                     Label="@Text["ApplicationResponsibleOwner"]" @bind-Value="_owner" />
+                    <FluentTextInput Width="100%" Margin="@Margin.All0" Name="application-prerequisites" AutoComplete="off"
+                                     Label="@Text["ApplicationPrerequisites"]" @bind-Value="_prerequisites" />
+                }
+                else
+                {
+                    <FluentSelect Width="100%" Margin="@Margin.All0" TOption="ApplicationVerificationValue" TValue="ApplicationVerificationValue"
+                                  Label="@Text["ApplicationVerificationStatus"]" Items="@(Enum.GetValues<ApplicationVerificationValue>())"
+                                  OptionText="@(value => Text[$"ApplicationVerification_{value}"])" @bind-Value="_verification" />
+                }
+                <FluentTextInput Width="100%" Margin="@Margin.All0" Name="application-decision-reason" AutoComplete="off"
+                                 Label="@Text["Justification"]" @bind-Value="_reason" />
+                <FluentTextInput Width="100%" Margin="@Margin.All0" Name="application-decision-evidence" AutoComplete="off"
+                                 Label="@Text["SsoEvidenceReference"]" @bind-Value="_reference" />
+                <FormRow>
+                    <FluentButton OnClick="SaveAsync" Disabled="@(Busy || _preparationChanged || string.IsNullOrWhiteSpace(_reason)
+                        || Kind == AssessmentKind.ApplicationPreparation && _action == ApplicationPreparationAction.Unselected)">@Text["Save"]</FluentButton>
+                    <FluentButton OnClick="ReloadAsync" Disabled="@Busy">@Text["SsoReload"]</FluentButton>
+                </FormRow>
+            </FormLayout>
+        }
+        <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold" Block="true">@Text["SsoHistory"]</FluentText>
+        <ClarityGrid @key="(ProjectId, ObjectId, TargetId, Kind, _generation)" TGridItem="Assessment" MultiLine="true"
+                     Load="@((p, ct) => Decisions.HistoryAsync(ProjectId, ObjectId, TargetId, Kind, p, ct))">
+            <Columns>
+                <PropertyColumn Width="8rem" Property="@(a => a.Revision)" Title="@Text["SsoRevision"]" />
+                <TemplateColumn Width="14rem" Title="@Text["Date"]" Context="a">@a.RecordedAtUtc.ToString("u")</TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["SsoAuthor"]" Context="a">@a.AuthorTenantId / @a.AuthorObjectId</TemplateColumn>
+                <TemplateColumn Width="minmax(14rem,1fr)" Title="@Text["DecisionKind"]" Context="a">@Value(a)
+                    <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@a.Reason</FluentText>
+                    <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@a.Prerequisites</FluentText>
+                </TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["Provenance"]" Context="a">@a.EvidenceReference</TemplateColumn>
+            </Columns>
+            <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["NoDecisions"]</FluentText></EmptyContent>
+        </ClarityGrid>
+    }
+</section>
+
+@code {
+    [Parameter] public Guid ProjectId { get; set; }
+    [Parameter] public Guid ObjectId { get; set; }
+    [Parameter] public Guid TargetId { get; set; }
+    [Parameter] public string ObjectType { get; set; } = "";
+    [Parameter] public AssessmentKind Kind { get; set; }
+    [Parameter] public bool CanQualify { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+    private ApplicationDecisionState? _state;
+    private ApplicationPreparationAction _action;
+    private ApplicationVerificationValue _verification;
+    private string _reason = "", _reference = "", _owner = "", _prerequisites = "";
+    private Guid _operation = Guid.NewGuid();
+    private int _generation;
+    private bool _preparationChanged;
+    private (Guid Project, Guid Object, Guid Target, AssessmentKind Kind)? _loaded;
+    private IEnumerable<ApplicationPreparationAction> Actions => Enum.GetValues<ApplicationPreparationAction>()
+        .Where(value => value != ApplicationPreparationAction.RecreateRegistration || ObjectType == "application")
+        .Where(value => value != ApplicationPreparationAction.InstantiateEnterpriseApplication || ObjectType == "servicePrincipal");
+
+    protected override Task OnParametersSetAsync()
+    {
+        var current = (ProjectId, ObjectId, TargetId, Kind);
+        if (_loaded == current) { return Task.CompletedTask; }
+        _loaded = current;
+        return ReloadAsync();
+    }
+
+    public Task MarkPreparationChangedAsync()
+    {
+        _preparationChanged = true;
+        return InvokeAsync(StateHasChanged);
+    }
+
+    private Task ReloadAsync() => RunAsync(LoadAsync);
+    private async Task LoadAsync()
+    {
+        _state = await Decisions.ReadAsync(ProjectId, ObjectId, TargetId, Kind);
+        _action = _state.Current?.PreparationAction ?? ApplicationPreparationAction.Unselected;
+        _verification = _state.Current?.VerificationValue ?? ApplicationVerificationValue.NotVerified;
+        _reason = _state.Current?.Reason ?? "";
+        _reference = _state.Current?.EvidenceReference ?? "";
+        _owner = _state.Current?.ResponsibleOwner ?? "";
+        _prerequisites = _state.Current?.Prerequisites ?? "";
+        _operation = Guid.NewGuid();
+        _generation++;
+        _preparationChanged = false;
+    }
+    private Task SaveAsync() => RunAsync(async () =>
+    {
+        var state = _state!;
+        await Decisions.RecordAsync(ProjectId, ObjectId, TargetId, Kind,
+            new(_operation, state.Current?.Revision ?? 0, state.Fingerprint,
+                Kind == AssessmentKind.ApplicationPreparation ? _action : null,
+                Kind == AssessmentKind.ApplicationVerification ? _verification : null, _reason, _reference, null,
+                Kind == AssessmentKind.ApplicationPreparation ? _owner : null, Kind == AssessmentKind.ApplicationPreparation ? _prerequisites : null));
+        await LoadAsync();
+        await OnSaved.InvokeAsync();
+        await NotifySuccessAsync(Text["ChangesSaved"]);
+    });
+    private string Value(Assessment assessment) => Kind == AssessmentKind.ApplicationPreparation
+        ? Text[$"ApplicationPreparation_{assessment.PreparationAction}"].Value
+        : Text[$"ApplicationVerification_{assessment.VerificationValue}"].Value;
+}

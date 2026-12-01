@@ -27,7 +27,8 @@ public sealed record ExportAssessmentRow(Guid ObjectId, string Environment, stri
     SsoDependencyValue Value, SsoProtocol Protocol, QualificationScopeValue? ScopeValue, ApplicationPriorityValue? Priority,
     string? ResponsibleOwner, long Revision, Guid AuthorTenantId,
     Guid AuthorObjectId, DateTimeOffset RecordedAtUtc, string Reason, string EvidenceReference, Guid? EvidenceObservationId,
-    bool NeedsReview, string? ReviewChanges);
+    bool NeedsReview, string? ReviewChanges, string? Target = null, ApplicationPreparationAction? PreparationAction = null,
+    ApplicationVerificationValue? VerificationValue = null, string? Prerequisites = null);
 
 public sealed record ExportHeader(string Project, ProjectScenario Scenario, EnvironmentRole Side, IReadOnlyList<(string Label, string Value)> Filters,
     string Author, DateTimeOffset AsOfUtc, DateTimeOffset GeneratedAtUtc, string SelectionHash);
@@ -116,6 +117,8 @@ public static class ExportWriter
         {
             AssessmentKind.SsoDependency => $"{text["SsoDependency_" + r.Value]} · {text["SsoProtocol_" + r.Protocol]}",
             AssessmentKind.ApplicationPriority => text["ApplicationPriority_" + (r.Priority ?? ApplicationPriorityValue.ToQualify)],
+            AssessmentKind.ApplicationPreparation => text["ApplicationPreparation_" + r.PreparationAction],
+            AssessmentKind.ApplicationVerification => text["ApplicationVerification_" + r.VerificationValue],
             _ => text["QualificationScope_" + (r.ScopeValue ?? QualificationScopeValue.Unknown)]
         }),
         new("Export_Col_ResponsibleOwner", r => r.ResponsibleOwner),
@@ -128,7 +131,9 @@ public static class ExportWriter
         new("Export_Col_EvidenceObservation", r => r.EvidenceObservationId?.ToString(), 38),
         new("Export_Col_NeedsReview", r => r.NeedsReview),
         new("Export_Col_ReviewChanges", r => r.ReviewChanges, 60),
-        new("Export_Col_ObjectId", r => r.ObjectId.ToString(), 38)
+        new("Export_Col_ObjectId", r => r.ObjectId.ToString(), 38),
+        new("Dossier_Target", r => r.Target),
+        new("ApplicationPrerequisites", r => r.Prerequisites)
     ];
 
     public static void WriteWorkbook(ExportDocument document, IExportText text, Stream target)

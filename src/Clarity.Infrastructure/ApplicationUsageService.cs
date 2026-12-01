@@ -17,6 +17,8 @@ public sealed record ApplicationUsagePreviewRow(ApplicationUsageRow Row, Applica
 public sealed record ApplicationUsageSample(int Line, ApplicationUsageUser User, ApplicationUsageMatch Match, Guid? UserObjectId,
     ScopeValue? Scope, string? Wave);
 public sealed record ApplicationUsageResolutionCounts(int Matched, int Unresolved, int Ambiguous);
+public sealed record ApplicationConfiguredAssignment(Guid ObjectId, string Label, string Type, ScopeValue? Scope, string? Wave);
+public sealed record ApplicationConfiguredAssignments(bool PrincipalResolved, IReadOnlyList<ApplicationConfiguredAssignment> Items, bool Truncated);
 public sealed record ApplicationUsagePreview(ApplicationUsageSnapshotView Snapshot, ApplicationUsageContext Context,
     ApplicationUsageDiagnostics Diagnostics, ApplicationUsageResolutionCounts Resolution, IReadOnlyList<ApplicationUsagePreviewRow> Rows,
     IReadOnlyList<ApplicationUsageSample> Samples, bool SamplesTruncated);
@@ -186,6 +188,46 @@ public sealed class ApplicationUsageService(IDbContextFactory<ClarityDbContext> 
         };
         var top = await values.Where(x => x.Count != null).OrderByDescending(x => x.Count).ThenBy(x => x.AppId).Take(10).ToListAsync(ct);
         return top.Select(x => new ApplicationUsageRank(x.AppId!, x.AppDisplayName, x.Count!.Value)).ToArray();
+    }
+
+    public async Task<ApplicationConfiguredAssignments> AssignmentsAsync(Guid projectId, Guid snapshotId, string appId, CancellationToken ct = default)
+    {
+        if (!Guid.TryParse(appId, out var parsed) || parsed == Guid.Empty) { throw new ArgumentException("Invalid application identifier."); }
+        var project = await access.RequireAsync(projectId, WorkspaceOperation.Read, ct);
+        await using var db = await factory.CreateDbContextAsync(ct);
+        var snapshot = await SnapshotAsync(db, project, snapshotId, ct);
+        var context = Context(snapshot);
+        if (!context.RetainUserDetails || snapshot.PurgedAtUtc is not null) { throw new AccessDeniedException(); }
+        var normalized = parsed.ToString();
+        var row = await db.ApplicationUsageRows.AsNoTracking().Where(r => r.WorkspaceId == project.WorkspaceId
+            && r.SnapshotId == snapshotId && r.AppId == normalized).OrderBy(r => r.Line).FirstOrDefaultAsync(ct);
+        if (row is null) { return new(false, [], false); }
+        var match = (await MatchAsync(db, snapshot, [row], ct))[0];
+        if (match.Match != ApplicationUsageMatch.Matched || match.ServicePrincipalId is not { } principal)
+        { return new(false, [], false); }
+        var query = (from resource in db.InventoryRelationships.AsNoTracking()
+                     join assignment in db.InventoryRelationships.AsNoTracking()
+                         on new { resource.WorkspaceId, resource.EnvironmentId, Id = resource.FromObjectId }
+                         equals new { assignment.WorkspaceId, assignment.EnvironmentId, Id = assignment.FromObjectId }
+                     join item in db.InventoryObjects.AsNoTracking()
+                         on new { assignment.WorkspaceId, Id = assignment.ToObjectId } equals new { item.WorkspaceId, Id = (Guid?)item.Id }
+                     where resource.WorkspaceId == project.WorkspaceId && resource.EnvironmentId == snapshot.EnvironmentId
+                         && resource.IsCurrent && resource.RelationType == "appRoleAssignmentResource"
+                         && resource.FromObjectId != null && resource.ToObjectId == principal
+                         && assignment.IsCurrent && assignment.RelationType == "appRoleAssignmentPrincipal"
+                         && item.EnvironmentId == snapshot.EnvironmentId
+                     select new { item.Id, item.DisplayName, item.UserPrincipalName, item.Type }).Distinct();
+        var found = await query.OrderBy(i => i.DisplayName).ThenBy(i => i.Id).Take(51).ToListAsync(ct);
+        var ids = found.Take(50).Select(i => i.Id).ToArray();
+        var decisions = await db.ScopeDecisions.AsNoTracking().Where(d => d.WorkspaceId == project.WorkspaceId && d.ProjectId == projectId
+            && d.EnvironmentId == snapshot.EnvironmentId && ids.Contains(d.ObjectId))
+            .Select(d => new { d.ObjectId, d.Value, d.Wave }).ToDictionaryAsync(d => d.ObjectId, ct);
+        return new(true, found.Take(50).Select(item =>
+        {
+            var decision = decisions.GetValueOrDefault(item.Id);
+            return new ApplicationConfiguredAssignment(item.Id, item.DisplayName ?? item.UserPrincipalName ?? item.Id.ToString(),
+                item.Type, decision?.Value, decision?.Wave);
+        }).ToArray(), found.Count > 50);
     }
 
     public async Task ConfirmAsync(Guid projectId, Guid snapshotId, CancellationToken ct = default)

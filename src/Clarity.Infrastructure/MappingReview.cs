@@ -88,6 +88,12 @@ public sealed class MappingReview(IDbContextFactory<ClarityDbContext> factory, I
             InventoryMatching.Record(db, row, validate ? MappingState.Validated : MappingState.Rejected, reason.Trim(), scope.Identity);
         }
         await db.SaveChangesAsync(token);
+        if (rows.Any(ApplicationMapping.IsManualApplication))
+        {
+            await ApplicationDecisionService.RefreshAsync(db, project, token, rows.Where(ApplicationMapping.IsManualApplication)
+                .Select(row => row.AdObjectId).Distinct().ToArray());
+            await db.SaveChangesAsync(token);
+        }
         await transaction.CommitAsync(token);
     }
 

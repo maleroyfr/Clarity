@@ -49,6 +49,7 @@ else
                 @if (sheet.Side == EnvironmentRole.Source)
                 {
                     <ApplicationPriorityPanel @key="(ProjectId, ObjectId, nameof(ApplicationPriorityPanel))" ProjectId="ProjectId" ObjectId="ObjectId" />
+                    <ApplicationDecisionPanel @key="(ProjectId, ObjectId, nameof(ApplicationDecisionPanel))" ProjectId="ProjectId" ObjectId="ObjectId" ObjectType="sheet.Type" />
                     <ApplicationDossierPanel @key="(ProjectId, ObjectId, nameof(ApplicationDossierPanel))" ProjectId="ProjectId" ObjectId="ObjectId" />
                 }
                 @if (sheet.Side == EnvironmentRole.Source && sheet.Presence == InventoryPresence.Observed)

@@ -158,6 +158,7 @@ public sealed class ReviewFlag : WorkspaceEntity
     public Guid ProjectId { get; init; }
     public Guid EnvironmentId { get; init; }
     public Guid ObjectId { get; init; }
+    public Guid? TargetEnvironmentId { get; init; }
     public DecisionKind Kind { get; init; }
     public long DecisionRevision { get; set; }
     public required string Fingerprint { get; set; }

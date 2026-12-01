@@ -16,7 +16,7 @@ partial class ClarityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201000954_ApplicationPriority";
+    public override string LastMigrationId => "20261201013032_ApplicationRecreationAssessments";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -259,6 +259,13 @@ partial class ClarityDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("ObjectId")
                     .HasColumnType("uniqueidentifier");
 
+                b.Property<int?>("PreparationAction")
+                    .HasColumnType("int");
+
+                b.Property<string>("Prerequisites")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
                 b.Property<int?>("Priority")
                     .HasColumnType("int");
 
@@ -286,7 +293,13 @@ partial class ClarityDbContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("ScopeValue")
                     .HasColumnType("int");
 
+                b.Property<Guid?>("TargetEnvironmentId")
+                    .HasColumnType("uniqueidentifier");
+
                 b.Property<int>("Value")
+                    .HasColumnType("int");
+
+                b.Property<int?>("VerificationValue")
                     .HasColumnType("int");
 
                 b.HasKey("WorkspaceId", "Id");
@@ -297,8 +310,15 @@ partial class ClarityDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("WorkspaceId", "ProjectId", "EnvironmentId");
 
+                b.HasIndex("WorkspaceId", "ProjectId", "TargetEnvironmentId");
+
                 b.HasIndex("WorkspaceId", "ProjectId", "ObjectId", "Kind", "Revision")
-                    .IsUnique();
+                    .IsUnique()
+                    .HasFilter("[TargetEnvironmentId] IS NULL");
+
+                b.HasIndex("WorkspaceId", "ProjectId", "ObjectId", "Kind", "TargetEnvironmentId", "Revision")
+                    .IsUnique()
+                    .HasFilter("[TargetEnvironmentId] IS NOT NULL");
 
                 b.ToTable("Assessments");
             });
@@ -1784,6 +1804,9 @@ partial class ClarityDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("ProjectId")
                     .HasColumnType("uniqueidentifier");
 
+                b.Property<Guid?>("TargetEnvironmentId")
+                    .HasColumnType("uniqueidentifier");
+
                 b.HasKey("WorkspaceId", "Id");
 
                 b.HasIndex("WorkspaceId", "ObjectId");
@@ -1792,8 +1815,15 @@ partial class ClarityDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("WorkspaceId", "ProjectId", "EnvironmentId");
 
+                b.HasIndex("WorkspaceId", "ProjectId", "TargetEnvironmentId");
+
                 b.HasIndex("WorkspaceId", "ProjectId", "Kind", "ObjectId")
-                    .IsUnique();
+                    .IsUnique()
+                    .HasFilter("[TargetEnvironmentId] IS NULL");
+
+                b.HasIndex("WorkspaceId", "ProjectId", "Kind", "ObjectId", "TargetEnvironmentId")
+                    .IsUnique()
+                    .HasFilter("[TargetEnvironmentId] IS NOT NULL");
 
                 b.ToTable("ReviewFlags");
             });
@@ -2508,6 +2538,12 @@ partial class ClarityDbContextModelSnapshot : ModelSnapshot
                     .HasPrincipalKey("WorkspaceId", "ProjectId", "Id")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
+
+                b.HasOne("Clarity.Core.ProjectEnvironment", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "ProjectId", "TargetEnvironmentId")
+                    .HasPrincipalKey("WorkspaceId", "ProjectId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
             });
 
         modelBuilder.Entity("Clarity.Core.AuditEvent", b =>
@@ -3016,6 +3052,12 @@ partial class ClarityDbContextModelSnapshot : ModelSnapshot
                     .HasPrincipalKey("WorkspaceId", "ProjectId", "Id")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
+
+                b.HasOne("Clarity.Core.ProjectEnvironment", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "ProjectId", "TargetEnvironmentId")
+                    .HasPrincipalKey("WorkspaceId", "ProjectId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
             });
 
         modelBuilder.Entity("Clarity.Core.RunComparison", b =>

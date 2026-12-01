@@ -37,6 +37,8 @@ internal static class DecisionReviewProjection
         AssessmentKind.TeamsChatScope => DecisionKind.TeamsChatScope,
         AssessmentKind.TeamsTelephonyScope => DecisionKind.TeamsTelephonyScope,
         AssessmentKind.ApplicationPriority => DecisionKind.ApplicationPriority,
+        AssessmentKind.ApplicationPreparation => DecisionKind.ApplicationPreparation,
+        AssessmentKind.ApplicationVerification => DecisionKind.ApplicationVerification,
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
@@ -205,7 +207,9 @@ internal static class DecisionReviewProjection
                 .Where(d => d.WorkspaceId == workspace && d.ProjectId == projectId && chunk.Contains(d.ObjectId))
                 .Select(d => new Recorded(DecisionKind.Scope, d.ObjectId, d.EnvironmentId, d.Revision, d.Fingerprint, d.BasisJson)).ToListAsync(token);
             var assessments = await db.Assessments.AsNoTracking()
-                .Where(a => a.WorkspaceId == workspace && a.ProjectId == projectId && a.Kind != AssessmentKind.ApplicationPriority && chunk.Contains(a.ObjectId)
+                .Where(a => a.WorkspaceId == workspace && a.ProjectId == projectId
+                    && (a.Kind == AssessmentKind.SsoDependency || a.Kind == AssessmentKind.TeamsChatScope || a.Kind == AssessmentKind.TeamsTelephonyScope)
+                    && chunk.Contains(a.ObjectId)
                     && !db.Assessments.Any(b => b.WorkspaceId == a.WorkspaceId && b.ProjectId == a.ProjectId && b.ObjectId == a.ObjectId
                         && b.Kind == a.Kind && b.Revision > a.Revision))
                 .Select(a => new { a.Kind, a.ObjectId, a.EnvironmentId, a.Revision, a.MetadataFingerprint, a.BasisJson }).ToListAsync(token);

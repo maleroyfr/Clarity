@@ -368,6 +368,22 @@ internal sealed class FoundationApplication(string environment = "Testing", bool
         return new ApplicationPrioritization(factory, new StoredProjectAccess(factory, scope));
     }
 
+    internal ApplicationDecisionService CreateApplicationDecisionService(string persona)
+    {
+        var scope = new WorkspaceScope(new UserIdentity(DevelopmentAuthenticationHandler.SyntheticTenant,
+            DevelopmentAuthenticationHandler.Personas[persona]), [DevelopmentAuthenticationHandler.AlphaWorkspace]);
+        var factory = new TestContextFactory(ApplicationOptions, scope);
+        return new ApplicationDecisionService(factory, new StoredProjectAccess(factory, scope), scope);
+    }
+
+    internal ApplicationUsageService CreateApplicationUsageService(string persona)
+    {
+        var scope = new WorkspaceScope(new UserIdentity(DevelopmentAuthenticationHandler.SyntheticTenant,
+            DevelopmentAuthenticationHandler.Personas[persona]), [DevelopmentAuthenticationHandler.AlphaWorkspace]);
+        var factory = new TestContextFactory(ApplicationOptions, scope);
+        return new ApplicationUsageService(factory, new StoredProjectAccess(factory, scope), scope, new TestArtifactStore());
+    }
+
     internal async Task<(Guid Alpha, Guid Beta)> SeedAsync()
     {
         await using var db = CreateUnscopedContext();

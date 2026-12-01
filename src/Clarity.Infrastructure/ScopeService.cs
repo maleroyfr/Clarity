@@ -472,6 +472,7 @@ public sealed class ScopeService(IDbContextFactory<ClarityDbContext> factory, IP
         if (changed.Count != 0) { Audit(db, project, "Scope.DecisionsApplied", batch.OperationId); }
         await db.SaveChangesAsync(token);
         await DecisionReviewProjection.RefreshAsync(db, project.WorkspaceId, project.Id, ids, token);
+        await ApplicationDecisionService.RefreshAsync(db, project, token, ids);
         await db.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
     }

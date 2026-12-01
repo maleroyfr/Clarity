@@ -2,6 +2,7 @@
 @inherits FoundationPage
 @inject DecisionRegisterService Register
 @inject ScopeService Scope
+@inject IExportText ReviewText
 
 <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["DecisionRegister"]</FluentText>
 <FluentLabelInfo InfoText="@Text["DecisionRegisterHint"]">@Text["ReviewCriteria"]</FluentLabelInfo>
@@ -35,7 +36,7 @@
     </FluentAccordionItem>
 </FluentAccordion>
 <FormRow>
-<FluentSelect Width="min(20rem, 100%)" Margin="@Margin.All0" TOption="DecisionKind" TValue="DecisionKind" Label="@Text["DecisionKind"]" Items="@(Enum.GetValues<DecisionKind>())"
+<FluentSelect Width="min(20rem, 100%)" Margin="@Margin.All0" TOption="DecisionKind" TValue="DecisionKind" Label="@Text["DecisionKind"]" Items="@(_summary.Select(c => c.Kind))"
               OptionText="@(kind => Text[$"DecisionKind_{kind}"])" Value="@_kind" ValueChanged="ChangeKind" />
 <FluentTextInput Width="min(20rem, 100%)" Margin="@Margin.All0" Name="decision-search" AutoComplete="off" TextInputType="TextInputType.Search" Label="@Text["Search"]" @bind-Value="_search" />
 <FluentCheckbox Width="min(20rem, 100%)" Margin="@Margin.All0" @bind-Value="_toReviewOnly" @bind-Value:after="@(() => _revision++)" Label="@Text["ToReviewOnly"]" />
@@ -64,7 +65,12 @@
                 {
                     <ul aria-label="@Text["ChangedFields"]">
                         @foreach (var change in changes)
-                        { <li>@Field(change) : @Value(change, change.Before) → @Value(change, change.After)</li> }
+                        {
+                            @if (r.Kind is DecisionKind.ApplicationPreparation or DecisionKind.ApplicationVerification)
+                            { <li>@ApplicationReviewText.Field(change, ReviewText) : @ApplicationReviewText.Value(change, change.Before, ReviewText) → @ApplicationReviewText.Value(change, change.After, ReviewText)</li> }
+                            else
+                            { <li>@Field(change) : @Value(change, change.Before) → @Value(change, change.After)</li> }
+                        }
                     </ul>
                 }
                 else { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["DecisionChangesUnknown"]</FluentText> }

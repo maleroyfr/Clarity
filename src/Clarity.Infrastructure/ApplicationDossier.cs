@@ -38,6 +38,16 @@ public sealed class ApplicationDossier(IDbContextFactory<ClarityDbContext> facto
             && d.ProjectId == projectId && d.ObjectId == objectId, token);
         var reviewFlag = await db.ReviewFlags.AsNoTracking().SingleOrDefaultAsync(f => f.WorkspaceId == project.WorkspaceId && f.ProjectId == projectId
             && f.ObjectId == objectId && f.Kind == DecisionKind.SsoDependency, token);
+        var applicationDecisions = await db.Assessments.AsNoTracking()
+            .Where(a => a.WorkspaceId == project.WorkspaceId && a.ProjectId == projectId && a.ObjectId == objectId
+                && a.TargetEnvironmentId == targetEnvironmentId
+                && (a.Kind == AssessmentKind.ApplicationPreparation || a.Kind == AssessmentKind.ApplicationVerification)
+                && !db.Assessments.Any(b => b.WorkspaceId == a.WorkspaceId && b.ProjectId == a.ProjectId && b.ObjectId == a.ObjectId
+                    && b.Kind == a.Kind && b.TargetEnvironmentId == a.TargetEnvironmentId && b.Revision > a.Revision))
+            .OrderBy(a => a.Kind).ToListAsync(token);
+        var applicationFlags = await db.ReviewFlags.AsNoTracking().Where(f => f.WorkspaceId == project.WorkspaceId && f.ProjectId == projectId
+            && f.ObjectId == objectId && f.TargetEnvironmentId == targetEnvironmentId
+            && (f.Kind == DecisionKind.ApplicationPreparation || f.Kind == DecisionKind.ApplicationVerification)).ToListAsync(token);
         var needsReview = false;
         if (dependency is not null)
         {
@@ -63,7 +73,7 @@ public sealed class ApplicationDossier(IDbContextFactory<ClarityDbContext> facto
         Line("Name", source.Item.DisplayName ?? objectId.ToString());
         Line("ObjectType", text["ObjectType_" + source.Item.Type]);
         Line("Status", text[source.Item.Presence.ToString()]);
-        Line("Dossier_Target", string.IsNullOrWhiteSpace(target.ExternalId) ? text[target.TargetState.ToString()] : target.ExternalId);
+        Line("Dossier_Target", string.IsNullOrWhiteSpace(target.ExternalId) ? $"{text[target.TargetState.ToString()]} · {target.Id}" : target.ExternalId);
         output.AppendLine().AppendLine(text["Dossier_Decisions"]);
         Line("ScopeDecisionValue", scope is null ? text["Export_Undecided"] : text["ScopeDecision_" + scope.Value]);
         Line("MigrationWave", scope?.Wave ?? text["NoWave"]);
@@ -83,6 +93,31 @@ public sealed class ApplicationDossier(IDbContextFactory<ClarityDbContext> facto
             Line("SsoEvidenceReference", string.IsNullOrWhiteSpace(dependency.EvidenceReference) ? text["Unknown"] : dependency.EvidenceReference);
             if (dependency.EvidenceObservationId is { } observation) { Line("Dossier_Observation", observation.ToString()); }
             Line("Status", text[needsReview ? "ToReview" : "Dossier_NoReview"]);
+        }
+        foreach (var decision in applicationDecisions)
+        {
+            var decisionKind = DecisionReviewProjection.Kind(decision.Kind);
+            var basis = await ApplicationDecisionService.BasisAsync(db, project, objectId, targetEnvironmentId, decision.Kind, token);
+            var flag = applicationFlags.SingleOrDefault(f => f.Kind == decisionKind);
+            var changes = ApplicationDecisionBasis.PendingChanges(decision.BasisJson, basis, flag?.ChangesJson);
+            var review = changes.Count > 0;
+            var value = decision.Kind == AssessmentKind.ApplicationPreparation
+                ? text["ApplicationPreparation_" + decision.PreparationAction]
+                : text["ApplicationVerification_" + decision.VerificationValue];
+            Line("DecisionKind_" + decisionKind, value);
+            Line("SsoAuthor", $"{decision.AuthorTenantId}/{decision.AuthorObjectId} · {decision.RecordedAtUtc:u}");
+            Line("Justification", decision.Reason);
+            Line("SsoEvidenceReference", string.IsNullOrWhiteSpace(decision.EvidenceReference) ? text["Unknown"] : decision.EvidenceReference);
+            if (decision.Kind == AssessmentKind.ApplicationPreparation)
+            {
+                Line("ApplicationResponsibleOwner", string.IsNullOrWhiteSpace(decision.ResponsibleOwner) ? text["ApplicationOwnerMissing"] : decision.ResponsibleOwner);
+                Line("ApplicationPrerequisites", string.IsNullOrWhiteSpace(decision.Prerequisites) ? text["Unknown"] : decision.Prerequisites);
+            }
+            Line("Status", text[review ? "ToReview" : "Dossier_NoReview"]);
+            foreach (var change in changes)
+            {
+                output.AppendLine($"{Safe(ApplicationReviewText.Field(change, text))}: {Safe(ApplicationReviewText.Value(change, change.Before, text))} -> {Safe(ApplicationReviewText.Value(change, change.After, text))}");
+            }
         }
         output.AppendLine().AppendLine(text["Dossier_Mapping"]);
         if (mappings.Count == 0) { output.AppendLine(text["Dossier_NoMapping"]); }

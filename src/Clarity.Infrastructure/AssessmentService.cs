@@ -117,6 +117,8 @@ internal sealed class AssessmentService(IDbContextFactory<ClarityDbContext> fact
         });
         await db.SaveChangesAsync(token);
         await DecisionReviewProjection.RefreshAsync(db, project.WorkspaceId, projectId, [objectId], token);
+        if (definition.Kind == AssessmentKind.SsoDependency)
+        { await ApplicationDecisionService.RefreshAsync(db, project, token, [objectId]); }
         await db.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
     }

@@ -128,10 +128,36 @@
         </ClarityGrid>
         @if (preview.Context.RetainUserDetails && preview.Snapshot.PurgedAtUtc is null)
         {
+            @if (_selectedAppId is not null && _assignments is { } assignments)
+            {
+                <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold" Block="true">@Text["UsageConfiguredAssignments"]</FluentText>
+                <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["UsageConfiguredAssignmentsLimit"]</FluentText>
+                @if (!assignments.PrincipalResolved)
+                { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["UsagePrincipalUnresolved"]</FluentText> }
+                else if (assignments.Items.Count == 0)
+                { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["UsageNoAssignmentsObserved"]</FluentText> }
+                else
+                {
+                    <ul>
+                        @foreach (var assignment in assignments.Items)
+                        {
+                            <li><FluentLink Href="@($"/projects/{ProjectId}/inventory?side={Side}&object={assignment.ObjectId}")">@assignment.Label</FluentLink>
+                                · @Text[$"ObjectType_{assignment.Type}"] · @(assignment.Scope.HasValue ? Text[$"ScopeDecision_{assignment.Scope}"].Value : Text["ScopeUnqualified"].Value)
+                                @if (assignment.Scope.HasValue) { <span> · @(assignment.Wave ?? Text["NoWave"].Value)</span> }
+                            </li>
+                        }
+                    </ul>
+                    @if (assignments.Truncated) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["UsagePreviewLimited"]</FluentText> }
+                }
+            }
             <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold" Block="true">@Text["UsageUserSample"]</FluentText>
             <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["UsageSampleLimitHint"]</FluentText>
-            <ul>@foreach (var sample in preview.Samples)
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["UsageSampleScopeHint"]</FluentText>
+            @foreach (var group in preview.Samples.GroupBy(SampleGroup).OrderBy(g => g.Key))
             {
+              <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold" Block="true">@Text[$"UsageSampleGroup_{group.Key}"]</FluentText>
+              <ul>@foreach (var sample in group)
+              {
                 <li>@Text["Line"] @sample.Line ·
                     @if (sample.UserObjectId is { } userId)
                     { <FluentLink Href="@($"/projects/{ProjectId}/inventory?side={Side}&object={userId}")">@(sample.User.DisplayName ?? sample.User.UserPrincipalName ?? sample.User.UserId ?? Text["Unknown"].Value)</FluentLink> }
@@ -144,7 +170,8 @@
                         @if (sample.Scope.HasValue) { <span> · @Text["MigrationWave"] : @(sample.Wave ?? Text["NoWave"].Value)</span> }
                     }
                 </li>
-            }</ul>
+              }</ul>
+            }
             @if (preview.SamplesTruncated) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["UsagePreviewLimited"]</FluentText> }
         }
         @if (preview.Snapshot.PurgedAtUtc is null)
@@ -176,6 +203,7 @@
     private FluentTextInput? _appFilterInput;
     private int _revision;
     private ApplicationUsagePreview? _preview;
+    private ApplicationConfiguredAssignments? _assignments;
 
     private Task<PageResult<ApplicationUsageSnapshotView>> LoadSnapshotsAsync(PageRequest page, CancellationToken ct) =>
         Usage.SnapshotsAsync(ProjectId, EnvironmentId, page with { Descending = true }, ct);
@@ -183,6 +211,7 @@
     {
         _metric = ApplicationUsageMetric.Users;
         _selectedAppId = null; _appFilterInputValue = ""; _appFilterError = false;
+        _assignments = null;
         _preview = await Usage.PreviewAsync(ProjectId, id);
     });
     private Task UploadAsync(InputFileChangeEventArgs args) => RunAsync(async () =>
@@ -195,6 +224,7 @@
         _retainUsers = false;
         _metric = ApplicationUsageMetric.Users;
         _selectedAppId = null; _appFilterInputValue = ""; _appFilterError = false;
+        _assignments = null;
         _preview = await Usage.PreviewAsync(ProjectId, id);
         _revision++;
     });
@@ -216,6 +246,12 @@
     private static ApplicationUsageMetric[] Metrics(ApplicationUsageFormat format) => format == ApplicationUsageFormat.Legacy
         ? [ApplicationUsageMetric.Users, ApplicationUsageMetric.MixedEvents]
         : [ApplicationUsageMetric.Users, ApplicationUsageMetric.SuccessfulEvents];
+    private static int SampleGroup(ApplicationUsageSample sample) => sample.Scope switch
+    {
+        ScopeValue.Include => 0,
+        ScopeValue.Exclude => 1,
+        _ => 2
+    };
     private void ChangeMetric(ApplicationUsageMetric metric) => _metric = metric;
     private Task SelectApplication(string id) => SetFilterAsync(id, true);
     private Task ApplyAppFilter()
@@ -229,8 +265,11 @@
         var current = _preview ?? throw new ConflictException();
         var filtered = current.Context.RetainUserDetails && current.Snapshot.PurgedAtUtc is null
             ? await Usage.PreviewAsync(ProjectId, current.Snapshot.Id, appId) : current;
+        var assignments = appId is not null && current.Context.RetainUserDetails && current.Snapshot.PurgedAtUtc is null
+            ? await Usage.AssignmentsAsync(ProjectId, current.Snapshot.Id, appId) : null;
         if (!ReferenceEquals(_preview, current)) { return; }
         _preview = filtered;
+        _assignments = assignments;
         _selectedAppId = appId; _appFilterInputValue = appId ?? ""; _appFilterError = false; _focusAppFilter = focus;
     });
     private async Task<IReadOnlyList<CategoryBarChart.Category>> RankingAsync(Guid snapshot, ApplicationUsageMetric metric, CancellationToken ct)

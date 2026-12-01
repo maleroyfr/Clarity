@@ -1,0 +1,59 @@
+@using Clarity.Infrastructure
+@inherits FoundationPage
+@inject FoundationService Foundation
+@inject WorkspaceAuthorization Authorization
+
+@if (_available)
+{
+    <FluentAccordion>
+        <FluentAccordionItem Header="@Text["ApplicationDecisions"]">
+            <FormLayout>
+                <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ApplicationDecisionsHint"]</FluentText>
+                <FluentSelect TOption="string" TValue="string" Width="100%" Margin="@Margin.All0"
+                              Label="@Text["Dossier_ChooseTarget"]" @bind-Value="_target">
+                    <FluentOption TValue="string" Value="@string.Empty">@Text["ApplicationMappingSelect"]</FluentOption>
+                    @foreach (var target in _targets)
+                    {
+                        <FluentOption TValue="string" Value="@target.Id.ToString()">
+                            @(string.IsNullOrWhiteSpace(target.ExternalId) ? $"{Text[target.TargetState.ToString()]} · {target.Id}" : target.ExternalId)
+                        </FluentOption>
+                    }
+                </FluentSelect>
+            </FormLayout>
+            @if (Guid.TryParse(_target, out var selected))
+            {
+                <ApplicationDecisionKindPanel @key="(selected, AssessmentKind.ApplicationPreparation)" ProjectId="ProjectId" ObjectId="ObjectId"
+                                              TargetId="selected" ObjectType="ObjectType" Kind="AssessmentKind.ApplicationPreparation" CanQualify="_canQualify"
+                                              OnSaved="PreparationSavedAsync" />
+                <ApplicationDecisionKindPanel @key="(selected, AssessmentKind.ApplicationVerification)" ProjectId="ProjectId" ObjectId="ObjectId"
+                                              TargetId="selected" ObjectType="ObjectType" Kind="AssessmentKind.ApplicationVerification" CanQualify="_canQualify"
+                                              @ref="_verificationPanel" />
+            }
+        </FluentAccordionItem>
+    </FluentAccordion>
+}
+@if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
+
+@code {
+    [Parameter] public Guid ProjectId { get; set; }
+    [Parameter] public Guid ObjectId { get; set; }
+    [Parameter] public string ObjectType { get; set; } = "";
+    private IReadOnlyList<ProjectEnvironment> _targets = [];
+    private bool _available, _canQualify;
+    private string _target = "";
+    private ApplicationDecisionKindPanel? _verificationPanel;
+
+    private Task PreparationSavedAsync() => _verificationPanel?.MarkPreparationChangedAsync() ?? Task.CompletedTask;
+
+    protected override Task OnParametersSetAsync() => RunAsync(async () =>
+    {
+        _available = false;
+        var project = await Foundation.GetProjectAsync(ProjectId);
+        if (project.Scenario == ProjectScenario.AuditOnly) { return; }
+        _targets = (await Foundation.ListEnvironmentsAsync(ProjectId))
+            .Where(e => e.Role == EnvironmentRole.Target && e.Kind == EnvironmentKind.M365Tenant).ToArray();
+        _available = _targets.Count > 0;
+        _canQualify = project.Status == ProjectStatus.Active && Authorization.Allows(project.WorkspaceId, WorkspaceOperation.Qualify);
+        _target = "";
+    });
+}

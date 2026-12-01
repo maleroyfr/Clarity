@@ -30,6 +30,8 @@ public sealed class PublicationService(
         await ApplicationMapping.RefreshAsync(db, project, environmentId, token);
         await InventoryMatching.RefreshAsync(db, project, token);
         await db.SaveChangesAsync(token);
+        await ApplicationDecisionService.RefreshAsync(db, project, token);
+        await db.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
     }
 
@@ -100,6 +102,8 @@ public sealed class PublicationService(
         {
             await ApplicationMapping.RefreshAsync(db, project, run.EnvironmentId, cancellationToken);
             await InventoryMatching.RefreshAsync(db, project, cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+            await ApplicationDecisionService.RefreshAsync(db, project, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         }
         using (Stage("Publication.Commit"))

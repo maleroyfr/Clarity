@@ -240,9 +240,23 @@ public sealed class RunComparisonService(IDbContextFactory<ClarityDbContext> fac
                           join a in db.Assessments on new { i.WorkspaceId, i.EnvironmentId, i.ObjectId } equals new { a.WorkspaceId, a.EnvironmentId, a.ObjectId }
                           where a.ProjectId == project.Id && a.Kind != AssessmentKind.ApplicationPriority
                               && !db.Assessments.Any(b => b.WorkspaceId == ws && b.ProjectId == a.ProjectId
-                              && b.EnvironmentId == a.EnvironmentId && b.ObjectId == a.ObjectId && b.Kind == a.Kind && b.Revision > a.Revision)
+                              && b.EnvironmentId == a.EnvironmentId && b.ObjectId == a.ObjectId && b.Kind == a.Kind
+                              && b.TargetEnvironmentId == a.TargetEnvironmentId && b.Revision > a.Revision)
                           orderby i.DisplayName, i.ObjectId, a.Kind
-                          select new { i.ObjectId, i.DisplayName, i.Type, i.Change, i.ChangedFields, a.Kind, a.Value, a.ScopeValue };
+                          select new
+                          {
+                              i.ObjectId,
+                              i.DisplayName,
+                              i.Type,
+                              i.Change,
+                              i.ChangedFields,
+                              a.Kind,
+                              a.Value,
+                              a.ScopeValue,
+                              a.PreparationAction,
+                              a.VerificationValue,
+                              a.TargetEnvironmentId
+                          };
         var counts = (Scope: await scopes.CountAsync(token), Mapping: await mappings.CountAsync(token), Assessment: await assessments.CountAsync(token));
         var rows = new List<ComparisonDecisionRow>();
         var start = page.Start;
@@ -268,9 +282,17 @@ public sealed class RunComparisonService(IDbContextFactory<ClarityDbContext> fac
                 {
                     AssessmentKind.SsoDependency => DecisionKind.SsoDependency,
                     AssessmentKind.TeamsChatScope => DecisionKind.TeamsChatScope,
+                    AssessmentKind.ApplicationPreparation => DecisionKind.ApplicationPreparation,
+                    AssessmentKind.ApplicationVerification => DecisionKind.ApplicationVerification,
                     _ => DecisionKind.TeamsTelephonyScope
                 }, x.ObjectId, x.DisplayName, x.Type, x.Change, x.ChangedFields,
-                x.Kind == AssessmentKind.SsoDependency ? $"SsoDependency_{x.Value}" : $"QualificationScope_{x.ScopeValue}", null)));
+                x.Kind switch
+                {
+                    AssessmentKind.SsoDependency => $"SsoDependency_{x.Value}",
+                    AssessmentKind.ApplicationPreparation => $"ApplicationPreparation_{x.PreparationAction}",
+                    AssessmentKind.ApplicationVerification => $"ApplicationVerification_{x.VerificationValue}",
+                    _ => $"QualificationScope_{x.ScopeValue}"
+                }, x.TargetEnvironmentId?.ToString())));
         }
         return new(rows, counts.Scope + counts.Mapping + counts.Assessment);
     }

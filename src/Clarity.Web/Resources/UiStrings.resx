@@ -1460,6 +1460,64 @@
   <data name="RecreationScript_Download" xml:space="preserve"><value>Télécharger le script</value></data>
   <data name="RecreationScript_Copy" xml:space="preserve"><value>Copier la commande d'aperçu</value></data>
   <data name="RecreationScript_Unsupported" xml:space="preserve"><value>Aucun script disponible pour cette application et cette cible. Poursuivez avec le dossier manuel.</value></data>
+  <data name="ApplicationDecisions" xml:space="preserve"><value>Préparation et vérification</value></data>
+  <data name="ApplicationDecisionsHint" xml:space="preserve"><value>Décisions distinctes par cible. Une déclaration ne prouve pas une migration ni un accès effectif.</value></data>
+  <data name="DecisionKind_ApplicationPreparation" xml:space="preserve"><value>Préparation applicative</value></data>
+  <data name="DecisionKind_ApplicationVerification" xml:space="preserve"><value>Vérification cible</value></data>
+  <data name="ApplicationAction" xml:space="preserve"><value>Action prévue</value></data>
+  <data name="ApplicationPrerequisites" xml:space="preserve"><value>Prérequis manquants</value></data>
+  <data name="ApplicationVerificationStatus" xml:space="preserve"><value>État déclaré</value></data>
+  <data name="ApplicationDecisionReview" xml:space="preserve"><value>À revoir : les éléments de cette décision ont changé ou doivent être complétés.</value></data>
+  <data name="ApplicationPreparationHint" xml:space="preserve"><value>Vérifiez le propriétaire, l'audience et la disponibilité dans la cible. Indiquez les prérequis encore manquants.</value></data>
+  <data name="ApplicationVerificationHint" xml:space="preserve"><value>La vérification repose sur une correspondance cible et une preuve examinée. L'exécution du script ne suffit pas.</value></data>
+  <data name="ApplicationVerificationReload" xml:space="preserve"><value>La préparation a changé. Rechargez la vérification avant de l'enregistrer.</value></data>
+  <data name="ApplicationReview_AssignedScope" xml:space="preserve"><value>Périmètre du principal affecté</value></data>
+  <data name="ApplicationReview_scope" xml:space="preserve"><value>Périmètre de l'application</value></data>
+  <data name="ApplicationReview_mapping" xml:space="preserve"><value>Correspondance cible</value></data>
+  <data name="ApplicationReview_preparation" xml:space="preserve"><value>Préparation</value></data>
+  <data name="ApplicationReview_dependency" xml:space="preserve"><value>Dépendance qualifiée</value></data>
+  <data name="ApplicationReview_Target" xml:space="preserve"><value>Configuration cible</value></data>
+  <data name="ApplicationReview_Linked" xml:space="preserve"><value>Configuration liée</value></data>
+  <data name="ApplicationReview_Source" xml:space="preserve"><value>Configuration source</value></data>
+  <data name="ApplicationReview_EvidenceAdded" xml:space="preserve"><value>Nouvelle preuve disponible</value></data>
+  <data name="ApplicationReview_Yes" xml:space="preserve"><value>Oui</value></data>
+  <data name="ApplicationReview_No" xml:space="preserve"><value>Non</value></data>
+  <data name="UsageConfiguredAssignments" xml:space="preserve"><value>Affectations directes identifiées</value></data>
+  <data name="UsageConfiguredAssignmentsLimit" xml:space="preserve"><value>Affectations collectées et résolues uniquement, sans développer les groupes. Une absence ne prouve pas l'absence d'accès.</value></data>
+  <data name="UsagePrincipalUnresolved" xml:space="preserve"><value>Principal d'entreprise non résolu ou ambigu pour cet AppId.</value></data>
+  <data name="UsageNoAssignmentsObserved" xml:space="preserve"><value>Aucune affectation directe résolue observée.</value></data>
+  <data name="UsageSampleScopeHint" xml:space="preserve"><value>Inclus : population à migrer. Exclus : population restante. À arbitrer ou non qualifié : situation à confirmer. L'échantillon ne prouve pas un accès effectif.</value></data>
+  <data name="UsageSampleGroup_0" xml:space="preserve"><value>Échantillon inclus</value></data>
+  <data name="UsageSampleGroup_1" xml:space="preserve"><value>Échantillon exclu</value></data>
+  <data name="UsageSampleGroup_2" xml:space="preserve"><value>Échantillon à confirmer</value></data>
+  <data name="Field_appId" xml:space="preserve"><value>Identifiant de l'application</value></data>
+  <data name="Field_signInAudience" xml:space="preserve"><value>Audience de connexion</value></data>
+  <data name="Field_servicePrincipalType" xml:space="preserve"><value>Type de principal</value></data>
+  <data name="Field_accountEnabled" xml:space="preserve"><value>Compte activé</value></data>
+  <data name="Field_appRoleAssignmentRequired" xml:space="preserve"><value>Affectation requise</value></data>
+  <data name="Field_preferredSingleSignOnMode" xml:space="preserve"><value>Mode SSO préféré</value></data>
+  <data name="Field_isFallbackPublicClient" xml:space="preserve"><value>Client public de secours</value></data>
+  <data name="Field_appOwnerOrganizationId" xml:space="preserve"><value>Organisation propriétaire</value></data>
+  <data name="Field_applicationTemplateId" xml:space="preserve"><value>Modèle d'application</value></data>
+  <data name="Field_servicePrincipalForApplication" xml:space="preserve"><value>Lien avec l'inscription</value></data>
+  <data name="Field_appRoleAssignmentPrincipal" xml:space="preserve"><value>Principal affecté</value></data>
+  <data name="Field_appRoleAssignmentResource" xml:space="preserve"><value>Affectations à l'application</value></data>
+  <data name="Field_applicationOwner" xml:space="preserve"><value>Propriétaires de l'inscription</value></data>
+  <data name="Field_servicePrincipalOwner" xml:space="preserve"><value>Propriétaires du principal</value></data>
+  <data name="Field_delegatedGrantClient" xml:space="preserve"><value>Autorisations déléguées du client</value></data>
+  <data name="Field_delegatedGrantResource" xml:space="preserve"><value>Autorisations déléguées de la ressource</value></data>
+  <data name="Field_delegatedGrantPrincipal" xml:space="preserve"><value>Principal d'une autorisation déléguée</value></data>
+  <data name="Field_presence" xml:space="preserve"><value>Présence</value></data>
+  <data name="ApplicationPreparation_Unselected" xml:space="preserve"><value>Sélectionner une action</value></data>
+  <data name="ApplicationPreparation_Retain" xml:space="preserve"><value>Conserver</value></data>
+  <data name="ApplicationPreparation_RecreateRegistration" xml:space="preserve"><value>Recréer l'inscription</value></data>
+  <data name="ApplicationPreparation_InstantiateEnterpriseApplication" xml:space="preserve"><value>Configurer l'application tierce</value></data>
+  <data name="ApplicationPreparation_Replace" xml:space="preserve"><value>Remplacer</value></data>
+  <data name="ApplicationPreparation_NotApplicable" xml:space="preserve"><value>Sans objet</value></data>
+  <data name="ApplicationVerification_NotVerified" xml:space="preserve"><value>Non vérifié</value></data>
+  <data name="ApplicationVerification_RecreationReported" xml:space="preserve"><value>Recréation déclarée</value></data>
+  <data name="ApplicationVerification_ConfigurationVerified" xml:space="preserve"><value>Configuration vérifiée</value></data>
+  <data name="ApplicationVerification_FunctionVerified" xml:space="preserve"><value>Fonctionnement vérifié</value></data>
   <data name="UsagePreviewLimited" xml:space="preserve"><value>Aperçu limité aux 50 premiers utilisateurs.</value></data>
   <data name="UsageConfirmHint" xml:space="preserve"><value>La confirmation conserve cet import comme observation distincte, sans modifier l'inventaire ni les décisions.</value></data>
   <data name="UsageConfirm" xml:space="preserve"><value>Confirmer l'observation</value></data>

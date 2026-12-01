@@ -107,6 +107,8 @@ public sealed class ApplicationMapping(IDbContextFactory<ClarityDbContext> facto
             CorrelationId = System.Diagnostics.Activity.Current?.TraceId.ToString() ?? Guid.NewGuid().ToString("N")
         });
         await db.SaveChangesAsync(token);
+        await ApplicationDecisionService.RefreshAsync(db, project, token, [source.Id]);
+        await db.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
         return decision.Id;
     }
