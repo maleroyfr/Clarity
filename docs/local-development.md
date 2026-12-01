@@ -124,7 +124,11 @@ activation and dismissal. Full-history grids retain
 their deliberate multiline layout. Set `CLARITY_TEST_BROWSER` to an existing
 Chromium executable if automatic detection fails. No browser package is installed.
 The sweep also verifies requested deep links, native dialog bounds and keyboard
-dismissal without saving form data. This is not a substitute for a screen-reader audit or
+dismissal without saving form data. An optional fourth argument runs one focused
+check: `dialogs`, `deletion` (manager project deletion guidance), or `scenarios`
+(manager and reader on project list, discovery, coverage and inventory, plus the
+target inventory unless the project is audit-only). Run `scenarios` once per
+scenario project. This is not a substitute for a screen-reader audit or
 populated states absent from the chosen project.
 Normal navigation may record authorized read-access audit events. A geometry pass
 is not proof of content: selected native tab IDs must match actual tabs and their

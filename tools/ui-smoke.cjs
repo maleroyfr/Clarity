@@ -6,7 +6,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 
 const [base = 'http://127.0.0.1:5081', projectId, captures, focus] = process.argv.slice(2);
-assert(!focus || ['dialogs', 'deletion'].includes(focus), 'Focused checks: dialogs, deletion.');
+assert(!focus || ['dialogs', 'deletion', 'scenarios'].includes(focus), 'Focused checks: dialogs, deletion, scenarios.');
 const origin = new URL(base);
 assert(origin.hostname === '127.0.0.1' && origin.protocol === 'http:', 'Use the loopback Development preview only.');
 assert(/^[0-9a-f-]{36}$/i.test(projectId ?? ''), 'Pass an authorized synthetic project ID.');
@@ -248,9 +248,15 @@ const measure = `(() => {
       .map(section => `/projects/${projectId}/${section}`)
   ];
   let checked = 0;
-  for (const persona of focus === 'deletion' ? ['manager'] : focus ? ['platform-admin', 'manager'] : ['manager', 'reader', 'consultant', 'platform-admin']) {
+  const auditOnly = [3, 'AuditOnly'].includes(projectData.scenario);
+  const personas = focus === 'deletion' ? ['manager'] : focus === 'scenarios' ? ['manager', 'reader']
+    : focus ? ['platform-admin', 'manager'] : ['manager', 'reader', 'consultant', 'platform-admin'];
+  for (const persona of personas) {
     await call('Network.setCookie', { name: 'Clarity.Persona', value: persona, url: origin.origin });
-    const selected = focus === 'deletion' ? [routes[2]] : focus ? [routes[persona === 'manager' ? 2 : 1]] : routes;
+    const selected = focus === 'deletion' ? [routes[2]]
+      : focus === 'scenarios' ? [routes[2], routes[4], routes[6], routes[7],
+        ...(auditOnly ? [] : [`/projects/${projectId}/inventory?side=Target`])]
+      : focus ? [routes[persona === 'manager' ? 2 : 1]] : routes;
     for (const [width, theme] of [[1460, 'light'], [1460, 'dark'], [390, 'light'], [390, 'dark'], [375, 'light'], [375, 'dark']]) {
       await call('Emulation.setDeviceMetricsOverride', { width, height: 850, deviceScaleFactor: 1, mobile: false });
       await call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] });
