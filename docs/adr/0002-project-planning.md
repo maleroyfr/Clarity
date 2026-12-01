@@ -16,10 +16,19 @@ the specification and is well served by existing tools.
 
 Add a light, dated timeline per project, edited in Clarity and exported to Excel.
 
-- **Elements.** A `PlanItem` is a phase, a wave or a milestone with a name, a start
-  date, an end date (none for a milestone, on or after the start otherwise) and
-  notes (2,000 characters). A project holds at most 500 elements. There are no
-  tasks, assignees, percentages or manual ordering: elements are ordered by date.
+- **Elements.** A `PlanItem` is a phase, a wave, a milestone or a task with a name,
+  dates and notes (2,000 characters). A milestone has one date; a wave a start and
+  an end; a phase or task is undated or ends on or after its start (a task without
+  an end lasts one day). A project holds at most 500 elements.
+- **Outline.** Client chronogrammes group tasks under phases. Tasks and milestones
+  may have a parent, a top-level phase or wave; a task always has one. There is a
+  single level of nesting. Top-level elements are ordered by date then position,
+  children by position. An undated phase spans its dated children. Deleting a
+  parent deletes its children.
+- **Runbook fields.** Every element has an optional owner (free text, 200
+  characters, never linked to an identity), a status (to do, in progress, done,
+  blocked) and an optional effort in minutes, shown as `h:mm` as in migration
+  runbooks. There are no percentages, resource levelling or calendars.
 - **Waves.** A wave element carries the exact label used by scope decisions
   (`WaveLabel`, unique per project). This is the only link: the timeline shows the
   objects included and to arbitrate for that label, and lists the labels used by
@@ -34,17 +43,35 @@ Add a light, dated timeline per project, edited in Clarity and exported to Excel
   active project. Saves are idempotent by operation identifier and versioned by
   revision; every mutation writes an audit event. Project deletion removes the
   timeline.
-- **UI.** A **Planning** tab on the project lists the elements in a grid with an
-  editor panel, and the overview shows the elements in progress and the next one.
+- **UI.** A **Planning** tab on the project offers a **Liste** view (outline grid
+  with an editor panel) and a **Gantt** view (day, week or month scale; day scale
+  shows working days under ISO week numbers like client spreadsheets). The
+  overview shows the top-level elements and milestones in progress and the next
+  one; tasks stay in the timeline.
+- **Gantt rendering.** Fluent UI Blazor v5 has no Gantt or timeline component, and
+  `FluentDataGrid` cannot span a bar across date columns. The Gantt is a read-only
+  ARIA table (`role="table"`, row headers, `aria-colspan` on bars) laid out with
+  CSS grid and scoped CSS on Fluent theme tokens. Editing stays in the list view.
+- **Import.** An existing `.xlsx` chronogramme can be imported (see
+  `docs/plan-import.md`): a week grid with coloured cells, a date-column list or a
+  runbook. The file is read in memory, previewed with warnings, and imported in
+  one transaction. Identifiers derive from the operation identifier, so a replay
+  changes nothing. *Replace* deletes the existing timeline first. Waves whose
+  label is already planned become phases. The import is audited as
+  `Plan.Imported` or `Plan.Replaced`. The workbook is not retained.
 - **Export.** The Excel workbook gains a **Chronogramme** sheet when the project
-  has a timeline. The timeline enters the export selection digest, so an edit
+  has a timeline, and a **Gantt** sheet drawing the dated elements as filled cells
+  under ISO weeks. The timeline enters the export selection digest, so an edit
   after launch supersedes the pending export. The digest field is omitted when the
   project has no timeline, so existing selection hashes are unchanged.
 
-## Deferred
+## Limitations
 
-- A visual Gantt view in the Planning tab.
-- Importing an existing Excel chronogramme.
+- Dependencies, formulas, conditional formatting and per-cell colours meaning are
+  not imported; any non-white fill marks a period.
+- A week grid without year relies on the year chosen for its first week; later
+  weeks with a smaller number move to the next year.
+- The Gantt view is read-only.
 
 ## Consequences
 

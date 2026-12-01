@@ -1,3 +1,5 @@
+@using System.Globalization
+@using Clarity.Contracts
 @using Clarity.Infrastructure
 @inherits FoundationPage
 @inject PlanningService Planning
@@ -7,10 +9,13 @@
 
 <FluentStack Wrap="true" VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalM)" VerticalGap="var(--spacingVerticalS)">
     <FluentLabelInfo InfoText="@Text["PlanHelp"]"><FluentText As="TextTag.H2" Size="TextSize.Size600" Weight="TextWeight.Semibold">@Text["Planning"]</FluentText></FluentLabelInfo>
-    @if (_canEdit) { <FluentButton Appearance="ButtonAppearance.Primary" IconStart="@(new Icons.Regular.Size16.Add())" OnClick="@(() => OpenNew())" Disabled="Busy">@Text["PlanAdd"]</FluentButton> }
+    @if (_canEdit)
+    {
+        <FluentButton Appearance="ButtonAppearance.Primary" IconStart="@(new Icons.Regular.Size16.Add())" OnClick="@(() => OpenNew())" Disabled="Busy">@Text["PlanAdd"]</FluentButton>
+        <FluentButton IconStart="@(new Icons.Regular.Size16.ArrowUpload())" OnClick="OpenImport" Disabled="Busy">@Text["PlanImport"]</FluentButton>
+    }
 </FluentStack>
-@if (Error is not null && _editing is null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
-@if (_loaded && !_canEdit) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["PlanReadOnly"]</FluentText> }
+@if (Error is not null && _editing is null && _import is null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }@if (_loaded && !_canEdit) { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["PlanReadOnly"]</FluentText> }
 @if (_state is { } state && state.UndatedWaves.Count != 0)
 {
     <FluentCard role="group" aria-label="@Text["PlanUndatedWaves"]">
@@ -28,31 +33,46 @@
         </FluentStack>
     </FluentCard>
 }
-<ClarityGrid @key="(ProjectId, _revision)" TGridItem="PlanRow" @ref="_grid" Load="@((p, ct) => Planning.ListAsync(ProjectId, p, ct))"
-             GridTemplateColumns="8rem minmax(14rem,2fr) 8rem 8rem minmax(12rem,1fr) minmax(12rem,1fr) 5rem">
-    <Columns>
-        <TemplateColumn Title="@Text["PlanKind"]" SortBy="@KindSort" Sortable="true" Context="r">@Text[$"PlanKind_{r.Kind}"]</TemplateColumn>
-        <TemplateColumn Title="@Text["Name"]" SortBy="@NameSort" Sortable="true" Context="r">
-            <FluentText Title="@r.Name">@r.Name</FluentText>
-            @if (r.StartsEarly)
-            { <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Warning" Content="@Text["PlanStartsEarly"]" /> }
-        </TemplateColumn>
-        <TemplateColumn Title="@Text["PlanStart"]" SortBy="@StartSort" Sortable="true" Context="r">@r.StartDate.ToString("d")</TemplateColumn>
-        <TemplateColumn Title="@Text["PlanEnd"]" SortBy="@EndSort" Sortable="true" Context="r">@r.EndDate?.ToString("d")</TemplateColumn>
-        <TemplateColumn Title="@Text["PlanScope"]" Context="r">@(r.Kind == PlanItemKind.Wave ? $"{r.WaveLabel} · {Text["PlanScopeCounts", r.Included, r.ToArbitrate]}" : "")</TemplateColumn>
-        <TemplateColumn Title="@Text["PlanPredecessors"]" Context="r"><FluentText Title="@string.Join(", ", r.Predecessors)">@string.Join(", ", r.Predecessors)</FluentText></TemplateColumn>
-        <TemplateColumn Title="@Text["Actions"]" Context="r">
-            @if (_canEdit)
-            {
-                <GridRowMenu Label="@Text["ClientActionsNamed", r.Name]">
-                    <FluentMenuItem IconStart="@(new Icons.Regular.Size16.Edit())" OnClick="@(() => OpenEdit(r))">@Text["PlanEdit"]</FluentMenuItem>
-                    <FluentMenuItem IconStart="@(new Icons.Regular.Size16.Delete())" OnClick="@(() => ConfirmDeleteAsync(r))">@Text["PlanDelete"]</FluentMenuItem>
-                </GridRowMenu>
-            }
-        </TemplateColumn>
-    </Columns>
-    <EmptyContent><EmptyState Title="@Text["PlanEmpty"]" Description="@Text[_canEdit ? "PlanEmptyHint" : "PlanReadOnly"]" /></EmptyContent>
-</ClarityGrid>
+<FluentTabs Overflow="true" ActiveTabId="@_view" ActiveTabIdChanged="ChangeView"
+            Appearance="TabsAppearance.Subtle" Size="TabsSize.Small" aria-label="@Text["PlanView"]">
+    <FluentTab Id="list" Header="@Text["PlanView_List"]">
+        @if (_view == "list")
+        {
+            <ClarityGrid @key="(ProjectId, _revision)" TGridItem="PlanRow" @ref="_grid" Load="@((p, ct) => Planning.ListAsync(ProjectId, p, ct))"
+                         GridTemplateColumns="7rem minmax(14rem,2fr) minmax(10rem,1fr) 7rem 7rem minmax(9rem,1fr) 7rem 5rem minmax(10rem,1fr) minmax(10rem,1fr) 5rem">
+                <Columns>
+                    <TemplateColumn Title="@Text["PlanKind"]" SortBy="@KindSort" Sortable="true" Context="r">@Text[$"PlanKind_{r.Kind}"]</TemplateColumn>
+                    <TemplateColumn Title="@Text["Name"]" SortBy="@NameSort" Sortable="true" Context="r">
+                        <FluentText Title="@r.Name" Weight="@(r.ParentId is null ? TextWeight.Semibold : TextWeight.Regular)">@r.Name</FluentText>
+                        @if (r.StartsEarly)
+                        { <FluentBadge Appearance="BadgeAppearance.Tint" Color="BadgeColor.Warning" Content="@Text["PlanStartsEarly"]" /> }
+                    </TemplateColumn>
+                    <TemplateColumn Title="@Text["PlanParent"]" Context="r"><FluentText Title="@r.ParentName">@r.ParentName</FluentText></TemplateColumn>
+                    <TemplateColumn Title="@Text["PlanStart"]" SortBy="@StartSort" Sortable="true" Context="r">@r.StartDate?.ToString("d")</TemplateColumn>
+                    <TemplateColumn Title="@Text["PlanEnd"]" SortBy="@EndSort" Sortable="true" Context="r">@r.EndDate?.ToString("d")</TemplateColumn>
+                    <TemplateColumn Title="@Text["PlanOwner"]" SortBy="@OwnerSort" Sortable="true" Context="r"><FluentText Title="@r.Owner">@r.Owner</FluentText></TemplateColumn>
+                    <TemplateColumn Title="@Text["PlanStatus"]" SortBy="@StatusSort" Sortable="true" Context="r">@Text[$"PlanStatus_{r.Status}"]</TemplateColumn>
+                    <TemplateColumn Title="@Text["PlanEffort"]" Context="r">@(r.EffortMinutes is { } minutes ? PlanningRules.FormatEffort(minutes) : "")</TemplateColumn>
+                    <TemplateColumn Title="@Text["PlanScope"]" Context="r">@(r.Kind == PlanItemKind.Wave ? $"{r.WaveLabel} · {Text["PlanScopeCounts", r.Included, r.ToArbitrate]}" : "")</TemplateColumn>
+                    <TemplateColumn Title="@Text["PlanPredecessors"]" Context="r"><FluentText Title="@string.Join(", ", r.Predecessors)">@string.Join(", ", r.Predecessors)</FluentText></TemplateColumn>
+                    <TemplateColumn Title="@Text["Actions"]" Context="r">
+                        @if (_canEdit)
+                        {
+                            <GridRowMenu Label="@Text["ClientActionsNamed", r.Name]">
+                                <FluentMenuItem IconStart="@(new Icons.Regular.Size16.Edit())" OnClick="@(() => OpenEdit(r))">@Text["PlanEdit"]</FluentMenuItem>
+                                <FluentMenuItem IconStart="@(new Icons.Regular.Size16.Delete())" OnClick="@(() => ConfirmDeleteAsync(r))">@Text["PlanDelete"]</FluentMenuItem>
+                            </GridRowMenu>
+                        }
+                    </TemplateColumn>
+                </Columns>
+                <EmptyContent><EmptyState Title="@Text["PlanEmpty"]" Description="@Text[_canEdit ? "PlanEmptyHint" : "PlanReadOnly"]" /></EmptyContent>
+            </ClarityGrid>
+        }
+    </FluentTab>
+    <FluentTab Id="gantt" Header="@Text["PlanView_Gantt"]">
+        @if (_view == "gantt" && _state is { } gantt) { <PlanningGantt State="gantt" /> }
+    </FluentTab>
+</FluentTabs>
 @if (_editing is { } form)
 {
     <ModalPanel @ref="_modal" Title="@(form.ItemId is null ? Text["PlanNew"] : Text["PlanEdit"])" Error="@Error" Busy="Busy" Close="CloseEditor">
@@ -69,14 +89,32 @@
                         <FluentTextInput Width="100%" Margin="@Margin.All0" Disabled="Busy" Name="plan-wave" AutoComplete="off"
                                          Label="@Text["PlanWaveLabel"]" Placeholder="@form.Name" @bind-Value="form.WaveLabel" />
                     }
+                    @if (form.Kind is PlanItemKind.Task or PlanItemKind.Milestone)
+                    {
+                        <FluentSelect Width="100%" Margin="@Margin.All0" TOption="Guid?" TValue="Guid?" Disabled="Busy"
+                                      Required="@(form.Kind == PlanItemKind.Task)" Label="@Text["PlanParent"]" @bind-Value="form.ParentId">
+                            <FluentOption TValue="Guid?" Value="@((Guid?)null)">@Text[form.Kind == PlanItemKind.Task ? "PlanChooseParent" : "PlanNoParent"]</FluentOption>
+                            @foreach (var parent in Parents(form))
+                            { <FluentOption TValue="Guid?" Value="@parent.Id">@Text[$"PlanKind_{parent.Kind}"] · @parent.Name</FluentOption> }
+                        </FluentSelect>
+                    }
                     <FormRow>
-                        <FluentDatePicker TValue="DateOnly?" Width="12rem" Margin="@Margin.All0" Disabled="Busy" Required="true"
+                        <FluentDatePicker TValue="DateOnly?" Width="12rem" Margin="@Margin.All0" Disabled="Busy"
+                                          Required="@(form.Kind is PlanItemKind.Wave or PlanItemKind.Milestone)"
                                           Label="@Text[form.Kind == PlanItemKind.Milestone ? "Date" : "PlanStart"]" @bind-Value="form.Start" />
                         @if (form.Kind != PlanItemKind.Milestone)
                         {
-                            <FluentDatePicker TValue="DateOnly?" Width="12rem" Margin="@Margin.All0" Disabled="Busy" Required="true"
+                            <FluentDatePicker TValue="DateOnly?" Width="12rem" Margin="@Margin.All0" Disabled="Busy" Required="@(form.Kind == PlanItemKind.Wave)"
                                               Label="@Text["PlanEnd"]" MinDate="@form.Start" @bind-Value="form.End" />
                         }
+                    </FormRow>
+                    <FormRow>
+                        <FluentTextInput Width="min(16rem, 100%)" Margin="@Margin.All0" Disabled="Busy" Name="plan-owner" AutoComplete="off"
+                                         Label="@Text["PlanOwner"]" MaxLength="@PlanningRules.MaxOwner" @bind-Value="form.Owner" />
+                        <FluentSelect Width="10rem" Margin="@Margin.All0" TOption="PlanStatus" TValue="PlanStatus" Disabled="Busy" Label="@Text["PlanStatus"]"
+                                      Items="Enum.GetValues<PlanStatus>()" OptionText="@(s => Text[$"PlanStatus_{s}"])" @bind-Value="form.Status" />
+                        <FluentTextInput Width="8rem" Margin="@Margin.All0" Disabled="Busy" Name="plan-effort" AutoComplete="off"
+                                         Label="@Text["PlanEffort"]" Placeholder="h:mm" @bind-Value="form.Effort" />
                     </FormRow>
                     <FluentTextArea Width="100%" Margin="@Margin.All0" Disabled="Busy" Name="plan-notes" Label="@Text["PlanNotes"]"
                                     MaxLength="@PlanningRules.MaxNotes" @bind-Value="form.Notes" />
@@ -95,7 +133,7 @@
                     @foreach (var (dependency, item) in predecessors)
                     {
                         <FluentStack VerticalAlignment="VerticalAlignment.Center" HorizontalGap="var(--spacingHorizontalS)">
-                            <FluentText>@item.Name · @PlanningRules.End(item).ToString("d")</FluentText>
+                            <FluentText>@item.Name@(PlanningRules.End(item) is { } end ? $" · {end:d}" : "")</FluentText>
                             <FluentButton Appearance="ButtonAppearance.Subtle" IconOnly="true" IconStart="@(new Icons.Regular.Size16.Dismiss())"
                                           Disabled="Busy" aria-label="@Text["PlanRemovePredecessorNamed", item.Name]" Tooltip="@Text["PlanRemovePredecessorNamed", item.Name]"
                                           OnClick="@(() => RemoveDependencyAsync(dependency.Id))" />
@@ -108,7 +146,7 @@
                                           Label="@Text["PlanAddPredecessor"]" @bind-Value="_predecessor">
                                 <FluentOption TValue="Guid?" Value="@((Guid?)null)">@Text["PlanChoosePredecessor"]</FluentOption>
                                 @foreach (var candidate in candidates)
-                                { <FluentOption TValue="Guid?" Value="@candidate.Id">@Text[$"PlanKind_{candidate.Kind}"] · @candidate.Name · @candidate.StartDate.ToString("d")</FluentOption> }
+                                { <FluentOption TValue="Guid?" Value="@candidate.Id">@Text[$"PlanKind_{candidate.Kind}"] · @candidate.Name@(candidate.StartDate is { } start ? $" · {start:d}" : "")</FluentOption> }
                             </FluentSelect>
                             <FluentButton Disabled="@(Busy || _predecessor is null)" OnClick="AddDependencyAsync">@Text["PlanAddPredecessor"]</FluentButton>
                         </FormRow>
@@ -120,20 +158,84 @@
     </ModalPanel>
 }
 
+@if (_import is { } import)
+{
+    <ModalPanel @ref="_importModal" Title="@Text["PlanImport"]" Error="@Error" Busy="Busy" Close="CloseImport">
+        <ChildContent>
+            <FormLayout>
+                <FluentLabelInfo InfoText="@Text["PlanImportHelp"]"><FluentText>@Text["PlanImportFormats"]</FluentText></FluentLabelInfo>
+                <FormRow>
+                    <FluentNumberInput Width="8rem" Margin="@Margin.All0" Label="@Text["PlanImportYear"]" Min="2000" Max="2100" Disabled="Busy"
+                                       @bind-Value="import.Year" @bind-Value:after="RefreshPreviewAsync" />
+                    @if (import.Preview is { Sheets.Count: > 1 } sheets)
+                    {
+                        <FluentSelect Width="min(16rem, 100%)" Margin="@Margin.All0" TOption="string" TValue="string" Disabled="Busy" Label="@Text["PlanImportSheet"]"
+                                      Items="sheets.Sheets" @bind-Value="import.Sheet" @bind-Value:after="RefreshPreviewAsync" />
+                    }
+                </FormRow>
+                <FluentCheckbox Width="100%" Margin="@Margin.All0" Disabled="Busy" Label="@Text["PlanImportReplace"]"
+                                @bind-Value="import.Replace" @bind-Value:after="RefreshPreviewAsync" />
+                @if (import.Replace) { <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false">@Text["PlanImportReplaceWarning"]</FluentMessageBar> }
+                <FormRow>
+                    <FluentButton Id="@_importAnchor" Disabled="Busy" IconStart="@(new Icons.Regular.Size20.DocumentTable())">@Text["PlanImportChoose"]</FluentButton>
+                    <FluentInputFile Id="@($"{_importAnchor}-file")" AnchorId="@_importAnchor" DragDropZoneVisible="false" Mode="InputFileMode.Stream"
+                                     OnInputFileChange="ReadImportAsync" Accept=".xlsx" Disabled="Busy" />
+                    @if (import.FileName is not null) { <FluentText>@import.FileName</FluentText> }
+                </FormRow>
+                @if (import.Preview is { } preview)
+                {
+                    <FluentText As="TextTag.H3" Size="TextSize.Size400" Weight="TextWeight.Semibold">@Text["PlanImportPreview"]</FluentText>
+                    <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["PlanImportCounts", preview.Rows.Count(r => r.Parent is null), preview.Rows.Count(r => r.Parent is not null)]</FluentText>
+                    @if (preview.Rows.Count != 0)
+                    {
+                        <ul aria-label="@Text["PlanImportPreview"]">
+                            @foreach (var row in preview.Rows.Where(r => r.Parent is null).Take(PreviewLimit))
+                            {
+                                <li>@Text[$"PlanKind_{row.Item.Kind}"] · @row.Item.Name@(Dates(row.Item))</li>
+                            }
+                        </ul>
+                    }
+                    @if (preview.Warnings.Count != 0)
+                    {
+                        <FluentMessageBar Intent="MessageBarIntent.Warning" AllowDismiss="false" Layout="MessageBarLayout.MultiLine" Title="@Text["PlanImportWarnings", preview.Warnings.Count]">
+                            <ul>
+                                @foreach (var warning in preview.Warnings.Take(PreviewLimit))
+                                {
+                                    <li>@Warning(warning)</li>
+                                }
+                            </ul>
+                        </FluentMessageBar>
+                    }
+                }
+            </FormLayout>
+        </ChildContent>
+        <Actions>
+            <FluentButton Appearance="ButtonAppearance.Primary" Disabled="@(Busy || import.Preview is not { Rows.Count: > 0 })" Loading="Busy"
+                          OnClick="ImportAsync">@Text["PlanImportConfirm"]</FluentButton>
+        </Actions>
+    </ModalPanel>
+}
+
 @code {
+    private const int PreviewLimit = 50;
     [Parameter, EditorRequired] public Guid ProjectId { get; set; }
     private static readonly GridSort<PlanRow> KindSort = GridSort<PlanRow>.ByAscending(r => r.Kind);
     private static readonly GridSort<PlanRow> NameSort = GridSort<PlanRow>.ByAscending(r => r.Name);
     private static readonly GridSort<PlanRow> StartSort = GridSort<PlanRow>.ByAscending(r => r.StartDate);
     private static readonly GridSort<PlanRow> EndSort = GridSort<PlanRow>.ByAscending(r => r.EndDate);
+    private static readonly GridSort<PlanRow> OwnerSort = GridSort<PlanRow>.ByAscending(r => r.Owner);
+    private static readonly GridSort<PlanRow> StatusSort = GridSort<PlanRow>.ByAscending(r => r.Status);
     private readonly string _formId = $"plan-{Guid.NewGuid():N}";
+    private readonly string _importAnchor = $"plan-import-{Guid.NewGuid():N}";
     private ClarityGrid<PlanRow>? _grid;
-    private ModalPanel? _modal;
+    private ModalPanel? _modal, _importModal;
     private PlanState? _state;
     private PlanForm? _editing;
+    private ImportForm? _import;
     private Guid? _predecessor;
     private bool _canEdit, _loaded, _confirming;
     private int _revision;
+    private string _view = "list";
 
     protected override async Task OnParametersSetAsync() => await RunAsync(async () =>
     {
@@ -155,18 +257,35 @@
     private void OpenEdit(PlanRow row) => OpenNew(new PlanForm
     {
         ItemId = row.Id, Revision = row.Revision, Kind = row.Kind, Name = row.Name, WaveLabel = row.WaveLabel,
-        Start = row.StartDate, End = row.EndDate, Notes = row.Notes
+        Start = row.StartDate, End = row.EndDate, Notes = row.Notes, ParentId = row.ParentId, Owner = row.Owner, Status = row.Status,
+        Effort = row.EffortMinutes is { } minutes ? PlanningRules.FormatEffort(minutes) : null
     });
 
     private void CloseEditor() => _editing = null;
 
+    private void ChangeView(string? view)
+    {
+        if (RendererInfo.IsInteractive && view is "list" or "gantt") { _view = view; }
+    }
+
+    private IEnumerable<PlanItem> Parents(PlanForm form) =>
+        (_state?.Items ?? []).Where(i => i.Id != form.ItemId && PlanningRules.CanParent(i)).OrderBy(i => i.StartDate is null)
+            .ThenBy(i => i.StartDate).ThenBy(i => i.Position).ThenBy(i => i.Name);
+
     private async Task SaveAsync() => await RunAsync(async () =>
     {
         var form = _editing!;
-        if (form.Start is not { } start) { throw new ArgumentException("A start date is required."); }
+        int? effort = null;
+        if (!string.IsNullOrWhiteSpace(form.Effort))
+        {
+            if (!PlanningRules.TryParseEffort(form.Effort, out var minutes)) { throw new ArgumentException("Unreadable duration."); }
+            effort = minutes;
+        }
         var wave = form.Kind == PlanItemKind.Wave ? (string.IsNullOrWhiteSpace(form.WaveLabel) ? form.Name : form.WaveLabel) : null;
+        var parent = form.Kind is PlanItemKind.Task or PlanItemKind.Milestone ? form.ParentId : null;
         var id = await Planning.SaveAsync(ProjectId, new PlanSaveInput(form.OperationId, form.ItemId, form.Revision,
-            new PlanItemInput(form.Kind, form.Name, start, form.End, wave, form.Notes)));
+            new PlanItemInput(form.Kind, form.Name, form.Start, form.Kind == PlanItemKind.Milestone ? null : form.End, wave, form.Notes,
+                parent, form.Owner, form.Status, effort)));
         await ReloadAsync();
         await NotifySuccessAsync(Text["PlanSaved"]);
         if (form.ItemId is null && _state?.Items.FirstOrDefault(i => i.Id == id) is { } created)
@@ -204,7 +323,8 @@
                 options.Header.Title = title;
                 options.AdditionalAttributes = new Dictionary<string, object> { ["aria-label"] = title };
                 options.Parameters[nameof(ArchiveConfirmation.Title)] = title;
-                options.Parameters[nameof(ArchiveConfirmation.Message)] = Text["PlanDeleteConfirm"].Value;
+                options.Parameters[nameof(ArchiveConfirmation.Message)] = (_state?.Items.Count(i => i.ParentId == row.Id) is > 0 and var children
+                    ? Text["PlanDeleteConfirmChildren", children] : Text["PlanDeleteConfirm"]).Value;
                 options.Parameters[nameof(ArchiveConfirmation.ConfirmLabel)] = Text["PlanDelete"].Value;
             });
             if (!result.Cancelled)
@@ -240,5 +360,74 @@
         public DateOnly? Start { get; set; }
         public DateOnly? End { get; set; }
         public string Notes { get; set; } = "";
+        public Guid? ParentId { get; set; }
+        public string? Owner { get; set; }
+        public PlanStatus Status { get; set; }
+        public string? Effort { get; set; }
+    }
+
+    private void OpenImport() => _import = new ImportForm { Year = DateTime.Today.Year };
+
+    private void CloseImport() => _import = null;
+
+    private async Task ReadImportAsync(InputFileChangeEventArgs args) => await RunAsync(async () =>
+    {
+        var import = _import!;
+        if (args.File.Size > PlanImport.MaxBytes) { throw new ContractException("PlanFileTooLarge", "planning.xlsx"); }
+        await using var stream = args.File.OpenReadStream(PlanImport.MaxBytes);
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer);
+        import.Content = buffer.ToArray();
+        import.FileName = args.File.Name;
+        import.Sheet = null;
+        import.OperationId = Guid.NewGuid();
+        await PreviewAsync(import);
+    });
+
+    private async Task RefreshPreviewAsync() => await RunAsync(async () =>
+    {
+        if (_import is { Content: not null } import) { await PreviewAsync(import); }
+    });
+
+    private async Task PreviewAsync(ImportForm import)
+    {
+        import.Preview = null;
+        using var content = new MemoryStream(import.Content!, writable: false);
+        import.Preview = await Planning.PreviewImportAsync(ProjectId, content, Options(import), import.Replace);
+        import.Sheet = import.Preview.Sheet;
+    }
+
+    private async Task ImportAsync() => await RunAsync(async () =>
+    {
+        if (_import is not { Content: not null } import) { return; }
+        using var content = new MemoryStream(import.Content, writable: false);
+        var count = await Planning.ImportAsync(ProjectId, import.OperationId, content, Options(import), import.Replace);
+        await ReloadAsync();
+        await NotifySuccessAsync(Text["PlanImported", count]);
+        if (_importModal is not null) { await _importModal.CloseAsync(); }
+    });
+
+    private static PlanImportOptions Options(ImportForm import) => new(import.Sheet, import.Year ?? DateTime.Today.Year);
+
+    private string Dates(PlanItemInput item) => item.StartDate is not { } start ? ""
+        : item.EndDate is { } end && end != start ? $" · {Text["PlanPeriodValue", start.ToString("d"), end.ToString("d")]}" : $" · {start:d}";
+
+    private string Warning(PlanImportWarning warning)
+    {
+        var template = Text[$"PlanImportIssue_{warning.Issue}"].Value;
+        var text = template.Contains("{0}", StringComparison.Ordinal) ? string.Format(CultureInfo.CurrentCulture, template, warning.Value ?? "")
+            : string.IsNullOrEmpty(warning.Value) ? template : $"{template} « {warning.Value} »";
+        return warning.Line is { } line ? Text["PlanImportLine", line, text] : text;
+    }
+
+    private sealed class ImportForm
+    {
+        public int? Year { get; set; }
+        public string? Sheet { get; set; }
+        public bool Replace { get; set; }
+        public byte[]? Content { get; set; }
+        public string? FileName { get; set; }
+        public Guid OperationId { get; set; } = Guid.NewGuid();
+        public PlanImportPreview? Preview { get; set; }
     }
 }

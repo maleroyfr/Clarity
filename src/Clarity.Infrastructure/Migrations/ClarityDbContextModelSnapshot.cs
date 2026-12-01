@@ -16,7 +16,7 @@ partial class ClarityDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201082910_ProjectPlanning";
+    public override string LastMigrationId => "20261201085720_Temp";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1455,6 +1455,9 @@ partial class ClarityDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .HasColumnType("uniqueidentifier");
 
+                b.Property<int?>("EffortMinutes")
+                    .HasColumnType("int");
+
                 b.Property<DateOnly?>("EndDate")
                     .HasColumnType("date");
 
@@ -1474,6 +1477,16 @@ partial class ClarityDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("OperationId")
                     .HasColumnType("uniqueidentifier");
 
+                b.Property<string>("Owner")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid?>("ParentId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<int>("Position")
+                    .HasColumnType("int");
+
                 b.Property<Guid>("ProjectId")
                     .HasColumnType("uniqueidentifier");
 
@@ -1481,8 +1494,11 @@ partial class ClarityDbContextModelSnapshot : ModelSnapshot
                     .IsConcurrencyToken()
                     .HasColumnType("bigint");
 
-                b.Property<DateOnly>("StartDate")
+                b.Property<DateOnly?>("StartDate")
                     .HasColumnType("date");
+
+                b.Property<int>("Status")
+                    .HasColumnType("int");
 
                 b.Property<DateTimeOffset>("UpdatedAtUtc")
                     .HasColumnType("datetimeoffset");
@@ -1492,6 +1508,8 @@ partial class ClarityDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("nvarchar(100)");
 
                 b.HasKey("WorkspaceId", "Id");
+
+                b.HasIndex("WorkspaceId", "ProjectId", "ParentId");
 
                 b.HasIndex("WorkspaceId", "ProjectId", "StartDate");
 
@@ -3009,6 +3027,12 @@ partial class ClarityDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("WorkspaceId", "ProjectId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
+
+                b.HasOne("Clarity.Core.PlanItem", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "ProjectId", "ParentId")
+                    .HasPrincipalKey("WorkspaceId", "ProjectId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
             });
 
         modelBuilder.Entity("Clarity.Core.Population", b =>

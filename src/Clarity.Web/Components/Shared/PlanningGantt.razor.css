@@ -1,0 +1,127 @@
+.gantt {
+    overflow: auto;
+    max-block-size: 70vh;
+    border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+    border-radius: var(--borderRadiusMedium);
+}
+
+.gantt:focus-visible {
+    outline: var(--strokeWidthThick) solid var(--colorStrokeFocus2);
+}
+
+.chart {
+    display: grid;
+    inline-size: max-content;
+    font: var(--fontWeightRegular) var(--fontSizeBase200) / var(--lineHeightBase200) var(--fontFamilyBase);
+    color: var(--colorNeutralForeground1);
+}
+
+.row {
+    display: contents;
+}
+
+.row > * {
+    padding: var(--spacingVerticalXXS) var(--spacingHorizontalS);
+    border-block-end: var(--strokeWidthThin) solid var(--colorNeutralStroke3);
+    white-space: nowrap;
+    background: var(--colorNeutralBackground1);
+}
+
+.head > * {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    font-weight: var(--fontWeightSemibold);
+    background: var(--colorNeutralBackground3);
+}
+
+.head.second > * {
+    inset-block-start: calc(var(--lineHeightBase200) + 2 * var(--spacingVerticalXXS) + var(--strokeWidthThin));
+}
+
+.sticky {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 2;
+}
+
+.head > .sticky {
+    z-index: 3;
+}
+
+.name {
+    max-inline-size: 18rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.parent > .name {
+    font-weight: var(--fontWeightSemibold);
+}
+
+.child > .name {
+    padding-inline-start: var(--spacingHorizontalXL);
+}
+
+.group {
+    text-align: center;
+    border-inline-start: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+}
+
+.day {
+    padding-inline: var(--spacingHorizontalXXS);
+    text-align: center;
+}
+
+.head > .day {
+    font-weight: var(--fontWeightRegular);
+}
+
+.head > .today {
+    color: var(--colorBrandForeground1);
+    font-weight: var(--fontWeightBold);
+}
+
+.period {
+    color: var(--colorNeutralForeground2);
+}
+
+.row > .timeline {
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: center;
+    padding-inline: 0;
+}
+
+.bar {
+    block-size: 0.875rem;
+    border-radius: var(--borderRadiusSmall);
+    border: var(--strokeWidthThin) solid currentColor;
+}
+
+.parent .bar {
+    block-size: 1.125rem;
+}
+
+.done {
+    opacity: 0.6;
+}
+
+.milestone {
+    text-align: center;
+    font-size: var(--fontSizeBase400);
+    line-height: 1;
+}
+
+.tone-0 { color: var(--colorPaletteBlueForeground2); background: var(--colorPaletteBlueBackground2); }
+.tone-1 { color: var(--colorPaletteCranberryForeground2); background: var(--colorPaletteCranberryBackground2); }
+.tone-2 { color: var(--colorPaletteLavenderForeground2); background: var(--colorPaletteLavenderBackground2); }
+.tone-3 { color: var(--colorPaletteMarigoldForeground2); background: var(--colorPaletteMarigoldBackground2); }
+.tone-4 { color: var(--colorPaletteTealForeground2); background: var(--colorPaletteTealBackground2); }
+.tone-5 { color: var(--colorPalettePeachForeground2); background: var(--colorPalettePeachBackground2); }
+.tone-6 { color: var(--colorPaletteLilacForeground2); background: var(--colorPaletteLilacBackground2); }
+.tone-7 { color: var(--colorPalettePumpkinForeground2); background: var(--colorPalettePumpkinBackground2); }
+
+.milestone[class*="tone-"] {
+    background: none;
+}

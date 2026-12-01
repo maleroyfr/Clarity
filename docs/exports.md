@@ -15,7 +15,7 @@ produces four private files:
 
 | File | Content |
 |---|---|
-| `clarity-<side>-<yyyyMMdd-HHmmss>-summary.xlsx` | Workbook with **Synthèse**, **Inventaire utile**, **Exceptions**, **Qualifications** and, when the project has a timeline, **Chronogramme** |
+| `clarity-<side>-<yyyyMMdd-HHmmss>-summary.xlsx` | Workbook with **Synthèse**, **Inventaire utile**, **Exceptions**, **Qualifications** and, when the project has a timeline, **Chronogramme** and **Gantt** |
 | `clarity-<side>-<stamp>-inventory.csv` | The useful inventory list, same rows and columns as the workbook sheet |
 | `clarity-<side>-<stamp>-mappings.csv` | Hybrid and source-target mapping decisions touching the exported objects |
 | `clarity-<side>-<stamp>-assessments.csv` | Current SSO and Teams qualifications and application priorities for the exported objects |
@@ -55,11 +55,16 @@ changes. An unavailable historical review detail is explicitly identified. The
 workbook and qualification CSV use the same filtered rows. Absence of a row does
 not mean a dependency is unnecessary.
 
-**Chronogramme** lists every phase, wave and milestone of the project timeline
-(see `docs/adr/0002-project-planning.md`): kind, name, start and end dates
-(`yyyy-MM-dd`), wave label, the number of objects included and to arbitrate in
-that wave across the whole project (the export filters do not apply), predecessors
-and notes. The sheet is omitted when the project has no timeline.
+**Chronogramme** lists every phase, wave, milestone and task of the project
+timeline in outline order (see `docs/adr/0002-project-planning.md`): kind, name,
+parent phase, start and end dates (`yyyy-MM-dd`), wave label, owner, status,
+effort (`h:mm`), the number of objects included and to arbitrate in that wave
+across the whole project (the export filters do not apply), predecessors and
+notes. **Gantt** repeats the name, owner and status, then one column per working
+day (or week, or month for long timelines) under ISO week numbers, with filled
+cells for each period and a diamond for milestones. Tasks are indented under
+their phase. Both sheets are omitted when the project has no timeline; without any dated
+element, the Gantt sheet has no date columns.
 
 Clarity does not produce migration-tool import formats. No migration tool schema
 has been verified against a vendor reference, so the CSV files are Clarity lists,

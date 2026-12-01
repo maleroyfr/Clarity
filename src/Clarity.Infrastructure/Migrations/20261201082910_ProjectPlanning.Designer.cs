@@ -1453,6 +1453,9 @@ partial class _20261201082910_ProjectPlanning
                 b.Property<Guid>("Id")
                     .HasColumnType("uniqueidentifier");
 
+                b.Property<int?>("EffortMinutes")
+                    .HasColumnType("int");
+
                 b.Property<DateOnly?>("EndDate")
                     .HasColumnType("date");
 
@@ -1472,6 +1475,16 @@ partial class _20261201082910_ProjectPlanning
                 b.Property<Guid>("OperationId")
                     .HasColumnType("uniqueidentifier");
 
+                b.Property<string>("Owner")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid?>("ParentId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<int>("Position")
+                    .HasColumnType("int");
+
                 b.Property<Guid>("ProjectId")
                     .HasColumnType("uniqueidentifier");
 
@@ -1479,8 +1492,11 @@ partial class _20261201082910_ProjectPlanning
                     .IsConcurrencyToken()
                     .HasColumnType("bigint");
 
-                b.Property<DateOnly>("StartDate")
+                b.Property<DateOnly?>("StartDate")
                     .HasColumnType("date");
+
+                b.Property<int>("Status")
+                    .HasColumnType("int");
 
                 b.Property<DateTimeOffset>("UpdatedAtUtc")
                     .HasColumnType("datetimeoffset");
@@ -1490,6 +1506,8 @@ partial class _20261201082910_ProjectPlanning
                     .HasColumnType("nvarchar(100)");
 
                 b.HasKey("WorkspaceId", "Id");
+
+                b.HasIndex("WorkspaceId", "ProjectId", "ParentId");
 
                 b.HasIndex("WorkspaceId", "ProjectId", "StartDate");
 
@@ -3007,6 +3025,12 @@ partial class _20261201082910_ProjectPlanning
                     .HasForeignKey("WorkspaceId", "ProjectId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired();
+
+                b.HasOne("Clarity.Core.PlanItem", null)
+                    .WithMany()
+                    .HasForeignKey("WorkspaceId", "ProjectId", "ParentId")
+                    .HasPrincipalKey("WorkspaceId", "ProjectId", "Id")
+                    .OnDelete(DeleteBehavior.NoAction);
             });
 
         modelBuilder.Entity("Clarity.Core.Population", b =>

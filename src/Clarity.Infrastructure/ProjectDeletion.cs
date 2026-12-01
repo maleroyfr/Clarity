@@ -249,7 +249,13 @@ public sealed class DeletionJobHandler(IArtifactStore artifacts, IExportStore ex
     internal static readonly IReadOnlyList<DeletionStep> Steps =
     [
         Step((db, ws, p) => db.PlanDependencies.Where(x => x.WorkspaceId == ws && x.ProjectId == p)),
-        Step((db, ws, p) => db.PlanItems.Where(x => x.WorkspaceId == ws && x.ProjectId == p)),
+        // Tasks reference their phase in the same table: deleting children first keeps every batch free of dangling parents.
+        new(typeof(PlanItem), async (db, ws, p, ct) =>
+        {
+            var items = db.PlanItems.Where(x => x.WorkspaceId == ws && x.ProjectId == p);
+            var children = await items.Where(x => x.ParentId != null).Take(BatchSize).ExecuteDeleteAsync(ct);
+            return children == BatchSize ? children : children + await items.Take(BatchSize - children).ExecuteDeleteAsync(ct);
+        }),
         Step((db, ws, p) => { var parents = db.RunComparisons.Where(x => x.WorkspaceId == ws && x.ProjectId == p).Select(x => x.Id);
             return db.RunComparisonItems.Where(x => x.WorkspaceId == ws && parents.Contains(x.ComparisonId)); }),
         Step((db, ws, p) => db.RunComparisons.Where(x => x.WorkspaceId == ws && x.ProjectId == p)),

@@ -1,0 +1,143 @@
+@using System.Globalization
+@using Clarity.Infrastructure
+
+@* Fluent UI Blazor has no Gantt or timeline component: the chart is an ARIA table on a CSS grid, coloured with Fluent palette tokens. *@
+<FluentStack Orientation="Orientation.Vertical" VerticalGap="var(--spacingVerticalS)">
+    <FormRow>
+        <FluentSelect Width="12rem" Margin="@Margin.All0" TOption="PlanScale" TValue="PlanScale" Label="@Text["PlanScale"]"
+                      Items="Enum.GetValues<PlanScale>()" OptionText="@(s => Text[$"PlanScale_{s}"])" @bind-Value="Scale" />
+    </FormRow>
+    @if (_rows.Count == 0)
+    {
+        <EmptyState Title="@Text["PlanEmpty"]" Description="@Text["PlanGanttEmpty"]" />
+    }
+    else if (_columns is null)
+    {
+        <FluentMessageBar Intent="MessageBarIntent.Info" AllowDismiss="false">@Text["PlanGanttTooWide"]</FluentMessageBar>
+    }
+    else
+    {
+        var columns = _columns;
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        <div class="gantt" role="region" tabindex="0" aria-label="@Text["PlanGantt"]">
+            <div class="chart" role="table" aria-label="@Text["PlanGantt"]" aria-colcount="@(columns.Count + Fixed)"
+                 style="@($"grid-template-columns: repeat({Fixed}, auto) repeat({columns.Count}, minmax(1.75rem, auto))")">
+                <div class="row head" role="row">
+                    <div class="sticky" role="columnheader" aria-colindex="1"></div>
+                    <div role="columnheader" aria-colindex="2" aria-colspan="@(Fixed - 1)" style="@Place(2, Fixed - 1)"></div>
+                    @foreach (var group in Groups(columns))
+                    {
+                        <div class="group" role="columnheader" aria-colindex="@(group.First + Fixed + 1)" aria-colspan="@group.Span"
+                             style="@Place(group.First + Fixed + 1, group.Span)">@group.Label</div>
+                    }
+                </div>
+                <div class="row head second" role="row">
+                    <div class="sticky name" role="columnheader">@Text["Name"]</div>
+                    <div role="columnheader">@Text["PlanOwner"]</div>
+                    <div role="columnheader">@Text["PlanStatus"]</div>
+                    <div role="columnheader">@Text["PlanPeriod"]</div>
+                    @foreach (var column in columns)
+                    {
+                        <div role="columnheader" class="@(column.Start <= today && today <= column.End ? "day today" : "day")"
+                             title="@Text["PlanPeriodValue", column.Start.ToString("d", CultureInfo.CurrentCulture), column.End.ToString("d", CultureInfo.CurrentCulture)]">@column.Label</div>
+                    }
+                </div>
+                @foreach (var row in _rows)
+                {
+                    var span = row.Span is { } s ? PlanCalendar.Locate(columns, s.Start, s.End) : null;
+                    <div class="@(row.Item.ParentId is null ? "row parent" : "row child")" role="row">
+                        <div class="sticky name" role="rowheader"><span title="@row.Item.Name">@row.Item.Name</span></div>
+                        <div role="cell">@row.Item.Owner</div>
+                        <div role="cell">@Text[$"PlanStatus_{row.Item.Status}"]</div>
+                        <div class="period" role="cell">@Period(row)</div>
+                        <div class="timeline" role="cell" aria-colindex="@(Fixed + 1)" aria-colspan="@columns.Count" style="@Place(Fixed + 1, columns.Count)">
+                            @if (span is { } located)
+                            {
+                                var place = Place(located.First + 1, located.Last - located.First + 1);
+                                if (row.Item.Kind == PlanItemKind.Milestone)
+                                { <span class="@($"milestone tone-{row.Tone}")" style="@place" aria-hidden="true">&#x25C6;</span> }
+                                else
+                                { <span class="@($"bar tone-{row.Tone}{(row.Item.Status == PlanStatus.Done ? " done" : "")}")" style="@place" aria-hidden="true"></span> }
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</FluentStack>
+
+@code {
+    private const int Tones = 8;
+    private const int Fixed = 4;
+    private const int PreferredColumns = 130;
+
+    [Parameter, EditorRequired] public PlanState State { get; set; } = default!;
+
+    private IReadOnlyList<GanttRow> _rows = [];
+    private IReadOnlyList<PlanColumn>? _columns;
+    private PlanState? _shown;
+    private PlanScale? _scale;
+    private (DateOnly From, DateOnly To)? _period;
+
+    private PlanScale Scale
+    {
+        get => _scale ?? PlanScale.Week;
+        set
+        {
+            _scale = value;
+            Layout();
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_shown, State)) { return; }
+        _shown = State;
+        var items = PlanningRules.Outline(State.Items);
+        var children = State.Items.Where(i => i.ParentId is not null).ToLookup(i => i.ParentId!.Value);
+        var tone = -1;
+        var rows = new List<GanttRow>(items.Count);
+        foreach (var item in items)
+        {
+            if (item.ParentId is null) { tone = (tone + 1) % Tones; }
+            rows.Add(new(item, PlanningRules.Span(item, children[item.Id]), Math.Max(tone, 0)));
+        }
+        _rows = rows;
+        var dated = rows.Where(r => r.Span is not null).Select(r => r.Span!.Value).ToList();
+        _period = dated.Count == 0 ? null : (dated.Min(s => s.Start), dated.Max(s => s.End));
+        if (_scale is null && _period is { } period)
+        {
+            // Days as in client chronogrammes when the plan is short enough to read, otherwise weeks, then months.
+            _scale = new[] { PlanScale.Day, PlanScale.Week }.FirstOrDefault(
+                s => PlanCalendar.Columns(period.From, period.To, s, CultureInfo.CurrentCulture) is { Count: <= PreferredColumns },
+                PlanScale.Month);
+        }
+        Layout();
+    }
+
+    private void Layout() =>
+        _columns = _period is { } period ? PlanCalendar.Columns(period.From, period.To, Scale, CultureInfo.CurrentCulture) : [];
+
+    private string Period(GanttRow row)
+    {
+        if (row.Span is not { } span) { return ""; }
+        var start = span.Start.ToString("d", CultureInfo.CurrentCulture);
+        return span.Start == span.End ? start : Text["PlanPeriodValue", start, span.End.ToString("d", CultureInfo.CurrentCulture)];
+    }
+
+    private static string Place(int column, int span) => $"grid-column: {column} / span {span}";
+
+    private static IEnumerable<(string Label, int First, int Span)> Groups(IReadOnlyList<PlanColumn> columns)
+    {
+        var start = 0;
+        for (var i = 1; i <= columns.Count; i++)
+        {
+            if (i < columns.Count && columns[i].Group == columns[start].Group) { continue; }
+            yield return (columns[start].Group, start, i - start);
+            start = i;
+        }
+    }
+
+    private sealed record GanttRow(PlanItem Item, (DateOnly Start, DateOnly End)? Span, int Tone);
+}

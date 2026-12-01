@@ -33,9 +33,13 @@ public sealed record ExportAssessmentRow(Guid ObjectId, string Environment, stri
 public sealed record ExportHeader(string Project, ProjectScenario Scenario, EnvironmentRole Side, IReadOnlyList<(string Label, string Value)> Filters,
     string Author, DateTimeOffset AsOfUtc, DateTimeOffset GeneratedAtUtc, string SelectionHash);
 
-/// <summary>One timeline element of the project, with the scope counts of its wave across the whole project.</summary>
-public sealed record ExportPlanRow(PlanItemKind Kind, string Name, DateOnly StartDate, DateOnly? EndDate, string? WaveLabel, string Predecessors,
-    int? Included, int? ToArbitrate, string Notes);
+/// <summary>
+/// One timeline element of the project in outline order, with the scope counts of its wave across the whole project. The span is the
+/// period drawn in the Gantt sheet: the element's own dates, or those of its children for an undated phase.
+/// </summary>
+public sealed record ExportPlanRow(PlanItemKind Kind, string Name, DateOnly? StartDate, DateOnly? EndDate, string? WaveLabel, string Predecessors,
+    int? Included, int? ToArbitrate, string Notes, string? Parent = null, string? Owner = null, PlanStatus Status = PlanStatus.NotStarted,
+    int? EffortMinutes = null, DateOnly? SpanStart = null, DateOnly? SpanEnd = null);
 
 /// <summary>Everything one export writes, already filtered and ordered; the writers only format it.</summary>
 public sealed record ExportDocument(ExportHeader Header, IReadOnlyList<ExportUnit> Units, IReadOnlyList<ExportGap> Uncollected,
@@ -144,9 +148,13 @@ public static class ExportWriter
     [
         new("Export_Col_PlanKind", r => text["PlanKind_" + r.Kind], 12),
         new("Export_Col_DisplayName", r => r.Name, 32),
-        new("Export_Col_PlanStart", r => r.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), 12),
+        new("Export_Col_PlanParent", r => r.Parent, 24),
+        new("Export_Col_PlanStart", r => r.StartDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), 12),
         new("Export_Col_PlanEnd", r => r.EndDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), 12),
         new("Export_Col_Wave", r => r.WaveLabel),
+        new("Export_Col_PlanOwner", r => r.Owner, 20),
+        new("Export_Col_PlanStatus", r => text["PlanStatus_" + r.Status], 12),
+        new("Export_Col_PlanEffort", r => r.EffortMinutes is { } minutes ? PlanningRules.FormatEffort(minutes) : null, 10),
         new("Export_Col_PlanIncluded", r => r.Included),
         new("Export_Col_PlanToArbitrate", r => r.ToArbitrate),
         new("Export_Col_PlanPredecessors", r => r.Predecessors, 40),
@@ -163,6 +171,7 @@ public static class ExportWriter
         if (document.Plan is { Count: > 0 } plan)
         {
             Table(workbook.Worksheets.Add(SheetName(text["Export_Sheet_Planning"])), PlanColumns(text), plan, text);
+            Gantt(workbook.Worksheets.Add(SheetName(text["Export_Sheet_Gantt"])), plan, text, CultureInfo.CurrentUICulture);
         }
         workbook.SaveAs(target);
     }
@@ -299,6 +308,88 @@ public static class ExportWriter
         }
         sheet.SheetView.FreezeRows(1);
         sheet.Range(1, 1, Math.Max(rows.Count + 1, 2), columns.Length).SetAutoFilter();
+    }
+
+    // Light fills for each top-level phase or wave; their tasks share the color, as in client chronogrammes.
+    private static readonly XLColor[] GanttFills =
+    [
+        XLColor.FromHtml("#DEECF9"), XLColor.FromHtml("#FDE7E9"), XLColor.FromHtml("#E8DFF7"), XLColor.FromHtml("#FFF4CE"),
+        XLColor.FromHtml("#DFF6DD"), XLColor.FromHtml("#FED9CC"), XLColor.FromHtml("#D6F3F1"), XLColor.FromHtml("#F2E6F9")
+    ];
+
+    /// <summary>
+    /// Writes the timeline as client spreadsheets draw it: element columns, then one column per working day grouped under its ISO week
+    /// (weeks grouped by month, or months by year, when the plan is too long), with the period of each element filled.
+    /// </summary>
+    internal static void Gantt(IXLWorksheet sheet, IReadOnlyList<ExportPlanRow> plan, IExportText text, CultureInfo culture)
+    {
+        string[] headers = ["Export_Col_DisplayName", "Export_Col_PlanOwner", "Export_Col_PlanStatus"];
+        for (var c = 0; c < headers.Length; c++)
+        {
+            Set(sheet.Cell(2, c + 1), text[headers[c]], text);
+            sheet.Cell(2, c + 1).Style.Font.Bold = true;
+        }
+        sheet.Column(1).Width = 40;
+        sheet.Column(2).Width = 18;
+        sheet.Column(3).Width = 12;
+        var dated = plan.Where(r => r.SpanStart is not null).ToList();
+        IReadOnlyList<PlanColumn>? columns = null;
+        if (dated.Count > 0)
+        {
+            var from = dated.Min(r => r.SpanStart!.Value);
+            var to = dated.Max(r => r.SpanEnd ?? r.SpanStart!.Value);
+            columns = PlanCalendar.Columns(from, to, PlanScale.Day, culture) ?? PlanCalendar.Columns(from, to, PlanScale.Week, culture)
+                ?? PlanCalendar.Columns(from, to, PlanScale.Month, culture);
+        }
+        const int first = 4;
+        if (columns is not null)
+        {
+            var groupStart = 0;
+            for (var c = 0; c < columns.Count; c++)
+            {
+                var cell = sheet.Cell(2, first + c);
+                Set(cell, columns[c].Label, text);
+                cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                sheet.Column(first + c).Width = 3.5;
+                if (c + 1 < columns.Count && columns[c + 1].Group == columns[groupStart].Group) { continue; }
+                Set(sheet.Cell(1, first + groupStart), columns[groupStart].Group, text);
+                var range = sheet.Range(1, first + groupStart, 1, first + c);
+                if (c > groupStart) { range.Merge(); }
+                range.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                range.Style.Font.Bold = true;
+                range.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+                groupStart = c + 1;
+            }
+        }
+        var color = -1;
+        for (var r = 0; r < plan.Count; r++)
+        {
+            var row = plan[r];
+            var line = r + 3;
+            if (row.Parent is null) { color = (color + 1) % GanttFills.Length; }
+            var fill = GanttFills[Math.Max(color, 0)];
+            Set(sheet.Cell(line, 1), row.Parent is null ? row.Name : "  " + row.Name, text);
+            Set(sheet.Cell(line, 2), row.Owner, text);
+            Set(sheet.Cell(line, 3), text["PlanStatus_" + row.Status], text);
+            if (row.Parent is null)
+            {
+                sheet.Range(line, 1, line, 3).Style.Font.Bold = true;
+                sheet.Range(line, 1, line, 3).Style.Fill.BackgroundColor = fill;
+            }
+            if (columns is null || row.SpanStart is not { } start
+                || PlanCalendar.Locate(columns, start, row.SpanEnd ?? start) is not { } located)
+            {
+                continue;
+            }
+            sheet.Range(line, first + located.First, line, first + located.Last).Style.Fill.BackgroundColor = fill;
+            if (row.Kind == PlanItemKind.Milestone)
+            {
+                Set(sheet.Cell(line, first + located.First), "\u25C6", text);
+                sheet.Cell(line, first + located.First).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            }
+        }
+        sheet.SheetView.FreezeRows(2);
+        sheet.SheetView.FreezeColumns(3);
     }
 
     private static void Set(IXLCell cell, object? value, IExportText text)

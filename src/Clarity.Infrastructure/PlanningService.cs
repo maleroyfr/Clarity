@@ -1,12 +1,14 @@
 using System.Diagnostics;
+using Clarity.Contracts;
 using Clarity.Core;
 using Microsoft.EntityFrameworkCore;
 
 namespace Clarity.Infrastructure;
 
 /// <summary>One timeline element as listed in the planning grid, with the scope it covers when it is a wave.</summary>
-public sealed record PlanRow(Guid Id, PlanItemKind Kind, string Name, DateOnly StartDate, DateOnly? EndDate, string? WaveLabel, string Notes,
-    long Revision, int Included, int ToArbitrate, bool StartsEarly, IReadOnlyList<string> Predecessors);
+public sealed record PlanRow(Guid Id, PlanItemKind Kind, string Name, DateOnly? StartDate, DateOnly? EndDate, string? WaveLabel, string Notes,
+    long Revision, int Included, int ToArbitrate, bool StartsEarly, IReadOnlyList<string> Predecessors, Guid? ParentId = null,
+    string? ParentName = null, string? Owner = null, PlanStatus Status = PlanStatus.NotStarted, int? EffortMinutes = null);
 
 public sealed record UndatedWave(string Label, int Included, int ToArbitrate);
 
@@ -27,29 +29,51 @@ public sealed class PlanningService(IDbContextFactory<ClarityDbContext> factory,
         if (!string.IsNullOrWhiteSpace(page.Search))
         {
             var term = page.Search.Trim();
-            items = items.Where(i => i.Name.Contains(term) || i.WaveLabel != null && i.WaveLabel.Contains(term));
+            items = items.Where(i => i.Name.Contains(term) || i.WaveLabel != null && i.WaveLabel.Contains(term) || i.Owner != null && i.Owner.Contains(term));
         }
+        var all = Items(db, project);
+        // The default order is the outline: each top-level element (by date, undated last, then position) followed by its children.
+        var outlined = from i in items
+                       join p in all on i.ParentId equals p.Id into parents
+                       from p in parents.DefaultIfEmpty()
+                       select new
+                       {
+                           Item = i,
+                           ParentName = p == null ? null : p.Name,
+                           RootUndated = p == null ? i.StartDate == null : p.StartDate == null,
+                           RootStart = p == null ? i.StartDate : p.StartDate,
+                           RootPosition = p == null ? i.Position : p.Position,
+                           RootId = p == null ? i.Id : p.Id,
+                           Child = p != null
+                       };
         var ordered = (page.Sort, page.Descending) switch
         {
-            (nameof(PlanRow.Name), false) => items.OrderBy(i => i.Name),
-            (nameof(PlanRow.Name), true) => items.OrderByDescending(i => i.Name),
-            (nameof(PlanRow.Kind), false) => items.OrderBy(i => i.Kind).ThenBy(i => i.StartDate),
-            (nameof(PlanRow.Kind), true) => items.OrderByDescending(i => i.Kind).ThenBy(i => i.StartDate),
-            (nameof(PlanRow.EndDate), false) => items.OrderBy(i => i.EndDate ?? i.StartDate),
-            (nameof(PlanRow.EndDate), true) => items.OrderByDescending(i => i.EndDate ?? i.StartDate),
-            (_, true) => items.OrderByDescending(i => i.StartDate).ThenByDescending(i => i.Kind),
-            _ => items.OrderBy(i => i.StartDate).ThenBy(i => i.Kind)
+            (nameof(PlanRow.Name), false) => outlined.OrderBy(x => x.Item.Name),
+            (nameof(PlanRow.Name), true) => outlined.OrderByDescending(x => x.Item.Name),
+            (nameof(PlanRow.Kind), false) => outlined.OrderBy(x => x.Item.Kind).ThenBy(x => x.Item.StartDate),
+            (nameof(PlanRow.Kind), true) => outlined.OrderByDescending(x => x.Item.Kind).ThenBy(x => x.Item.StartDate),
+            (nameof(PlanRow.StartDate), false) => outlined.OrderBy(x => x.Item.StartDate == null).ThenBy(x => x.Item.StartDate),
+            (nameof(PlanRow.StartDate), true) => outlined.OrderByDescending(x => x.Item.StartDate),
+            (nameof(PlanRow.EndDate), false) => outlined.OrderBy(x => (x.Item.EndDate ?? x.Item.StartDate) == null)
+                .ThenBy(x => x.Item.EndDate ?? x.Item.StartDate),
+            (nameof(PlanRow.EndDate), true) => outlined.OrderByDescending(x => x.Item.EndDate ?? x.Item.StartDate),
+            (nameof(PlanRow.Owner), false) => outlined.OrderBy(x => x.Item.Owner == null).ThenBy(x => x.Item.Owner),
+            (nameof(PlanRow.Owner), true) => outlined.OrderByDescending(x => x.Item.Owner),
+            (nameof(PlanRow.Status), false) => outlined.OrderBy(x => x.Item.Status),
+            (nameof(PlanRow.Status), true) => outlined.OrderByDescending(x => x.Item.Status),
+            _ => outlined.OrderBy(x => x.RootUndated).ThenBy(x => x.RootStart).ThenBy(x => x.RootPosition).ThenBy(x => x.RootId)
+                .ThenBy(x => x.Child).ThenBy(x => x.Item.Position).ThenBy(x => x.Item.StartDate)
         };
         var decisions = db.ScopeDecisions.Where(d => d.WorkspaceId == project.WorkspaceId && d.ProjectId == project.Id);
         var dependencies = db.PlanDependencies.Where(d => d.WorkspaceId == project.WorkspaceId && d.ProjectId == project.Id);
-        var all = Items(db, project);
-        var loaded = await ordered.ThenBy(i => i.Name).ThenBy(i => i.Id).Skip(page.Start).Take(page.Count).Select(i => new
+        var loaded = await ordered.ThenBy(x => x.Item.Name).ThenBy(x => x.Item.Id).Skip(page.Start).Take(page.Count).Select(x => new
         {
-            Item = i,
-            Included = i.WaveLabel == null ? 0 : decisions.Count(d => d.Wave == i.WaveLabel && d.Value == ScopeValue.Include),
-            ToArbitrate = i.WaveLabel == null ? 0 : decisions.Count(d => d.Wave == i.WaveLabel && d.Value == ScopeValue.ToArbitrate),
-            StartsEarly = dependencies.Any(d => d.SuccessorId == i.Id
-                && all.Any(p => p.Id == d.PredecessorId && (p.EndDate ?? p.StartDate) > i.StartDate))
+            x.Item,
+            x.ParentName,
+            Included = x.Item.WaveLabel == null ? 0 : decisions.Count(d => d.Wave == x.Item.WaveLabel && d.Value == ScopeValue.Include),
+            ToArbitrate = x.Item.WaveLabel == null ? 0 : decisions.Count(d => d.Wave == x.Item.WaveLabel && d.Value == ScopeValue.ToArbitrate),
+            StartsEarly = x.Item.StartDate != null && dependencies.Any(d => d.SuccessorId == x.Item.Id
+                && all.Any(p => p.Id == d.PredecessorId && (p.EndDate ?? p.StartDate) > x.Item.StartDate))
         }).ToListAsync(token);
         var ids = loaded.Select(x => x.Item.Id).ToArray();
         var predecessors = (await (from d in dependencies
@@ -59,7 +83,8 @@ public sealed class PlanningService(IDbContextFactory<ClarityDbContext> factory,
             .ToLookup(x => x.SuccessorId, x => x.Name);
         var rows = loaded.Select(x => new PlanRow(x.Item.Id, x.Item.Kind, x.Item.Name, x.Item.StartDate, x.Item.EndDate, x.Item.WaveLabel,
             x.Item.Notes, x.Item.Revision, x.Included, x.ToArbitrate, x.StartsEarly,
-            predecessors[x.Item.Id].Order(StringComparer.CurrentCulture).ToList())).ToList();
+            predecessors[x.Item.Id].Order(StringComparer.CurrentCulture).ToList(), x.Item.ParentId, x.ParentName, x.Item.Owner, x.Item.Status,
+            x.Item.EffortMinutes)).ToList();
         return new(rows, await items.CountAsync(token));
     }
 
@@ -74,8 +99,9 @@ public sealed class PlanningService(IDbContextFactory<ClarityDbContext> factory,
     {
         var project = await access.RequireAsync(projectId, WorkspaceOperation.Read, token);
         await using var db = await factory.CreateDbContextAsync(token);
-        var items = Items(db, project);
-        var total = await items.CountAsync(token);
+        var total = await Items(db, project).CountAsync(token);
+        // Detailed tasks stay in the chronogramme; the overview names phases, waves and milestones.
+        var items = Items(db, project).Where(i => i.ParentId == null || i.Kind == PlanItemKind.Milestone);
         var current = await items.Where(i => i.StartDate <= today && (i.EndDate ?? i.StartDate) >= today)
             .OrderBy(i => i.StartDate).ThenBy(i => i.Kind).ThenBy(i => i.Name).Take(20).ToListAsync(token);
         var next = await items.Where(i => i.StartDate > today).OrderBy(i => i.StartDate).ThenBy(i => i.Kind).ThenBy(i => i.Name)
@@ -111,10 +137,24 @@ public sealed class PlanningService(IDbContextFactory<ClarityDbContext> factory,
         else if (item.Revision != input.ExpectedRevision) { throw new ConflictException(); }
         if (normalized.WaveLabel is { } wave && await Items(db, project).AnyAsync(x => x.WaveLabel == wave && x.Id != id, token))
         { throw new ConflictException(); }
-        if (item is null)
+        if (normalized.ParentId is { } parentId)
         {
-            item = new PlanItem { Id = id, WorkspaceId = project.WorkspaceId, ProjectId = project.Id, Name = normalized.Name };
-            db.PlanItems.Add(item);
+            var parent = await Items(db, project).SingleOrDefaultAsync(x => x.Id == parentId, token) ?? throw new AccessDeniedException();
+            if (parentId == id || !PlanningRules.CanParent(parent)) { throw new ArgumentException("Invalid timeline parent."); }
+        }
+        if (item is not null && normalized.Kind is PlanItemKind.Task or PlanItemKind.Milestone
+            && await Items(db, project).AnyAsync(x => x.ParentId == id, token))
+        { throw new ArgumentException("A phase with tasks cannot become a task."); }
+        if (item is null || item.ParentId != normalized.ParentId)
+        {
+            var siblings = Items(db, project).Where(x => x.ParentId == normalized.ParentId && x.Id != id);
+            var position = await siblings.AnyAsync(token) ? await siblings.MaxAsync(x => x.Position, token) + 1 : 0;
+            if (item is null)
+            {
+                item = new PlanItem { Id = id, WorkspaceId = project.WorkspaceId, ProjectId = project.Id, Name = normalized.Name };
+                db.PlanItems.Add(item);
+            }
+            item.Position = position;
         }
         item.Kind = normalized.Kind;
         item.Name = normalized.Name;
@@ -122,6 +162,10 @@ public sealed class PlanningService(IDbContextFactory<ClarityDbContext> factory,
         item.StartDate = normalized.StartDate;
         item.EndDate = normalized.EndDate;
         item.WaveLabel = normalized.WaveLabel;
+        item.ParentId = normalized.ParentId;
+        item.Owner = normalized.Owner;
+        item.Status = normalized.Status;
+        item.EffortMinutes = normalized.EffortMinutes;
         item.Revision = input.ExpectedRevision + 1;
         item.OperationId = input.OperationId;
         item.UpdatedAtUtc = DateTimeOffset.UtcNow;
@@ -142,8 +186,15 @@ public sealed class PlanningService(IDbContextFactory<ClarityDbContext> factory,
         // A replayed deletion finds nothing left to delete; an element of another project is indistinguishable from a deleted one.
         if (item is null) { return; }
         if (item.Revision != expectedRevision) { throw new ConflictException(); }
-        db.PlanDependencies.RemoveRange(await db.PlanDependencies.Where(d => d.WorkspaceId == project.WorkspaceId && d.ProjectId == project.Id
-            && (d.PredecessorId == itemId || d.SuccessorId == itemId)).ToListAsync(token));
+        // The tasks and milestones of a phase or wave are deleted with it.
+        var children = await db.PlanItems.Where(x => x.WorkspaceId == project.WorkspaceId && x.ProjectId == project.Id && x.ParentId == itemId)
+            .ToListAsync(token);
+        var removed = children.Select(c => c.Id).Append(itemId).ToList();
+        db.PlanDependencies.RemoveRange(await Dependencies(db, project)
+            .Where(d => removed.Contains(d.PredecessorId) || removed.Contains(d.SuccessorId)).ToListAsync(token));
+        await db.SaveChangesAsync(token);
+        db.PlanItems.RemoveRange(children);
+        await db.SaveChangesAsync(token);
         db.PlanItems.Remove(item);
         Audit(db, project, "PlanItem.Deleted", itemId);
         await db.SaveChangesAsync(token);
@@ -197,6 +248,131 @@ public sealed class PlanningService(IDbContextFactory<ClarityDbContext> factory,
         Audit(db, project, "PlanDependency.Removed", dependencyId);
         await db.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
+    }
+
+    /// <summary>Reads a timeline workbook without saving anything; waves whose label is already planned become phases.</summary>
+    public async Task<PlanImportPreview> PreviewImportAsync(Guid projectId, Stream content, PlanImportOptions options, bool replace,
+        CancellationToken token = default)
+    {
+        var project = await access.RequireAsync(projectId, WorkspaceOperation.Qualify, token);
+        await using var db = await factory.CreateDbContextAsync(token);
+        var preview = PlanImport.Read(await BufferAsync(content, token), options);
+        var planned = replace ? [] : await Items(db, project).Where(i => i.WaveLabel != null).Select(i => i.WaveLabel!).ToListAsync(token);
+        return Resolve(preview, planned);
+    }
+
+    /// <summary>
+    /// Imports a timeline workbook in one transaction, after the same reading as <see cref="PreviewImportAsync"/>. Element identifiers derive
+    /// from <paramref name="operationId"/>, so a replayed import changes nothing. <paramref name="replace"/> first deletes the existing
+    /// elements and dependencies of the project.
+    /// </summary>
+    public async Task<int> ImportAsync(Guid projectId, Guid operationId, Stream content, PlanImportOptions options, bool replace,
+        CancellationToken token = default)
+    {
+        var project = await access.RequireAsync(projectId, WorkspaceOperation.Qualify, token);
+        if (operationId == Guid.Empty) { throw new ArgumentException("Invalid timeline operation."); }
+        var read = PlanImport.Read(await BufferAsync(content, token), options);
+        await using var db = await factory.CreateDbContextAsync(token);
+        await using var transaction = await db.Database.BeginTransactionAsync(token);
+        await InventoryMatching.LockProjectAsync(db, project, token);
+        var first = ImportedId(operationId, 0);
+        var replay = await db.PlanItems.AsNoTracking().Where(x => x.WorkspaceId == project.WorkspaceId && x.OperationId == operationId)
+            .Select(x => new { x.ProjectId }).FirstOrDefaultAsync(token);
+        if (replay is not null)
+        {
+            if (replay.ProjectId != project.Id) { throw new ConflictException(); }
+            return await Items(db, project).CountAsync(x => x.OperationId == operationId, token);
+        }
+        if (await db.PlanItems.AnyAsync(x => x.WorkspaceId == project.WorkspaceId && x.Id == first, token)) { throw new ConflictException(); }
+        if (replace)
+        {
+            db.PlanDependencies.RemoveRange(await Dependencies(db, project).ToListAsync(token));
+            await db.SaveChangesAsync(token);
+            var existing = await db.PlanItems.Where(x => x.WorkspaceId == project.WorkspaceId && x.ProjectId == project.Id).ToListAsync(token);
+            db.PlanItems.RemoveRange(existing.Where(x => x.ParentId is not null));
+            await db.SaveChangesAsync(token);
+            db.PlanItems.RemoveRange(existing.Where(x => x.ParentId is null));
+            await db.SaveChangesAsync(token);
+        }
+        var planned = await Items(db, project).Where(i => i.WaveLabel != null).Select(i => i.WaveLabel!).ToListAsync(token);
+        var preview = Resolve(read, planned);
+        if (preview.Rows.Count == 0) { throw new ContractException("PlanEmptyWorkbook", "planning.xlsx"); }
+        if (await Items(db, project).CountAsync(token) + preview.Rows.Count > PlanningRules.MaxItems)
+        { throw new ContractException("PlanTooManyItems", "planning.xlsx"); }
+        var rootPosition = await Items(db, project).Where(x => x.ParentId == null).Select(x => (int?)x.Position).MaxAsync(token) is { } max ? max + 1 : 0;
+        var positions = new Dictionary<int, int>();
+        var now = DateTimeOffset.UtcNow;
+        for (var i = 0; i < preview.Rows.Count; i++)
+        {
+            var row = preview.Rows[i];
+            var input = PlanningRules.Normalize(row.Item with { ParentId = row.Parent is { } p ? ImportedId(operationId, p) : null });
+            var position = row.Parent is { } parent ? positions[parent] = positions.GetValueOrDefault(parent) + 1 : rootPosition++;
+            db.PlanItems.Add(new PlanItem
+            {
+                Id = ImportedId(operationId, i),
+                WorkspaceId = project.WorkspaceId,
+                ProjectId = project.Id,
+                Kind = input.Kind,
+                Name = input.Name,
+                Notes = input.Notes ?? "",
+                StartDate = input.StartDate,
+                EndDate = input.EndDate,
+                WaveLabel = input.WaveLabel,
+                ParentId = input.ParentId,
+                Owner = input.Owner,
+                Status = input.Status,
+                EffortMinutes = input.EffortMinutes,
+                Position = position,
+                Revision = 1,
+                OperationId = operationId,
+                UpdatedAtUtc = now
+            });
+        }
+        Audit(db, project, replace ? "Plan.Replaced" : "Plan.Imported", operationId);
+        await db.SaveChangesAsync(token);
+        await transaction.CommitAsync(token);
+        return preview.Rows.Count;
+    }
+
+    /// <summary>A stable identifier for the element at <paramref name="index"/> of an import, so replays are recognized.</summary>
+    internal static Guid ImportedId(Guid operationId, int index)
+    {
+        Span<byte> source = stackalloc byte[20];
+        operationId.TryWriteBytes(source);
+        BitConverter.TryWriteBytes(source[16..], index);
+        var hash = System.Security.Cryptography.SHA256.HashData(source);
+        hash[7] = (byte)(hash[7] & 0x0F | 0x50);
+        hash[8] = (byte)(hash[8] & 0x3F | 0x80);
+        return new Guid(hash.AsSpan(0, 16));
+    }
+
+    private static PlanImportPreview Resolve(PlanImportPreview preview, IReadOnlyCollection<string> planned)
+    {
+        if (planned.Count == 0) { return preview; }
+        var taken = planned.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var warnings = preview.Warnings.ToList();
+        var rows = preview.Rows.Select(r =>
+        {
+            if (r.Item.WaveLabel is not { } wave || !taken.Contains(wave)) { return r; }
+            warnings.Add(new(r.Line, PlanImportIssue.WaveRenamed, wave));
+            return r with { Item = r.Item with { Kind = PlanItemKind.Phase, WaveLabel = null } };
+        }).ToList();
+        return preview with { Rows = rows, Warnings = warnings };
+    }
+
+    private static async Task<MemoryStream> BufferAsync(Stream content, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        var buffer = new MemoryStream();
+        var chunk = new byte[81920];
+        int read;
+        while ((read = await content.ReadAsync(chunk, token)) > 0)
+        {
+            if (buffer.Length + read > PlanImport.MaxBytes) { throw new ContractException("PlanFileTooLarge", "planning.xlsx"); }
+            buffer.Write(chunk, 0, read);
+        }
+        buffer.Position = 0;
+        return buffer;
     }
 
     internal static async Task<PlanState> StateAsync(ClarityDbContext db, Project project, CancellationToken token)

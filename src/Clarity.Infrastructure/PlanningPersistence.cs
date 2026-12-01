@@ -14,7 +14,10 @@ public sealed partial class ClarityDbContext
         item.HasOne<Project>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.ProjectId })
             .HasPrincipalKey(x => new { x.WorkspaceId, x.Id }).OnDelete(DeleteBehavior.NoAction);
         item.HasAlternateKey(x => new { x.WorkspaceId, x.ProjectId, x.Id });
-        item.Property(x => x.Name).HasMaxLength(200);
+        item.HasOne<PlanItem>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.ProjectId, x.ParentId })
+            .HasPrincipalKey(x => new { x.WorkspaceId, x.ProjectId, x.Id }).OnDelete(DeleteBehavior.NoAction);
+        item.Property(x => x.Name).HasMaxLength(PlanningRules.MaxName);
+        item.Property(x => x.Owner).HasMaxLength(PlanningRules.MaxOwner);
         item.Property(x => x.Notes).HasMaxLength(PlanningRules.MaxNotes);
         item.Property(x => x.WaveLabel).HasMaxLength(100);
         item.Property(x => x.Revision).IsConcurrencyToken();

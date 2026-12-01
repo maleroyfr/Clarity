@@ -85,8 +85,11 @@ public sealed class ExportTests
         var date = new DateTimeOffset(2026, 2, 1, 8, 30, 0, TimeSpan.Zero);
         var header = new ExportHeader("Synthetic audit", ProjectScenario.TenantToTenant, EnvironmentRole.Source, [], "author", date, date,
             new string('a', 64));
-        ExportPlanRow[] plan = [new(PlanItemKind.Wave, "Pilote", new(2026, 3, 2), new(2026, 3, 13), "Vague 1", "Cadrage", 12, 3, FormulaReason),
-            new(PlanItemKind.Milestone, "Go", new(2026, 3, 16), null, null, "", null, null, "")];
+        ExportPlanRow[] plan = [new(PlanItemKind.Wave, "Pilote", new(2026, 3, 2), new(2026, 3, 13), "Vague 1", "Cadrage", 12, 3, FormulaReason,
+                SpanStart: new(2026, 3, 2), SpanEnd: new(2026, 3, 13)),
+            new(PlanItemKind.Task, "Bascule", new(2026, 3, 4), new(2026, 3, 5), null, "", null, null, "", "Pilote", "Equipe A",
+                PlanStatus.InProgress, 90, new(2026, 3, 4), new(2026, 3, 5)),
+            new(PlanItemKind.Milestone, "Go", new(2026, 3, 16), null, null, "", null, null, "", SpanStart: new(2026, 3, 16))];
         var text = new KeyText();
 
         using var stream = new MemoryStream();
@@ -94,20 +97,36 @@ public sealed class ExportTests
         stream.Position = 0;
         using var workbook = new XLWorkbook(stream);
         var sheet = workbook.Worksheet("Export_Sheet_Planning");
-        sheet.Row(1).Cells(1, 9).Select(c => c.GetString()).ShouldBe(["Export_Col_PlanKind", "Export_Col_DisplayName", "Export_Col_PlanStart",
-            "Export_Col_PlanEnd", "Export_Col_Wave", "Export_Col_PlanIncluded", "Export_Col_PlanToArbitrate", "Export_Col_PlanPredecessors",
-            "Export_Col_Notes"]);
-        sheet.Row(2).Cells(1, 8).Select(c => c.GetString()).ShouldBe(["PlanKind_Wave", "Pilote", "2026-03-02", "2026-03-13", "Vague 1", "12", "3",
-            "Cadrage"]);
-        (sheet.Cell(2, 9).HasFormula, sheet.Cell(2, 9).Style.IncludeQuotePrefix).ShouldBe((false, true));
-        sheet.Row(3).Cells(4, 7).ShouldAllBe(c => c.IsEmpty());
+        sheet.Row(1).Cells(1, 13).Select(c => c.GetString()).ShouldBe(["Export_Col_PlanKind", "Export_Col_DisplayName", "Export_Col_PlanParent",
+            "Export_Col_PlanStart", "Export_Col_PlanEnd", "Export_Col_Wave", "Export_Col_PlanOwner", "Export_Col_PlanStatus", "Export_Col_PlanEffort",
+            "Export_Col_PlanIncluded", "Export_Col_PlanToArbitrate", "Export_Col_PlanPredecessors", "Export_Col_Notes"]);
+        sheet.Row(2).Cells(1, 12).Select(c => c.GetString()).ShouldBe(["PlanKind_Wave", "Pilote", "", "2026-03-02", "2026-03-13", "Vague 1", "",
+            "PlanStatus_NotStarted", "", "12", "3", "Cadrage"]);
+        (sheet.Cell(2, 13).HasFormula, sheet.Cell(2, 13).Style.IncludeQuotePrefix).ShouldBe((false, true));
+        sheet.Row(3).Cells(1, 9).Select(c => c.GetString()).ShouldBe(["PlanKind_Task", "Bascule", "Pilote", "2026-03-04", "2026-03-05", "",
+            "Equipe A", "PlanStatus_InProgress", "1:30"]);
+        sheet.Row(4).Cells(5, 5).ShouldAllBe(c => c.IsEmpty());
 
+        // Working days from Monday 2 March to Monday 16 March, under their ISO weeks, with each period filled.
+        var gantt = workbook.Worksheet("Export_Sheet_Gantt");
+        gantt.Row(2).Cells(1, 3).Select(c => c.GetString()).ShouldBe(["Export_Col_DisplayName", "Export_Col_PlanOwner", "Export_Col_PlanStatus"]);
+        var days = gantt.Row(2).CellsUsed().Skip(3).ToList();
+        days.Count.ShouldBe(11);
+        gantt.Cell(1, 4).IsMerged().ShouldBeTrue();
+        Filled(gantt, 3).ShouldBe(Enumerable.Range(4, 10));
+        Filled(gantt, 4).ShouldBe([6, 7]);
+        Filled(gantt, 5).ShouldBe([14]);
+        gantt.Cell(5, 14).GetString().ShouldBe("\u25C6");
+        gantt.Cell(4, 1).GetString().ShouldBe("  Bascule");
         using var empty = new MemoryStream();
         ExportWriter.WriteWorkbook(new ExportDocument(header, [], [], [], [], [], []), text, empty);
         empty.Position = 0;
         using var withoutPlan = new XLWorkbook(empty);
         withoutPlan.Worksheets.Select(w => w.Name).ShouldNotContain("Export_Sheet_Planning");
     }
+
+    private static IEnumerable<int> Filled(IXLWorksheet sheet, int row) =>
+        sheet.Row(row).Cells(4, 40).Where(c => c.Style.Fill.PatternType == XLFillPatternValues.Solid).Select(c => c.Address.ColumnNumber).ToList();
 
     [SqlFact]
     [Trait("Recette", "R09")]

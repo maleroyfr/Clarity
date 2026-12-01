@@ -1554,7 +1554,7 @@
   <data name="Dossier_ChooseTarget" xml:space="preserve"><value>Environnement cible</value></data>
   <data name="Dossier_ChooseTargetHint" xml:space="preserve"><value>Sélectionnez une cible déclarée. Le dossier contient les preuves disponibles et les points à examiner, sans script ni confirmation de réussite.</value></data>
   <data name="Planning" xml:space="preserve"><value>Planning</value></data>
-  <data name="PlanHelp" xml:space="preserve"><value>Phases, vagues datées et jalons du projet. Une vague reprend le libellé utilisé dans les décisions de périmètre.</value></data>
+  <data name="PlanHelp" xml:space="preserve"><value>Phases, tâches, vagues datées et jalons du projet. Une vague reprend le libellé utilisé dans les décisions de périmètre.</value></data>
   <data name="PlanKind" xml:space="preserve"><value>Type</value></data>
   <data name="PlanKind_Phase" xml:space="preserve"><value>Phase</value></data>
   <data name="PlanKind_Wave" xml:space="preserve"><value>Vague</value></data>
@@ -1600,4 +1600,62 @@
   <data name="Export_Col_PlanToArbitrate" xml:space="preserve"><value>Objets à arbitrer</value></data>
   <data name="Export_Col_Notes" xml:space="preserve"><value>Notes</value></data>
   <data name="PlanChoosePredecessor" xml:space="preserve"><value>Choisir un élément</value></data>
+  <data name="PlanKind_Task" xml:space="preserve"><value>Tâche</value></data>
+  <data name="PlanParent" xml:space="preserve"><value>Phase</value></data>
+  <data name="PlanChooseParent" xml:space="preserve"><value>Choisir une phase</value></data>
+  <data name="PlanNoParent" xml:space="preserve"><value>Aucune phase</value></data>
+  <data name="PlanOwner" xml:space="preserve"><value>Responsable</value></data>
+  <data name="PlanStatus" xml:space="preserve"><value>État</value></data>
+  <data name="PlanStatus_NotStarted" xml:space="preserve"><value>À faire</value></data>
+  <data name="PlanStatus_InProgress" xml:space="preserve"><value>En cours</value></data>
+  <data name="PlanStatus_Done" xml:space="preserve"><value>Terminé</value></data>
+  <data name="PlanStatus_Blocked" xml:space="preserve"><value>Bloqué</value></data>
+  <data name="PlanEffort" xml:space="preserve"><value>Durée</value></data>
+  <data name="PlanDeleteConfirmChildren" xml:space="preserve"><value>L'élément, ses {0} éléments rattachés et leurs dépendances seront supprimés du planning. Les décisions de périmètre ne sont pas modifiées.</value></data>
+  <data name="PlanView" xml:space="preserve"><value>Affichage du planning</value></data>
+  <data name="PlanView_List" xml:space="preserve"><value>Liste</value></data>
+  <data name="PlanView_Gantt" xml:space="preserve"><value>Gantt</value></data>
+  <data name="PlanGantt" xml:space="preserve"><value>Diagramme de Gantt</value></data>
+  <data name="PlanGanttEmpty" xml:space="preserve"><value>Datez des phases, tâches, vagues ou jalons pour les voir sur le diagramme.</value></data>
+  <data name="PlanGanttTooWide" xml:space="preserve"><value>Période trop longue pour cette échelle. Choisissez une échelle plus large.</value></data>
+  <data name="PlanScale" xml:space="preserve"><value>Échelle</value></data>
+  <data name="PlanScale_Day" xml:space="preserve"><value>Jours</value></data>
+  <data name="PlanScale_Week" xml:space="preserve"><value>Semaines</value></data>
+  <data name="PlanScale_Month" xml:space="preserve"><value>Mois</value></data>
+  <data name="PlanPeriod" xml:space="preserve"><value>Période</value></data>
+  <data name="PlanPeriodValue" xml:space="preserve"><value>du {0} au {1}</value></data>
+  <data name="PlanImport" xml:space="preserve"><value>Importer un chronogramme</value></data>
+  <data name="PlanImportFormats" xml:space="preserve"><value>Classeur Excel (.xlsx) : Gantt par semaines ou liste de tâches.</value></data>
+  <data name="PlanImportHelp" xml:space="preserve"><value>Les lignes en gras ou la colonne Tâches ouvrent une phase. Les cellules colorées sous les semaines (S16, S17...) donnent les dates. Les formules ne sont pas recalculées et les dépendances ne sont pas importées. Taille maximale : 5 Mio.</value></data>
+  <data name="PlanImportYear" xml:space="preserve"><value>Année de la première semaine</value></data>
+  <data name="PlanImportSheet" xml:space="preserve"><value>Feuille</value></data>
+  <data name="PlanImportReplace" xml:space="preserve"><value>Remplacer le planning existant</value></data>
+  <data name="PlanImportReplaceWarning" xml:space="preserve"><value>Tous les éléments et dépendances actuels du planning seront supprimés.</value></data>
+  <data name="PlanImportChoose" xml:space="preserve"><value>Choisir un fichier</value></data>
+  <data name="PlanImportPreview" xml:space="preserve"><value>Aperçu</value></data>
+  <data name="PlanImportCounts" xml:space="preserve"><value>{0} phases ou éléments principaux · {1} tâches ou jalons rattachés</value></data>
+  <data name="PlanImportWarnings" xml:space="preserve"><value>{0} points à vérifier</value></data>
+  <data name="PlanImportLine" xml:space="preserve"><value>Ligne {0} : {1}</value></data>
+  <data name="PlanImportConfirm" xml:space="preserve"><value>Importer</value></data>
+  <data name="PlanImported" xml:space="preserve"><value>{0} éléments importés.</value></data>
+  <data name="PlanImportIssue_DefaultPhase" xml:space="preserve"><value>Tâches sans phase regroupées sous « {0} ».</value></data>
+  <data name="PlanImportIssue_UnknownStatus" xml:space="preserve"><value>État non reconnu « {0} », À faire retenu.</value></data>
+  <data name="PlanImportIssue_UnreadableEffort" xml:space="preserve"><value>Durée illisible « {0} », ignorée.</value></data>
+  <data name="PlanImportIssue_UnreadableDate" xml:space="preserve"><value>Date illisible ou incohérente, corrigée ou ignorée.</value></data>
+  <data name="PlanImportIssue_Truncated" xml:space="preserve"><value>Texte trop long, tronqué.</value></data>
+  <data name="PlanImportIssue_AmbiguousWeek" xml:space="preserve"><value>Numéros de semaine sans année : vérifiez l'année de la première semaine.</value></data>
+  <data name="PlanImportIssue_WaveWithoutDates" xml:space="preserve"><value>Vague « {0} » sans dates ou libellé, importée comme phase.</value></data>
+  <data name="PlanImportIssue_UnknownParent" xml:space="preserve"><value>Phase « {0} » introuvable, élément importé sans phase.</value></data>
+  <data name="PlanImportIssue_TooManyRows" xml:space="preserve"><value>Limite de lignes atteinte, la suite est ignorée.</value></data>
+  <data name="PlanImportIssue_WaveRenamed" xml:space="preserve"><value>Vague « {0} » déjà planifiée, importée comme phase.</value></data>
+  <data name="ImportError_PlanWorkbook" xml:space="preserve"><value>Le fichier n'est pas un classeur Excel (.xlsx) lisible.</value></data>
+  <data name="ImportError_PlanSheet" xml:space="preserve"><value>Aucune feuille ne contient d'en-tête de chronogramme reconnu (Tâche, Début, Fin, Responsable...).</value></data>
+  <data name="ImportError_PlanFileTooLarge" xml:space="preserve"><value>Le classeur dépasse la taille maximale acceptée (5 Mio).</value></data>
+  <data name="ImportError_PlanEmptyWorkbook" xml:space="preserve"><value>Le classeur ne contient aucun élément à importer.</value></data>
+  <data name="ImportError_PlanTooManyItems" xml:space="preserve"><value>Le planning dépasserait 500 éléments. Utilisez Remplacer ou réduisez le classeur.</value></data>
+  <data name="Export_Col_PlanParent" xml:space="preserve"><value>Phase</value></data>
+  <data name="Export_Col_PlanOwner" xml:space="preserve"><value>Responsable</value></data>
+  <data name="Export_Col_PlanStatus" xml:space="preserve"><value>État</value></data>
+  <data name="Export_Col_PlanEffort" xml:space="preserve"><value>Durée</value></data>
+  <data name="Export_Sheet_Gantt" xml:space="preserve"><value>Gantt</value></data>
 </root>

@@ -71,6 +71,71 @@ public class PlanningRulesTests
     }
 
     [Fact]
+    public void TasksBelongToAGroupAndLastOneDayWithoutAnEnd()
+    {
+        var phase = Guid.NewGuid();
+        var task = PlanningRules.Normalize(new(PlanItemKind.Task, " Bascule ", Start, null, "Vague 1", null, phase, "  Equipe  A ",
+            PlanStatus.InProgress, 90));
+        task.ShouldBe(new(PlanItemKind.Task, "Bascule", Start, Start, null, "", phase, "Equipe A", PlanStatus.InProgress, 90));
+        PlanningRules.Normalize(new(PlanItemKind.Task, "Runbook", null, null, null, null, phase)).EndDate.ShouldBeNull();
+        PlanningRules.Normalize(new(PlanItemKind.Phase, "Cadrage", null, null, null, null, phase)).ParentId.ShouldBeNull();
+        Should.Throw<ArgumentException>(() => PlanningRules.Normalize(new(PlanItemKind.Task, "Orpheline", Start, null, null, null)));
+        Should.Throw<ArgumentException>(() => PlanningRules.Normalize(new(PlanItemKind.Task, "Fin seule", null, Start, null, null, phase)));
+        Should.Throw<ArgumentException>(() => PlanningRules.Normalize(new(PlanItemKind.Task, "Longue", null, null, null, null, phase,
+            EffortMinutes: PlanningRules.MaxEffortMinutes + 1)));
+    }
+
+    [Theory]
+    [InlineData("0:05", 5)]
+    [InlineData("4:00", 240)]
+    [InlineData("1h30", 90)]
+    [InlineData("2 h", 120)]
+    [InlineData("45 min", 45)]
+    [InlineData("75", 75)]
+    public void EffortsReadRunbookNotations(string text, int minutes)
+    {
+        PlanningRules.TryParseEffort(text, out var parsed).ShouldBeTrue();
+        parsed.ShouldBe(minutes);
+        PlanningRules.TryParseEffort(PlanningRules.FormatEffort(parsed), out var roundTrip).ShouldBeTrue();
+        roundTrip.ShouldBe(minutes);
+    }
+
+    [Theory]
+    [InlineData("1:75")]
+    [InlineData("demain")]
+    [InlineData("-5")]
+    public void EffortsRejectUnreadableText(string text) => PlanningRules.TryParseEffort(text, out _).ShouldBeFalse();
+
+    [Fact]
+    public void CalendarListsWorkingDaysUnderIsoWeeksAndLocatesPeriods()
+    {
+        var french = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+        var days = PlanCalendar.Columns(new(2026, 4, 15), new(2026, 4, 21), PlanScale.Day, french)!;
+        days.Select(d => d.Label).ShouldBe(["L", "M", "M", "J", "V", "L", "M"]);
+        days.Select(d => d.Group).Distinct().ShouldBe(["S16", "S17"]);
+        PlanCalendar.Locate(days, new(2026, 4, 18), new(2026, 4, 19)).ShouldBe((5, 5));
+        PlanCalendar.Locate(days, new(2026, 4, 14), new(2026, 4, 20)).ShouldBe((1, 5));
+
+        var weeks = PlanCalendar.Columns(new(2026, 4, 15), new(2026, 6, 30), PlanScale.Week, french)!;
+        (weeks[0].Label, weeks[0].Start, weeks[^1].Label).ShouldBe(("S16", new DateOnly(2026, 4, 13), "S27"));
+        PlanCalendar.Columns(new(2026, 1, 1), new(2028, 1, 1), PlanScale.Day, french).ShouldBeNull();
+    }
+
+    [Fact]
+    public void OutlineListsGroupsByDateEachFollowedByItsTasks()
+    {
+        var late = Item(PlanItemKind.Phase, "Bascule", Start.AddDays(10), Start.AddDays(12));
+        var early = Item(PlanItemKind.Phase, "Cadrage", Start, Start.AddDays(4));
+        var second = Item(PlanItemKind.Task, "Atelier", Start.AddDays(1), null);
+        var first = Item(PlanItemKind.Task, "Kickoff", Start.AddDays(2), null);
+        second.ParentId = first.ParentId = early.Id;
+        (first.Position, second.Position) = (0, 1);
+        PlanningRules.Outline([second, late, first, early]).ShouldBe([early, first, second, late]);
+        var undated = Item(PlanItemKind.Phase, "Vide", Start, null);
+        undated.StartDate = null;
+        PlanningRules.Span(undated, [first, second]).ShouldBe((Start.AddDays(1), Start.AddDays(2)));
+    }
+    [Fact]
     public void ModelValidationRejectsUnnormalizedItemsAndSelfDependencies()
     {
         var item = Item(PlanItemKind.Phase, "Cadrage", Start, Start.AddDays(1));

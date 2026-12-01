@@ -21,9 +21,14 @@ public partial class _20261201082910_ProjectPlanning : Migration
                 Kind = table.Column<int>(type: "int", nullable: false),
                 Name = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
                 Notes = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: false),
-                StartDate = table.Column<DateOnly>(type: "date", nullable: false),
+                StartDate = table.Column<DateOnly>(type: "date", nullable: true),
                 EndDate = table.Column<DateOnly>(type: "date", nullable: true),
                 WaveLabel = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
+                ParentId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
+                Owner = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
+                Status = table.Column<int>(type: "int", nullable: false),
+                EffortMinutes = table.Column<int>(type: "int", nullable: true),
+                Position = table.Column<int>(type: "int", nullable: false),
                 Revision = table.Column<long>(type: "bigint", nullable: false),
                 OperationId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                 UpdatedAtUtc = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false)
@@ -37,6 +42,11 @@ public partial class _20261201082910_ProjectPlanning : Migration
                     column: x => x.WorkspaceId,
                     principalTable: "ClientWorkspaces",
                     principalColumn: "Id");
+                table.ForeignKey(
+                    name: "FK_PlanItems_PlanItems_WorkspaceId_ProjectId_ParentId",
+                    columns: x => new { x.WorkspaceId, x.ProjectId, x.ParentId },
+                    principalTable: "PlanItems",
+                    principalColumns: new[] { "WorkspaceId", "ProjectId", "Id" });
                 table.ForeignKey(
                     name: "FK_PlanItems_Projects_WorkspaceId_ProjectId",
                     columns: x => new { x.WorkspaceId, x.ProjectId },
@@ -84,6 +94,11 @@ public partial class _20261201082910_ProjectPlanning : Migration
             name: "IX_PlanDependencies_WorkspaceId_ProjectId_SuccessorId",
             table: "PlanDependencies",
             columns: new[] { "WorkspaceId", "ProjectId", "SuccessorId" });
+
+        migrationBuilder.CreateIndex(
+            name: "IX_PlanItems_WorkspaceId_ProjectId_ParentId",
+            table: "PlanItems",
+            columns: new[] { "WorkspaceId", "ProjectId", "ParentId" });
 
         migrationBuilder.CreateIndex(
             name: "IX_PlanItems_WorkspaceId_ProjectId_StartDate",

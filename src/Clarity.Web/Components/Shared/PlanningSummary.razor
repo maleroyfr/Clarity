@@ -11,7 +11,7 @@
                 @Text["PlanCurrent"] : @(snapshot.Current.Count == 0 ? Text["PlanNothingCurrent"].Value : string.Join(", ", snapshot.Current.Select(Label)))
             </FluentText>
             <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">
-                @Text["PlanNext"] : @(snapshot.Next is { } next ? $"{Label(next)} · {next.StartDate.ToString("d")}" : Text["PlanNothingNext"].Value)
+                @Text["PlanNext"] : @(snapshot.Next is { } next ? $"{Label(next)} · {next.StartDate:d}" : Text["PlanNothingNext"].Value)
             </FluentText>
             <FluentLink Href="@($"/projects/{ProjectId}/planning")">@Text["PlanOpen"] · @Text["PlanItemsCount", snapshot.Total]</FluentLink>
         </FluentStack>

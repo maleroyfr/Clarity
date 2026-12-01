@@ -28,6 +28,8 @@ public sealed class RetentionDeletionTests
             {
                 var principal = key.PrincipalEntityType.ClrType;
                 if (DeletionJobHandler.WorkspaceLevel.Contains(principal)) { continue; }
+                // A self reference (tasks under their phase) is ordered inside its own step.
+                if (principal == entity.ClrType) { continue; }
                 DeletionJobHandler.WorkspaceLevel.ShouldNotContain(entity.ClrType, $"{entity.ClrType.Name} must not reference project data");
                 order.IndexOf(principal).ShouldBeGreaterThan(order.IndexOf(entity.ClrType),
                     $"{entity.ClrType.Name} must be deleted before {principal.Name}");

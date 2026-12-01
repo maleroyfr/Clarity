@@ -359,13 +359,16 @@ internal static class ExportReader
             .Select(g => new { g.Key, Included = g.Count(d => d.Value == ScopeValue.Include), ToArbitrate = g.Count(d => d.Value == ScopeValue.ToArbitrate) })
             .ToDictionaryAsync(g => g.Key, token);
         var names = state.Items.ToDictionary(i => i.Id, i => i.Name);
-        return state.Items.Select(i =>
+        var children = state.Items.Where(i => i.ParentId is not null).ToLookup(i => i.ParentId!.Value);
+        return PlanningRules.Outline(state.Items).Select(i =>
         {
             var wave = i.WaveLabel is { } label ? counts.GetValueOrDefault(label) : null;
             var predecessors = string.Join(", ", state.Dependencies.Where(d => d.SuccessorId == i.Id)
                 .Select(d => names.GetValueOrDefault(d.PredecessorId)).OfType<string>().Order(StringComparer.Ordinal));
+            var span = PlanningRules.Span(i, children[i.Id]);
             return new ExportPlanRow(i.Kind, i.Name, i.StartDate, i.EndDate, i.WaveLabel, predecessors,
-                i.WaveLabel is null ? null : wave?.Included ?? 0, i.WaveLabel is null ? null : wave?.ToArbitrate ?? 0, i.Notes);
+                i.WaveLabel is null ? null : wave?.Included ?? 0, i.WaveLabel is null ? null : wave?.ToArbitrate ?? 0, i.Notes,
+                i.ParentId is { } parent ? names.GetValueOrDefault(parent) : null, i.Owner, i.Status, i.EffortMinutes, span?.Start, span?.End);
         }).ToList();
     }
 

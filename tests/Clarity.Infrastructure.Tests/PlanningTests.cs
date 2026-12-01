@@ -101,9 +101,69 @@ public sealed class PlanningTests
         using var workbook = new XLWorkbook(stream);
         var rows = workbook.Worksheet("Export_Sheet_Planning").RowsUsed(XLCellsUsedOptions.Contents).Skip(1).ToList();
         rows.Select(r => r.Cell(2).GetString()).ShouldBe(["Cadrage", "Pilote"]);
-        rows[1].Cells(5, 9).Select(c => c.GetString()).ShouldBe(["Vague 1", "1", "0", "Cadrage", "=1+1"]);
-        rows[1].Cell(9).HasFormula.ShouldBeFalse();
+        rows[1].Cell(6).GetString().ShouldBe("Vague 1");
+        rows[1].Cells(10, 13).Select(c => c.GetString()).ShouldBe(["1", "0", "Cadrage", "=1+1"]);
+        rows[1].Cell(13).HasFormula.ShouldBeFalse();
     }
 
+    [SqlFact]
+    public async Task WorkbookImportIsReplayableReplacesOnRequestAndKeepsTasksOutOfTheOverview()
+    {
+        await using var fixture = await DiscoveryFixture.CreateAsync();
+        var project = fixture.Project.Id;
+        var plan = Service(fixture);
+        var manual = await plan.SaveAsync(project, new(Guid.NewGuid(), null, 0, new(PlanItemKind.Wave, "Pilote", Start, Start.AddDays(4),
+            "Vague 1", null)));
+        var options = new PlanImportOptions(null, 2026);
+
+        var preview = await plan.PreviewImportAsync(project, Runbook(), options, replace: false);
+        preview.Rows.Select(r => (r.Item.Kind, r.Item.Name)).ShouldBe([(PlanItemKind.Phase, "Cadrage"), (PlanItemKind.Task, "Kick-off"),
+            (PlanItemKind.Task, "Atelier")]);
+        (await plan.ReadAsync(project)).Items.Count.ShouldBe(1);
+
+        var operation = Guid.NewGuid();
+        (await plan.ImportAsync(project, operation, Runbook(), options, replace: false)).ShouldBe(3);
+        (await plan.ImportAsync(project, operation, Runbook(), options, replace: false)).ShouldBe(3);
+        var items = (await plan.ReadAsync(project)).Items;
+        items.Count.ShouldBe(4);
+        var phase = items.Single(i => i.Name == "Cadrage");
+        items.Where(i => i.Kind == PlanItemKind.Task).ShouldAllBe(i => i.ParentId == phase.Id);
+        items.Single(i => i.Name == "Kick-off").ShouldSatisfyAllConditions(
+            i => i.Owner.ShouldBe("Equipe A"), i => i.Status.ShouldBe(PlanStatus.Done), i => i.EffortMinutes.ShouldBe(90));
+        var snapshot = await plan.SnapshotAsync(project, Start.AddDays(1));
+        (snapshot.Current.Select(i => i.Id).Single(), snapshot.Total).ShouldBe((manual, 4));
+
+        await plan.DeleteAsync(project, phase.Id, phase.Revision);
+        (await plan.ReadAsync(project)).Items.Select(i => i.Id).ShouldBe([manual]);
+
+        (await plan.ImportAsync(project, Guid.NewGuid(), Runbook(), options, replace: true)).ShouldBe(3);
+        (await plan.ReadAsync(project)).Items.ShouldNotContain(i => i.Id == manual);
+        await using (var db = await fixture.Factory.CreateDbContextAsync())
+        {
+            (await db.AuditEvents.CountAsync(a => a.Action == "Plan.Imported")).ShouldBe(1);
+            (await db.AuditEvents.CountAsync(a => a.Action == "Plan.Replaced")).ShouldBe(1);
+            await db.Members.ExecuteUpdateAsync(update => update.SetProperty(x => x.Role, WorkspaceRole.Reader));
+        }
+        await Should.ThrowAsync<AccessDeniedException>(() => plan.ImportAsync(project, Guid.NewGuid(), Runbook(), options, replace: false));
+        await Should.ThrowAsync<AccessDeniedException>(() => plan.PreviewImportAsync(project, Runbook(), options, replace: false));
+    }
+
+    private static MemoryStream Runbook()
+    {
+        using var workbook = new XLWorkbook();
+        var sheet = workbook.AddWorksheet("Runbook");
+        string[] headers = ["Tasks", "Actions", "Who", "Status", "Duration"];
+        for (var i = 0; i < headers.Length; i++) { sheet.Cell(1, i + 1).Value = headers[i]; }
+        sheet.Cell(2, 1).Value = "Cadrage";
+        sheet.Cell(2, 2).Value = "Kick-off";
+        sheet.Cell(2, 3).Value = "Equipe A";
+        sheet.Cell(2, 4).Value = "Fait";
+        sheet.Cell(2, 5).Value = "1:30";
+        sheet.Cell(3, 2).Value = "Atelier";
+        var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        stream.Position = 0;
+        return stream;
+    }
     internal static PlanningService Service(DiscoveryFixture fixture) => new(fixture.Factory, fixture.Access, fixture.Scope);
 }
