@@ -12,6 +12,7 @@ public sealed partial class ClarityDbContext
         var assessment = DiscoveryOwned<Assessment>(model);
         assessment.Property(x => x.Reason).HasMaxLength(1000);
         assessment.Property(x => x.EvidenceReference).HasMaxLength(1000);
+        assessment.Property(x => x.ResponsibleOwner).HasMaxLength(200);
         assessment.Property(x => x.MetadataFingerprint).HasMaxLength(64).IsUnicode(false);
         assessment.HasIndex(x => new { x.WorkspaceId, x.ProjectId, x.ObjectId, x.Kind, x.Revision }).IsUnique();
         assessment.HasOne<ProjectEnvironment>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.ProjectId, x.EnvironmentId })

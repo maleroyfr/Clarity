@@ -64,9 +64,14 @@ public sealed class SsoQualificationTests
         {
             var url = $"/projects/{project}/inventory?object={item}";
             var html = WebUtility.HtmlDecode(await consultant.GetStringAsync(url, TestContext.Current.CancellationToken));
+            html.ShouldContain("Priorité applicative");
+            html.ShouldContain("name=\"application-owner\"");
+            html.ShouldContain("name=\"application-priority-reason\"");
             if (scenario == ProjectScenario.AuditOnly) { html.ShouldNotContain("Correspondance cible"); }
             else { html.ShouldContain("Correspondance cible"); }
             var readOnly = WebUtility.HtmlDecode(await reader.GetStringAsync(url, TestContext.Current.CancellationToken));
+            readOnly.ShouldContain("Priorité applicative");
+            readOnly.ShouldNotContain("name=\"application-owner\"");
             readOnly.ShouldNotContain("Correspondance cible");
         }
     }

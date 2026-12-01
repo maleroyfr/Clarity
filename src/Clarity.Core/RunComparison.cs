@@ -5,7 +5,7 @@ namespace Clarity.Core;
 
 public enum RunChange { Added, Modified, Removed, NewlyObserved, NotObserved, NotCompared, Unchanged }
 public enum UnitComparison { Comparable, NotExhaustive, DifferentStream, BaselineOnly, LaterOnly }
-public enum DecisionKind { Scope, Mapping, SsoDependency, TeamsChatScope, TeamsTelephonyScope }
+public enum DecisionKind { Scope, Mapping, SsoDependency, TeamsChatScope, TeamsTelephonyScope, ApplicationPriority }
 
 /// <summary>Fields whose change makes each kind of consultant decision due for review, shared by refreshes and run comparisons.</summary>
 public static class DecisionReview
@@ -26,7 +26,8 @@ public static class DecisionReview
         DecisionKind.Scope => true,
         DecisionKind.Mapping => MappingTypes.Contains(type, StringComparer.Ordinal),
         DecisionKind.SsoDependency => SsoTypes.Contains(type, StringComparer.Ordinal),
-        _ => TeamsTypes.Contains(type, StringComparer.Ordinal)
+        DecisionKind.TeamsChatScope or DecisionKind.TeamsTelephonyScope => TeamsTypes.Contains(type, StringComparer.Ordinal),
+        _ => false
     };
 
     /// <summary>Critical fields of a decision kind; a user's display name never invalidates its hybrid mapping.</summary>
@@ -35,7 +36,8 @@ public static class DecisionReview
         DecisionKind.Scope => ScopeRules.CriticalFields,
         DecisionKind.Mapping => type == "user" ? UserMappingFields : MappingFields,
         DecisionKind.SsoDependency => SsoFields,
-        _ => TeamsFields
+        DecisionKind.TeamsChatScope or DecisionKind.TeamsTelephonyScope => TeamsFields,
+        _ => []
     };
 
     /// <summary>

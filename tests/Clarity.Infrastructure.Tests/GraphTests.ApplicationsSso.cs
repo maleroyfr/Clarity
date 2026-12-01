@@ -339,6 +339,26 @@ public sealed partial class GraphTests
         (await db.InventoryRelationships.AsNoTracking().SingleAsync(x => x.RelationType == "appRoleAssignmentPrincipal")).ToMethod.ShouldBe(EndpointResolution.Primary);
         var subject = applicationLink.FromObjectId!.Value;
         var observation = await db.ObjectObservations.SingleAsync(x => x.ObjectId == subject);
+        var priorities = new ApplicationPriorityService(fixture.Factory, fixture.Access, fixture.Scope);
+        var priorityState = await priorities.ReadAsync(fixture.Project.Id, subject);
+        priorityState.Current.ShouldBeNull();
+        var priority = new ApplicationPriorityInput(Guid.NewGuid(), 0, priorityState.MetadataFingerprint, ApplicationPriorityValue.High,
+            "Synthetic owner", "Critical to the migration.");
+        await Should.ThrowAsync<ArgumentException>(() => priorities.RecordAsync(fixture.Project.Id, subject,
+            priority with { Priority = (ApplicationPriorityValue)999 }));
+        await Should.ThrowAsync<ArgumentException>(() => priorities.RecordAsync(fixture.Project.Id, subject,
+            priority with { ResponsibleOwner = new string('x', 201) }));
+        await priorities.RecordAsync(fixture.Project.Id, subject, priority);
+        await priorities.RecordAsync(fixture.Project.Id, subject, priority);
+        var priorityRecord = (await priorities.ReadAsync(fixture.Project.Id, subject)).Current.ShouldNotBeNull();
+        (priorityRecord.Priority, priorityRecord.ResponsibleOwner, priorityRecord.Revision)
+            .ShouldBe((ApplicationPriorityValue.High, "Synthetic owner", 1L));
+        await Should.ThrowAsync<ConflictException>(() => priorities.RecordAsync(fixture.Project.Id, subject, priority with { Reason = "Changed" }));
+        await Should.ThrowAsync<ConflictException>(() => priorities.RecordAsync(fixture.Project.Id, subject, priority with { OperationId = Guid.NewGuid() }));
+        var register = new DecisionRegisterService(fixture.Factory, fixture.Access, fixture.Scope);
+        var priorityRow = (await register.PageAsync(fixture.Project.Id, EnvironmentRole.Source, DecisionKind.ApplicationPriority, false, new())).Items
+            .ShouldHaveSingleItem();
+        (priorityRow.ValueKey, priorityRow.Detail).ShouldBe(("ApplicationPriority_High", "Synthetic owner"));
         var qualifications = new SsoQualificationService(fixture.Factory, fixture.Access, fixture.Scope);
         var initial = await qualifications.ReadAsync(fixture.Project.Id, subject);
         var input = new SsoQualificationInput(Guid.NewGuid(), 0, initial.MetadataFingerprint, SsoDependencyValue.Required, SsoProtocol.Saml,
@@ -367,6 +387,7 @@ public sealed partial class GraphTests
         await CollectAsync(connection, ["applicationsSso.servicePrincipals"]);
         var changed = await qualifications.ReadAsync(fixture.Project.Id, subject);
         changed.NeedsReview.ShouldBeTrue();
+        (await priorities.ReadAsync(fixture.Project.Id, subject)).NeedsReview.ShouldBeFalse();
         changed.Current!.Id.ShouldBe(recorded.Id);
         (await db.CurrentValues.SingleAsync(x => x.ObjectId == subject && x.Field == "preferredSingleSignOnMode")).ValueJson.ShouldBe("\"oidc\"");
         await db.CurrentValues.Where(x => x.ObjectId == subject && x.Field == "preferredSingleSignOnMode")
@@ -404,6 +425,8 @@ public sealed partial class GraphTests
 
         var other = await fixture.OtherWorkspaceAsync();
         var outsider = new SsoQualificationService(other.Factory, other.Access, other.Scope);
+        await Should.ThrowAsync<AccessDeniedException>(() => new ApplicationPriorityService(other.Factory, other.Access, other.Scope)
+            .ReadAsync(other.Project.Id, subject));
         await Should.ThrowAsync<AccessDeniedException>(() => outsider.ReadAsync(other.Project.Id, subject));
         await Should.ThrowAsync<AccessDeniedException>(() => outsider.HistoryAsync(other.Project.Id, subject, new()));
         await Should.ThrowAsync<AccessDeniedException>(() => outsider.RecordAsync(other.Project.Id, subject, second));
@@ -426,6 +449,8 @@ public sealed partial class GraphTests
         }
         await db.Members.ExecuteUpdateAsync(update => update.SetProperty(x => x.Role, WorkspaceRole.Reader));
         (await qualifications.HistoryAsync(fixture.Project.Id, subject, new())).TotalCount.ShouldBe(2);
+        (await priorities.HistoryAsync(fixture.Project.Id, subject, new())).TotalCount.ShouldBe(1);
+        await Should.ThrowAsync<AccessDeniedException>(() => priorities.RecordAsync(fixture.Project.Id, subject, priority));
         await Should.ThrowAsync<AccessDeniedException>(() => qualifications.RecordAsync(fixture.Project.Id, subject, second));
         await using (var administrator = PersistenceTests.Create(fixture.AdministratorConnectionString, [fixture.Workspace.Id]))
         {

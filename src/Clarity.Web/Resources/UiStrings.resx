@@ -1061,6 +1061,16 @@
   <data name="DecisionKind_SsoDependency" xml:space="preserve"><value>Dépendance SSO</value></data>
   <data name="DecisionKind_TeamsChatScope" xml:space="preserve"><value>Conversations Teams</value></data>
   <data name="DecisionKind_TeamsTelephonyScope" xml:space="preserve"><value>Téléphonie Teams</value></data>
+  <data name="DecisionKind_ApplicationPriority" xml:space="preserve"><value>Priorité applicative</value></data>
+  <data name="ApplicationPriority" xml:space="preserve"><value>Priorité applicative</value></data>
+  <data name="ApplicationPriorityContext" xml:space="preserve"><value>Priorité et responsable</value></data>
+  <data name="ApplicationPriorityHint" xml:space="preserve"><value>La priorité est décidée par le consultant. L’usage observé reste indicatif et ne décide pas du périmètre.</value></data>
+  <data name="ApplicationPriority_ToQualify" xml:space="preserve"><value>À qualifier</value></data>
+  <data name="ApplicationPriority_High" xml:space="preserve"><value>Haute</value></data>
+  <data name="ApplicationPriority_Normal" xml:space="preserve"><value>Normale</value></data>
+  <data name="ApplicationPriority_Low" xml:space="preserve"><value>Basse</value></data>
+  <data name="ApplicationResponsibleOwner" xml:space="preserve"><value>Responsable</value></data>
+  <data name="ApplicationOwnerMissing" xml:space="preserve"><value>Responsable à définir</value></data>
   <data name="SourceTargetComparison" xml:space="preserve"><value>Comparaison source-cible</value></data>
   <data name="SourceTargetHint" xml:space="preserve"><value>Les règles rapprochent la source d’une cible prévue ou existante. La comparaison des données nécessite une cible existante avec un inventaire publié.</value></data>
   <data name="TargetMappingRules" xml:space="preserve"><value>Règles de correspondance</value></data>
@@ -1221,6 +1231,7 @@
   <data name="Export_Col_EvidenceReference" xml:space="preserve"><value>Référence de preuve</value></data>
   <data name="Export_Col_EvidenceObservation" xml:space="preserve"><value>Observation liée</value></data>
   <data name="Export_Col_ReviewChanges" xml:space="preserve"><value>Changements à revoir</value></data>
+  <data name="Export_Col_ResponsibleOwner" xml:space="preserve"><value>Responsable</value></data>
   <data name="Export_ReviewChangesUnknown" xml:space="preserve"><value>Détail du changement indisponible</value></data>
   <data name="Export_AssessmentsCsvRows" xml:space="preserve"><value>Lignes CSV qualifications</value></data>
   <data name="Export_Col_ConsultantQualified" xml:space="preserve"><value>Qualifiée par un consultant</value></data>

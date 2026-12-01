@@ -108,7 +108,9 @@ decision.
 Open review flags and available changes are listed in the exceptions sheet of an
 [export](exports.md), and the inventory sheet marks each object with an open flag.
 The qualifications sheet and CSV include current assessment revisions and their
-evidence for the selected objects.
+evidence for the selected objects. Application priorities and responsible owners
+are recorded independently of SSO qualifications; their review is not driven by
+traffic or collection changes.
 
 ## Limits
 

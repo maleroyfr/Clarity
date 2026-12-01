@@ -148,6 +148,7 @@ public sealed class DecisionRegisterService(IDbContextFactory<ClarityDbContext> 
         DecisionKind.SsoDependency => AssessmentKind.SsoDependency,
         DecisionKind.TeamsChatScope => AssessmentKind.TeamsChatScope,
         DecisionKind.TeamsTelephonyScope => AssessmentKind.TeamsTelephonyScope,
+        DecisionKind.ApplicationPriority => AssessmentKind.ApplicationPriority,
         _ => throw new ArgumentException("Not an assessment kind.", nameof(kind))
     };
 
@@ -226,14 +227,21 @@ public sealed class DecisionRegisterService(IDbContextFactory<ClarityDbContext> 
                 x.i.Presence,
                 x.a.Value,
                 x.a.ScopeValue,
+                x.a.Priority,
+                x.a.ResponsibleOwner,
                 x.a.Revision,
                 x.a.AuthorObjectId,
                 x.a.RecordedAtUtc,
                 x.a.Reason
             }).ToListAsync(token);
         return new(items.Select(x => new DecisionRegisterRow(kind, x.Id, x.EnvironmentId, x.Label ?? x.Id.ToString(), x.Type, x.Presence,
-            kind == DecisionKind.SsoDependency ? $"SsoDependency_{x.Value}" : $"QualificationScope_{x.ScopeValue ?? QualificationScopeValue.Unknown}",
-            null, x.Revision, x.AuthorObjectId, x.RecordedAtUtc, x.Reason, false, null, null)).ToList(), await query.CountAsync(token));
+            kind switch
+            {
+                DecisionKind.SsoDependency => $"SsoDependency_{x.Value}",
+                DecisionKind.ApplicationPriority => $"ApplicationPriority_{x.Priority ?? ApplicationPriorityValue.ToQualify}",
+                _ => $"QualificationScope_{x.ScopeValue ?? QualificationScopeValue.Unknown}"
+            }, x.ResponsibleOwner, x.Revision, x.AuthorObjectId, x.RecordedAtUtc, x.Reason, false, null, null)).ToList(),
+            await query.CountAsync(token));
     }
 
     private static async Task<PageResult<DecisionRegisterRow>> MappingAsync(ClarityDbContext db, Project project, IQueryable<InventoryObject> objects,

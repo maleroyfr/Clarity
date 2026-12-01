@@ -4,7 +4,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Clarity.Infrastructure;
 
 internal sealed record AssessmentInput(Guid OperationId, long ExpectedRevision, string MetadataFingerprint, SsoDependencyValue Value,
-    SsoProtocol Protocol, string Reason, string EvidenceReference, Guid? EvidenceObservationId, QualificationScopeValue? ScopeValue = null);
+    SsoProtocol Protocol, string Reason, string EvidenceReference, Guid? EvidenceObservationId, QualificationScopeValue? ScopeValue = null,
+    ApplicationPriorityValue? Priority = null, string? ResponsibleOwner = null);
 public sealed record QualificationState(Assessment? Current, string MetadataFingerprint, bool NeedsReview);
 internal sealed record AssessmentDefinition(AssessmentKind Kind, string[] ObjectTypes, string[] CriticalFields, string AuditAction);
 
@@ -30,7 +31,7 @@ internal sealed class AssessmentService(IDbContextFactory<ClarityDbContext> fact
                 needsReview = changes.Count > 0 || flag is not null
                     && !SsoDecisionBasis.CanClearReview(flag.ChangesJson, current.BasisJson, basis);
             }
-            else { needsReview = current.MetadataFingerprint != fingerprint; }
+            else if (definition.Kind != AssessmentKind.ApplicationPriority) { needsReview = current.MetadataFingerprint != fingerprint; }
         }
         return new(current, fingerprint, needsReview);
     }
@@ -51,6 +52,9 @@ internal sealed class AssessmentService(IDbContextFactory<ClarityDbContext> fact
         InventoryMatching.ValidateReason(input.Reason);
         if (input.OperationId == Guid.Empty || input.ExpectedRevision < 0 || !Enum.IsDefined(input.Value) || !Enum.IsDefined(input.Protocol)
             || input.ScopeValue.HasValue && !Enum.IsDefined(input.ScopeValue.Value)
+            || input.Priority.HasValue && !Enum.IsDefined(input.Priority.Value)
+            || input.ResponsibleOwner is { Length: > 200 }
+            || definition.Kind == AssessmentKind.ApplicationPriority && !input.Priority.HasValue
             || input.EvidenceReference is null || input.EvidenceReference.Length > 1000 || input.MetadataFingerprint is not { Length: 64 })
         { throw new ArgumentException("Invalid qualification."); }
         await using var db = await factory.CreateDbContextAsync(token);
@@ -62,6 +66,7 @@ internal sealed class AssessmentService(IDbContextFactory<ClarityDbContext> fact
         {
             if (replay.ProjectId != projectId || replay.ObjectId != objectId || replay.Kind != definition.Kind || replay.Revision != input.ExpectedRevision + 1
                 || replay.Value != input.Value || replay.Protocol != input.Protocol || replay.ScopeValue != input.ScopeValue || replay.Reason != input.Reason.Trim()
+                || replay.Priority != input.Priority || replay.ResponsibleOwner != input.ResponsibleOwner?.Trim()
                 || replay.EvidenceReference != input.EvidenceReference.Trim() || replay.EvidenceObservationId != input.EvidenceObservationId
                 || replay.MetadataFingerprint != input.MetadataFingerprint || replay.AuthorTenantId != scope.Identity.TenantId
                 || replay.AuthorObjectId != scope.Identity.ObjectId)
@@ -91,6 +96,8 @@ internal sealed class AssessmentService(IDbContextFactory<ClarityDbContext> fact
             Value = input.Value,
             Protocol = input.Protocol,
             ScopeValue = input.ScopeValue,
+            Priority = input.Priority,
+            ResponsibleOwner = input.ResponsibleOwner?.Trim(),
             Reason = input.Reason.Trim(),
             EvidenceReference = input.EvidenceReference.Trim(),
             EvidenceObservationId = input.EvidenceObservationId,
@@ -123,11 +130,16 @@ internal sealed class AssessmentService(IDbContextFactory<ClarityDbContext> fact
                join e in db.Environments on new { i.WorkspaceId, Id = i.EnvironmentId } equals new { e.WorkspaceId, e.Id }
                where i.WorkspaceId == project.WorkspaceId && e.ProjectId == project.Id && i.Id == objectId
                    && e.Kind == EnvironmentKind.M365Tenant && definition.ObjectTypes.Contains(i.Type)
+                   && (definition.Kind != AssessmentKind.ApplicationPriority || e.Role == EnvironmentRole.Source)
                    && db.ExternalKeys.Any(k => k.WorkspaceId == i.WorkspaceId && k.ObjectId == i.Id && k.IsPrimary && k.Namespace == "microsoft.graph")
                select i).SingleOrDefaultAsync(token) ?? throw new AccessDeniedException();
 
     private async Task<string> BasisAsync(ClarityDbContext db, InventoryObject item, CancellationToken token)
     {
+        if (definition.Kind == AssessmentKind.ApplicationPriority)
+        {
+            return DecisionBasis.Serialize(InventoryPresence.Observed, []);
+        }
         if (definition.Kind == AssessmentKind.SsoDependency)
         {
             var facts = await DecisionReviewProjection.FactsAsync(db, item.WorkspaceId, [item.Id], token);

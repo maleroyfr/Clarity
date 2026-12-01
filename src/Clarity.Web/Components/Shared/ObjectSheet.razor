@@ -46,6 +46,10 @@ else
             {
                 <SsoQualificationPanel @key="(ProjectId, ObjectId)" ProjectId="ProjectId" ObjectId="ObjectId" Fields="sheet.Fields"
                                        ShowEvidence="@(id => Show(ProofKind.Observation, id))" />
+                @if (sheet.Side == EnvironmentRole.Source)
+                {
+                    <ApplicationPriorityPanel @key="(ProjectId, ObjectId, nameof(ApplicationPriorityPanel))" ProjectId="ProjectId" ObjectId="ObjectId" />
+                }
                 @if (sheet.Side == EnvironmentRole.Source && sheet.Presence == InventoryPresence.Observed)
                 {
                     <ApplicationMappingPanel @key="(ProjectId, ObjectId, nameof(ApplicationMappingPanel))" ProjectId="ProjectId" ObjectId="ObjectId" Changed="ReloadSheetAsync" />

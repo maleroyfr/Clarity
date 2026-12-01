@@ -138,6 +138,14 @@ Evidence must belong to a published observation of the same object/environment.
 Operation IDs deduplicate exact retries and reject changed payloads or actors.
 Stale revisions or metadata fingerprints reject the mutation atomically.
 
+Source application and service-principal sheets also allow a consultant to record
+an explicit priority and responsible owner, independently of SSO qualification.
+Priority defaults to "to qualify" until recorded, a reason is required and an
+unspecified owner remains visible. Revisions and authorization use the same
+assessment mechanism. The decision register and qualification exports include the
+latest priority. Usage changes do not revise or invalidate it, and priority
+does not determine scope. This applies to audit-only projects as well as migrations.
+
 A version-2 decision basis includes appId, audience, service-principal type,
 enabled state, assignment requirement, configured SSO mode, recreation-relevant
 application configuration and supported owner, assignment and grant relations.

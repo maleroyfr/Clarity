@@ -24,7 +24,8 @@ public sealed record ExportMappingRow(Guid Id, MappingKind Kind, MappingState St
     string? Reason, DateTimeOffset? Date);
 
 public sealed record ExportAssessmentRow(Guid ObjectId, string Environment, string Type, string? Label, AssessmentKind Kind,
-    SsoDependencyValue Value, SsoProtocol Protocol, QualificationScopeValue? ScopeValue, long Revision, Guid AuthorTenantId,
+    SsoDependencyValue Value, SsoProtocol Protocol, QualificationScopeValue? ScopeValue, ApplicationPriorityValue? Priority,
+    string? ResponsibleOwner, long Revision, Guid AuthorTenantId,
     Guid AuthorObjectId, DateTimeOffset RecordedAtUtc, string Reason, string EvidenceReference, Guid? EvidenceObservationId,
     bool NeedsReview, string? ReviewChanges);
 
@@ -111,9 +112,13 @@ public static class ExportWriter
         new("Export_Col_ObjectType", r => Label(text, "ObjectType_", r.Type)),
         new("Export_Col_DisplayName", r => r.Label, 32),
         new("Export_Col_Decision", r => text["DecisionKind_" + DecisionReviewProjection.Kind(r.Kind)]),
-        new("Export_Col_Detail", r => r.Kind == AssessmentKind.SsoDependency
-            ? $"{text["SsoDependency_" + r.Value]} · {text["SsoProtocol_" + r.Protocol]}"
-            : text["QualificationScope_" + (r.ScopeValue ?? QualificationScopeValue.Unknown)]),
+        new("Export_Col_Detail", r => r.Kind switch
+        {
+            AssessmentKind.SsoDependency => $"{text["SsoDependency_" + r.Value]} · {text["SsoProtocol_" + r.Protocol]}",
+            AssessmentKind.ApplicationPriority => text["ApplicationPriority_" + (r.Priority ?? ApplicationPriorityValue.ToQualify)],
+            _ => text["QualificationScope_" + (r.ScopeValue ?? QualificationScopeValue.Unknown)]
+        }),
+        new("Export_Col_ResponsibleOwner", r => r.ResponsibleOwner),
         new("Export_Col_Revision", r => r.Revision),
         new("Export_Col_Reason", r => r.Reason, 40),
         new("Export_Col_Date", r => r.RecordedAtUtc, 20),

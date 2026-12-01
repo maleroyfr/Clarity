@@ -18,7 +18,7 @@ produces four private files:
 | `clarity-<side>-<yyyyMMdd-HHmmss>-summary.xlsx` | Workbook with **Synthèse**, **Inventaire utile**, **Exceptions** and **Qualifications** |
 | `clarity-<side>-<stamp>-inventory.csv` | The useful inventory list, same rows and columns as the workbook sheet |
 | `clarity-<side>-<stamp>-mappings.csv` | Hybrid and source-target mapping decisions touching the exported objects |
-| `clarity-<side>-<stamp>-assessments.csv` | Current SSO and Teams qualifications for the exported objects |
+| `clarity-<side>-<stamp>-assessments.csv` | Current SSO and Teams qualifications and application priorities for the exported objects |
 
 CSV files are UTF-8 with a byte-order mark, use `;` as separator (French Excel)
 and `\r\n` line endings; fields that contain `;`, quotes, line breaks or leading or
@@ -48,8 +48,8 @@ review flag is open, whether a value conflicts, and the object identifier. The
 - dependencies that are shared, to arbitrate or cross-wave in dependency analyses
   (see `docs/scoping.md`).
 
-**Qualifications** contains the latest revision of each recorded SSO dependency or
-Teams qualification for the selected objects, including author, timestamp,
+**Qualifications** contains the latest revision of each recorded SSO dependency,
+Teams qualification or application priority for the selected objects, including author, timestamp,
 justification, evidence reference and observation, and any open material-review
 changes. An unavailable historical review detail is explicitly identified. The
 workbook and qualification CSV use the same filtered rows. Absence of a row does

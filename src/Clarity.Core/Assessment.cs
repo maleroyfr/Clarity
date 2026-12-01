@@ -1,9 +1,10 @@
 namespace Clarity.Core;
 
-public enum AssessmentKind { SsoDependency, TeamsChatScope, TeamsTelephonyScope }
+public enum AssessmentKind { SsoDependency, TeamsChatScope, TeamsTelephonyScope, ApplicationPriority }
 public enum SsoDependencyValue { Unknown, Required, NotRequired }
 public enum SsoProtocol { Unknown, Saml, OpenIdConnect, Password, Other, ClientCredentials, ManagedIdentity }
 public enum QualificationScopeValue { Unknown, Included, Excluded }
+public enum ApplicationPriorityValue { ToQualify, High, Normal, Low }
 
 public sealed class Assessment : WorkspaceEntity
 {
@@ -15,6 +16,8 @@ public sealed class Assessment : WorkspaceEntity
     public SsoDependencyValue Value { get; init; }
     public SsoProtocol Protocol { get; init; }
     public QualificationScopeValue? ScopeValue { get; init; }
+    public ApplicationPriorityValue? Priority { get; init; }
+    public string? ResponsibleOwner { get; init; }
     public required string Reason { get; init; }
     public string EvidenceReference { get; init; } = "";
     public Guid? EvidenceObservationId { get; init; }

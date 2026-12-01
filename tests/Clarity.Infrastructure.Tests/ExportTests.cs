@@ -31,7 +31,7 @@ public sealed class ExportTests
             new(ExportExceptionCategory.CoverageGap, "forest.example.test", null, null, null, "ad.computers — Export_NotCollected", null),
             new(ExportExceptionCategory.ToArbitrate, "forest.example.test", "user", "+Synthetic Alice", id, FormulaReason, date)];
         ExportAssessmentRow[] assessments = [new(id, "forest.example.test", "user", "+Synthetic Alice", AssessmentKind.TeamsChatScope,
-            SsoDependencyValue.Unknown, SsoProtocol.Unknown, QualificationScopeValue.Included, 2, Guid.NewGuid(), Guid.NewGuid(), date,
+            SsoDependencyValue.Unknown, SsoProtocol.Unknown, QualificationScopeValue.Included, null, null, 2, Guid.NewGuid(), Guid.NewGuid(), date,
             FormulaReason, "case-123", null, true, "+changed")];
         var document = new ExportDocument(new ExportHeader("Synthetic audit", ProjectScenario.TenantToTenant, EnvironmentRole.Source,
                 [("Export_Col_Wave", "@wave")], "author", date, date, new string('a', 64)), units, gaps, inventory, exceptions, [], assessments);
@@ -54,9 +54,9 @@ public sealed class ExportTests
         workbook.Worksheet("Export_Sheet_Exceptions").LastRowUsed(XLCellsUsedOptions.Contents)!.RowNumber().ShouldBe(4);
         var qualification = workbook.Worksheet("Export_Sheet_Assessments");
         qualification.Cell(2, 4).GetString().ShouldBe("DecisionKind_TeamsChatScope");
-        qualification.Cell(2, 7).GetString().ShouldBe(FormulaReason);
-        qualification.Cell(2, 7).Style.IncludeQuotePrefix.ShouldBeTrue();
-        qualification.Cell(2, 14).GetString().ShouldBe("+changed");
+        qualification.Cell(2, 8).GetString().ShouldBe(FormulaReason);
+        qualification.Cell(2, 8).Style.IncludeQuotePrefix.ShouldBeTrue();
+        qualification.Cell(2, 15).GetString().ShouldBe("+changed");
         var summary = SummaryValues(workbook);
         summary["Export_Check_Coverage"].ShouldBe("Export_Reconciled");
         summary["ExportException_CoverageGap"].ShouldBe("2");
@@ -258,8 +258,8 @@ public sealed class ExportTests
         var rows = workbook.Worksheet("Export_Sheet_Assessments").RowsUsed(XLCellsUsedOptions.Contents).Skip(1).ToList();
         rows.Count.ShouldBe(1);
         rows[0].Cell(3).GetString().ShouldBe("Alice");
-        rows[0].Cell(7).GetString().ShouldBe("Current");
-        rows[0].Cell(14).GetString().ShouldContain("enabled: true → false");
+        rows[0].Cell(8).GetString().ShouldBe("Current");
+        rows[0].Cell(15).GetString().ShouldContain("enabled: true → false");
         workbook.Worksheet("Export_Sheet_Exceptions").RowsUsed(XLCellsUsedOptions.Contents)
             .Any(r => r.Cell(5).GetString().Contains("enabled: true → false", StringComparison.Ordinal)).ShouldBeTrue();
 

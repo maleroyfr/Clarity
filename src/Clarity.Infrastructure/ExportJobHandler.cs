@@ -314,7 +314,7 @@ internal static class ExportReader
             var flag = flags.SingleOrDefault(f => f.ObjectId == a.ObjectId && f.Kind == DecisionReviewProjection.Kind(a.Kind));
             var details = flag is null ? null : ReviewChanges(flag.ChangesJson, text);
             return new ExportAssessmentRow(a.ObjectId, item.Environment, item.Type, item.DisplayName ?? item.Upn ?? item.Smtp, a.Kind,
-                a.Value, a.Protocol, a.ScopeValue, a.Revision, a.AuthorTenantId, a.AuthorObjectId, a.RecordedAtUtc, a.Reason,
+                a.Value, a.Protocol, a.ScopeValue, a.Priority, a.ResponsibleOwner, a.Revision, a.AuthorTenantId, a.AuthorObjectId, a.RecordedAtUtc, a.Reason,
                 a.EvidenceReference, a.EvidenceObservationId, flag is not null, details);
         }).OrderBy(a => a.Environment, StringComparer.Ordinal).ThenBy(a => a.Type, StringComparer.Ordinal)
             .ThenBy(a => a.Label ?? "", StringComparer.Ordinal).ThenBy(a => a.ObjectId).ThenBy(a => a.Kind).ToList();

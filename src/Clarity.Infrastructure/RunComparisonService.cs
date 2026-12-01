@@ -238,7 +238,8 @@ public sealed class RunComparisonService(IDbContextFactory<ClarityDbContext> fac
         var assessments = from i in items
                           where i.AssessmentReview
                           join a in db.Assessments on new { i.WorkspaceId, i.EnvironmentId, i.ObjectId } equals new { a.WorkspaceId, a.EnvironmentId, a.ObjectId }
-                          where a.ProjectId == project.Id && !db.Assessments.Any(b => b.WorkspaceId == ws && b.ProjectId == a.ProjectId
+                          where a.ProjectId == project.Id && a.Kind != AssessmentKind.ApplicationPriority
+                              && !db.Assessments.Any(b => b.WorkspaceId == ws && b.ProjectId == a.ProjectId
                               && b.EnvironmentId == a.EnvironmentId && b.ObjectId == a.ObjectId && b.Kind == a.Kind && b.Revision > a.Revision)
                           orderby i.DisplayName, i.ObjectId, a.Kind
                           select new { i.ObjectId, i.DisplayName, i.Type, i.Change, i.ChangedFields, a.Kind, a.Value, a.ScopeValue };

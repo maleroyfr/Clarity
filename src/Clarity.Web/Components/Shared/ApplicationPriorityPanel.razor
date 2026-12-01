@@ -1,0 +1,84 @@
+@using Clarity.Infrastructure
+@inherits FoundationPage
+@inject ApplicationPriorityService Priorities
+@inject FoundationService Foundation
+@inject WorkspaceAuthorization Authorization
+
+<section aria-label="@Text["ApplicationPriority"]">
+<FluentStack Orientation="Orientation.Vertical" HorizontalAlignment="HorizontalAlignment.Stretch" VerticalGap="var(--spacingVerticalL)">
+    <FluentText As="TextTag.H3" Size="TextSize.Size500" Weight="TextWeight.Semibold" Block="true">@Text["ApplicationPriority"]</FluentText>
+    <FluentLabelInfo InfoText="@Text["ApplicationPriorityHint"]">@Text["ApplicationPriorityContext"]</FluentLabelInfo>
+    @if (Error is not null) { <FluentMessageBar Intent="MessageBarIntent.Error" AllowDismiss="false">@Error</FluentMessageBar> }
+    @if (_state is { } state)
+    {
+        @if (state.Current is { } current)
+        {
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text[$"ApplicationPriority_{current.Priority}"] · @(string.IsNullOrWhiteSpace(current.ResponsibleOwner) ? Text["ApplicationOwnerMissing"].Value : current.ResponsibleOwner)</FluentText>
+            <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@current.Reason · @current.RecordedAtUtc.ToString("u")</FluentText>
+        }
+        else { <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ApplicationPriority_ToQualify"]</FluentText> }
+        @if (_canQualify)
+        {
+            <FormLayout>
+                <FluentSelect Width="100%" Margin="@Margin.All0" TOption="ApplicationPriorityValue" TValue="ApplicationPriorityValue"
+                              Label="@Text["ApplicationPriority"]" Items="@(Enum.GetValues<ApplicationPriorityValue>())"
+                              OptionText="@(value => Text[$"ApplicationPriority_{value}"])" @bind-Value="_priority" />
+                <FluentTextInput Width="100%" Margin="@Margin.All0" Name="application-owner" AutoComplete="off" Label="@Text["ApplicationResponsibleOwner"]" @bind-Value="_owner" />
+                <FluentTextInput Width="100%" Margin="@Margin.All0" Name="application-priority-reason" AutoComplete="off" Label="@Text["Justification"]" @bind-Value="_reason" />
+                <FormRow>
+                    <FluentButton OnClick="SaveAsync" Disabled="@(Busy || string.IsNullOrWhiteSpace(_reason))">@Text["Save"]</FluentButton>
+                    <FluentButton OnClick="ReloadAsync" Disabled="@Busy">@Text["SsoReload"]</FluentButton>
+                </FormRow>
+            </FormLayout>
+        }
+        <FluentText As="TextTag.H4" Size="TextSize.Size400" Weight="TextWeight.Semibold" Block="true">@Text["SsoHistory"]</FluentText>
+        <ClarityGrid @key="(ProjectId, ObjectId, _generation)" TGridItem="Assessment" MultiLine="true"
+                     Load="@((p, ct) => Priorities.HistoryAsync(ProjectId, ObjectId, p, ct))">
+            <Columns>
+                <PropertyColumn Width="8rem" Property="@(a => a.Revision)" Title="@Text["SsoRevision"]" />
+                <TemplateColumn Width="14rem" Title="@Text["Date"]" Context="a">@a.RecordedAtUtc.ToString("u")</TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["SsoAuthor"]" Context="a">@a.AuthorTenantId / @a.AuthorObjectId</TemplateColumn>
+                <TemplateColumn Width="minmax(12rem,1fr)" Title="@Text["ApplicationPriority"]" Context="a">@Text[$"ApplicationPriority_{a.Priority}"]
+                    <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@(string.IsNullOrWhiteSpace(a.ResponsibleOwner) ? Text["ApplicationOwnerMissing"].Value : a.ResponsibleOwner)</FluentText>
+                    <FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@a.Reason</FluentText></TemplateColumn>
+            </Columns>
+            <EmptyContent><FluentText As="TextTag.Paragraph" Margin="@Margin.All0">@Text["ApplicationPriority_ToQualify"]</FluentText></EmptyContent>
+        </ClarityGrid>
+    }
+</FluentStack>
+</section>
+
+@code {
+    [Parameter] public Guid ProjectId { get; set; }
+    [Parameter] public Guid ObjectId { get; set; }
+    private QualificationState? _state;
+    private ApplicationPriorityValue _priority;
+    private string _owner = "", _reason = "";
+    private Guid _operation = Guid.NewGuid();
+    private bool _canQualify;
+    private int _generation;
+
+    protected override Task OnParametersSetAsync() => ReloadAsync();
+    private Task ReloadAsync() => RunAsync(async () =>
+    {
+        _state = null;
+        var project = await Foundation.GetProjectAsync(ProjectId);
+        _canQualify = project.Status == ProjectStatus.Active && Authorization.Allows(project.WorkspaceId, WorkspaceOperation.Qualify);
+        await LoadAsync();
+    });
+    private async Task LoadAsync()
+    {
+        _state = await Priorities.ReadAsync(ProjectId, ObjectId);
+        _priority = _state.Current?.Priority ?? ApplicationPriorityValue.ToQualify;
+        _owner = _state.Current?.ResponsibleOwner ?? "";
+        _reason = _state.Current?.Reason ?? "";
+        _operation = Guid.NewGuid(); _generation++;
+    }
+    private Task SaveAsync() => RunAsync(async () =>
+    {
+        var state = _state!;
+        await Priorities.RecordAsync(ProjectId, ObjectId, new(_operation, state.Current?.Revision ?? 0, state.MetadataFingerprint,
+            _priority, _owner, _reason));
+        await LoadAsync(); await NotifySuccessAsync(Text["ChangesSaved"]);
+    });
+}
