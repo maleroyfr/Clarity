@@ -271,8 +271,13 @@
   <data name="KnownZero" xml:space="preserve"><value>0 confirmé</value></data>
   <data name="NotCollected" xml:space="preserve"><value>Inconnu · à collecter</value></data>
   <data name="CoverageLegend" xml:space="preserve"><value>0 confirmé signifie une lecture complète sans résultat. Inconnu ne signifie pas zéro. Une section partielle ne couvre que les champs et relations indiqués. Hors périmètre reste distinct de non applicable. Les observations valides précédentes restent consultables pendant un traitement ou après un échec ; les unités de périmètre différentes ne sont pas fusionnées.</value></data>
-  <data name="CoverageChartTitle" xml:space="preserve"><value>Couverture par famille, nombre d’unités</value></data>
-  <data name="CoverageChartHint" xml:space="preserve"><value>Environnement sélectionné : dernière tentative par section et périmètre observé. Une section attendue sans collecte compte une unité inconnue. Non publié et non applicable restent distincts.</value></data>
+  <data name="CoverageSummaryTitle" xml:space="preserve"><value>Synthèse par famille</value></data>
+  <data name="CoverageSummary" xml:space="preserve"><value>Synthèse de la couverture par famille</value></data>
+  <data name="CoverageSummaryFamily" xml:space="preserve"><value>Famille</value></data>
+  <data name="CoverageSummaryUnits" xml:space="preserve"><value>État et unités</value></data>
+  <data name="CoverageSummaryStates" xml:space="preserve"><value>États de couverture pour {0}</value></data>
+  <data name="FilterCoverageSummary" xml:space="preserve"><value>Filtrer par famille {0}, état {1}, nombre d’unités {2}</value></data>
+  <data name="CoverageSummaryHint" xml:space="preserve"><value>Dernière tentative par section et périmètre. Une section attendue sans collecte reste inconnue. Non publié et non applicable restent distincts.</value></data>
   <data name="CoverageFamilyFilter" xml:space="preserve"><value>Filtrer par famille</value></data>
   <data name="CoverageStateFilter" xml:space="preserve"><value>Filtrer par état de collecte</value></data>
   <data name="CoverageFamily_ad" xml:space="preserve"><value>Active Directory</value></data>

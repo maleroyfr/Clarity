@@ -5,6 +5,7 @@ using Clarity.Core;
 using Clarity.Infrastructure;
 using Clarity.Web.Components.Layout;
 using Clarity.Web.Components.Shared;
+using Clarity.Web.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.FluentUI.AspNetCore.Components;
@@ -125,6 +126,33 @@ public class ComponentTests : BunitContext
         component.FindComponent<FluentTextInput>().Instance.Value.ShouldBe("Gamma");
         await component.InvokeAsync(() => input.ValueChanged.InvokeAsync(""));
         queries.ShouldBe(["Beta", ""]);
+    }
+
+    [Fact]
+    public async Task Coverage_summary_groups_states_and_selects_a_family_state_filter()
+    {
+        CoverageSummaryTable.Selection? selected = null;
+        CoverageUnitCount[] counts =
+        [
+            new("applicationsSso", CoverageUnitState.Partial, 3),
+            new("applicationsSso", CoverageUnitState.Failed, 1),
+            new("entra", CoverageUnitState.NotCollected, 2)
+        ];
+        var component = Render<CoverageSummaryTable>(p => p
+            .Add(x => x.Load, _ => Task.FromResult<IReadOnlyList<CoverageUnitCount>>(counts))
+            .Add(x => x.SelectedChanged, selection => selected = selection));
+
+        component.WaitForAssertion(() =>
+        {
+            component.Markup.ShouldContain("Applications et SSO");
+            component.Markup.ShouldContain("Échec · 1");
+            component.Markup.ShouldContain("Partielle · 3");
+            component.Markup.ShouldContain("Inconnu · à collecter · 2");
+        });
+
+        await component.Find("fluent-button[aria-label*='Applications et SSO'][aria-label*='Partielle']").ClickAsync(new());
+
+        selected.ShouldBe(new CoverageSummaryTable.Selection("applicationsSso", CoverageUnitState.Partial));
     }
 
     [Fact]
